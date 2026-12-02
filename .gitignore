@@ -1,0 +1,28 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+
+# V build output
+*.exe
+*.out
+*.o
+*.so
+*.dll
+*.dylib
+/bin/
+/build/
+cmd/*/*.c
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local data
+*.log
+/data/
