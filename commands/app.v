@@ -2,6 +2,7 @@ module commands
 
 import i18n
 import obs
+import store
 import veyfert
 
 // App holds what every command needs. Commands keep a reference to it (`app &App`), so the
@@ -9,12 +10,15 @@ import veyfert
 @[heap]
 pub struct App {
 pub:
-	version string
-	website string
-	source  string = 'https://github.com/FabrizioCoder/Atreus'
+	version   string
+	website   string
+	source    string = 'https://github.com/FabrizioCoder/Atreus'
+	deadlines Deadlines
 pub mut:
 	log     &obs.Logger
 	metrics &obs.Metrics
+	kv      store.Kv = store.new_memory_kv() // shared state: cooldowns, page controls
+	pagers  map[string]PageFn // commands with page controls, by name
 }
 
 // translator picks the reply language: the user's saved preference, the guild's setting, the
