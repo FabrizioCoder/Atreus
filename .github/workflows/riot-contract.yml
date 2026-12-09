@@ -1,0 +1,52 @@
+name: Riot API contract
+
+# Compares the endpoints Atreus calls with Riot's published definitions every day and opens an
+# issue when one is deprecated or gone (#23). Riot keeps old versions for about 60 days after a
+# deprecation, so a daily check leaves weeks to migrate.
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libssl-dev pkg-config zlib1g-dev
+      - name: Toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('toolchain.env', 'tools/bootstrap.sh') }}
+      - name: Pinned toolchain
+        run: tools/bootstrap.sh
+      - name: Compare
+        id: watch
+        run: |
+          . tools/env.sh
+          set +e
+          v run tools/riot_watch > report.txt 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat report.txt
+      - name: Open or update the drift issue
+        if: steps.watch.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Riot API drift: an endpoint Atreus uses is deprecated or gone"
+          existing=$(gh issue list --state open --search "in:title \"$title\"" --json number -q '.[0].number')
+          body=$(printf '%s\n\nFound by the daily contract job: %s/%s/actions/runs/%s\n' "$(cat report.txt)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+      - name: Fail when the schema could not be read
+        if: steps.watch.outputs.code == '2'
+        run: exit 1
