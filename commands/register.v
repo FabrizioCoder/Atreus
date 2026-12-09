@@ -51,6 +51,12 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 	bot.commands.add(AbilitiesCommand{
 		app: app
 	})
+	bot.commands.add(ItemCommand{
+		app: app
+	})
+	bot.commands.add(RuneCommand{
+		app: app
+	})
 	// Setup runs once, before the bot serves anything, so registering the page renderers on
 	// the shared App here races with nothing.
 	mut pagers := unsafe { app }
@@ -71,6 +77,12 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 	})
 	pagers.paged('abilities', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.abilities_page(args, page, fresh, tr)
+	})
+	pagers.paged('item', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.item_page(args, page, fresh, tr)
+	})
+	pagers.paged('rune', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.rune_page(args, page, fresh, tr)
 	})
 	bot.components.add(Pager{
 		app: app

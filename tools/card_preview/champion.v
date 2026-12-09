@@ -109,3 +109,64 @@ fn champion_cards(r &render.Renderer, out string, locale string) {
 	}
 	write(out, 'abilities-${locale}.png', abilities.render(r) or { panic(err) })
 }
+
+// item_cards draws /item (a recipe and a basic item) and /rune from the synced data.
+fn item_cards(r &render.Renderer, out string, locale string) {
+	im := images_from_env()
+	if im.patch == '' {
+		return
+	}
+	es := locale == 'es'
+	mut st := staticdata.new_store(im.dir)
+	d := st.data(im.patch, if es { 'es_MX' } else { 'en_US' }) or { return }
+	patch := im.patch.all_before_last('.')
+	for id in [3031, 1038] {
+		it := d.items[id] or { continue }
+		effect_label, effect := it.effect()
+		mut parts := []render.RecipePart{}
+		for p in (if it.builds_from.len > 0 { it.builds_from } else { it.builds_into#[..6] }) {
+			part := d.items[p.int()] or { continue }
+			parts << render.RecipePart{im.item(p.int()), part.name, '${part.gold.total}'}
+		}
+		card := render.ItemCard{
+			meta:         if es { 'Parche ${patch}' } else { 'Patch ${patch}' }
+			trace:        if es { 'Datos de Data Dragon ${patch}' } else { 'Data Dragon ${patch}' }
+			icon:         im.item(id)
+			name:         it.name
+			cost:         '${it.gold.total}'
+			cost_note:    if es {
+				'Oro · se vende por ${it.gold.sell}'
+			} else {
+				'Gold · sells for ${it.gold.sell}'
+			}
+			plaintext:    it.plaintext
+			stats:        it.stats().map(render.ItemStatLine{'+${it.value}', it.label})
+			effect_label: effect_label
+			effect:       effect
+			recipe_label: if it.builds_from.len > 0 {
+				if es { 'Receta' } else { 'Recipe' }
+			} else {
+				if es { 'Se usa en' } else { 'Builds into' }
+			}
+			combine:      if it.builds_from.len > 0 { '+${it.gold.base}' } else { '' }
+			parts:        parts
+		}
+		write(out, 'item-${id}-${locale}.png', card.render(r) or { panic(err) })
+	}
+	tree, row := d.rune_place(8112) or { return }
+	rn := d.runes[8112] or { return }
+	card := render.RuneCard{
+		meta:      '${tree.name} · ${if row == 0 {
+			if es { 'Runa clave' } else { 'Keystone' }
+		} else {
+			''
+		}}'
+		trace:     if es { 'Datos de Data Dragon ${patch}' } else { 'Data Dragon ${patch}' }
+		icon:      existing(st.rune_icon(im.patch, rn.icon))
+		name:      rn.name
+		tree_icon: existing(st.rune_icon(im.patch, tree.icon))
+		tree:      tree.name
+		desc:      staticdata.plain_text(rn.short_desc)
+	}
+	write(out, 'rune-${locale}.png', card.render(r) or { panic(err) })
+}

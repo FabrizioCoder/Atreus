@@ -223,3 +223,30 @@ fn test_champion_details_and_ability_icons() ! {
 fn test_plain_text() {
 	assert plain_text('Heals.<br>Heals <b>more</b> .') == 'Heals. Heals more.'
 }
+
+// Items carry their recipe, gold and stat lines; runes know their tree and row.
+fn test_items_and_runes() ! {
+	es := parse('16.24.1', 'es_MX', os.read_file(os.join_path(testdata, 'es_MX', 'champion.json'))!,
+		os.read_file(os.join_path(testdata, 'es_MX', 'item.json'))!, os.read_file(os.join_path(testdata,
+			'es_MX', 'runesReforged.json'))!, os.read_file(os.join_path(testdata, 'es_MX', 'summoner.json'))!,
+		'[]')!
+	ie := es.items[3031] or { return error('no Infinity Edge') }
+	assert ie.name == 'Filo del Infinito' && ie.gold.total == 3500 && ie.gold.base == 725
+	assert ie.builds_from == ['1038', '1037', '1018'] && ie.on_rift()
+	parts := ie.builds_from.map(es.items[it.int()] or { Item{} }.gold.total)
+	mut sum := ie.gold.base
+	for g in parts {
+		sum += g
+	}
+	assert sum == ie.gold.total, 'the recipe adds up'
+	stats := ie.stats()
+	assert stats.len == 3 && stats[0].value == '75' && stats[0].label == 'Daño de Ataque'
+	assert stats[1].value == '25%'
+	name, text := (es.items[2003] or { Item{} }).effect()
+	assert name == 'Voracidad' && text.contains('120 de Vida'), '${name}: ${text}'
+	assert es.search_items('filo', 5) == [3031]
+	assert es.search_items('', 50).len == es.items.values().filter(it.on_rift()).len
+	tree, row := es.rune_place(8112)?
+	assert tree.name == 'Dominación' && row == 0
+	assert es.search_runes('electro', 5).map(it.id) == [8112]
+}

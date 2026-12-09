@@ -21,6 +21,8 @@ pub:
 	match_    veyfert.CommandText // `match` is a V keyword
 	champion  veyfert.CommandText
 	abilities veyfert.CommandText
+	item      veyfert.CommandText
+	rune      veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -132,6 +134,12 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name: 'champion'
 		}, OptionSpec{
 			name: 'detail'
+		}])
+		item:      command_text(tr, 'item', [OptionSpec{
+			name: 'item'
+		}])
+		rune:      command_text(tr, 'rune', [OptionSpec{
+			name: 'rune'
 		}])
 	}
 }

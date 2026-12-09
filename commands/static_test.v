@@ -179,3 +179,37 @@ fn test_champion_command() {
 	assert edit.contains('attachment://card.png') && edit.contains('pg:champion:'), edit
 	assert edit.contains('Jinx'), edit
 }
+
+// /item: stats, gold and a recipe that adds up; a basic item shows what it builds into.
+fn test_item_page() ! {
+	s := st_setup()
+	defer {
+		s.close()
+	}
+	es := i18n.new(i18n.spanish)
+	assert s.app.item_choices('es-ES', 'filo').map(it.name) == ['Filo del Infinito']
+	assert s.app.item_id('3031', es)! == 3031 && s.app.item_id('espad', es)! == 1038
+	p := s.app.item_page(json2.encode(StaticArgs{ id: 3031 }), 0, false, es)!
+	assert p.image.width == 1200 && p.image.height == 675
+	assert p.summary.contains('Filo del Infinito') && p.labels == ['Objeto']
+	basic := s.app.item_page(json2.encode(StaticArgs{ id: 1038 }), 0, false, es)!
+	assert basic.summary.contains('Espad')
+	s.app.item_id('Nada de nada', es) or {
+		assert s.app.error_text(es, err, '').contains('Nada de nada')
+		return
+	}
+	assert false, 'an unknown item is an error'
+}
+
+fn test_rune_page() ! {
+	s := st_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	assert s.app.rune_choices('en-US', 'electro').map(it.name) == ['Electrocute']
+	p := s.app.rune_page(json2.encode(StaticArgs{ id: s.app.rune_id('electrocute', en)! }),
+		0, false, en)!
+	assert p.image.width == 1200 && p.image.height == 480
+	assert p.summary == '**Electrocute** · Domination', p.summary
+}
