@@ -174,6 +174,7 @@ pub fn (mut p PgAccounts) forget(discord_id u64) !int {
 			id)! // and their subscriptions
 		// Feeds the user set up in a server stay, without their name on them.
 		t.exec('UPDATE subscriptions SET created_by = 0 WHERE created_by = $1', id)!
+		t.exec('UPDATE channel_feeds SET created_by = 0 WHERE created_by = $1', id)!
 		out.count = t.query('DELETE FROM riot_accounts WHERE discord_id = $1 RETURNING 1',
 			id)!.len
 		t.exec('DELETE FROM link_challenges WHERE discord_id = $1', id)!

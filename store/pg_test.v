@@ -34,11 +34,15 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert applied(mut p)! == migrations.map(it.version)
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
-	assert col(tables[0], 0).int() == 10
+	assert col(tables[0], 0).int() == 12
+	// Down one step removes the last migration's tables only, then the rest.
 	assert migrate_down(mut p, 1)! == 1
+	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
+	assert col(left[0], 0).int() == 10
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 1
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
-	assert migrate_up(mut p)! == 1
+	assert migrate_up(mut p)! == migrations.len
 }
 
 // Several processes starting at once apply each migration once.
@@ -329,4 +333,60 @@ fn test_pg_snapshots() ! {
 	}
 	mut s := new_pg_snapshots(p)
 	snapshots_contract(mut s)!
+}
+
+fn feeds_contract(mut f Feeds) ! {
+	status := ChannelFeed{
+		guild_id:   1
+		kind:       feed_status
+		channel_id: 10
+		platform:   'la1'
+		locale:     'es'
+		created_by: 7
+	}
+	f.set_feed(status)!
+	f.set_feed(ChannelFeed{ ...status, kind: feed_patch, channel_id: 11 })!
+	f.set_feed(ChannelFeed{ ...status, guild_id: 2, channel_id: 20 })!
+	assert f.feeds(1)!.map(it.kind) == [feed_patch, feed_status]
+	assert f.feeds_of(feed_status)!.map(it.channel_id) == [u64(10), 20]
+	// A new channel replaces the old one.
+	f.set_feed(ChannelFeed{ ...status, channel_id: 12 })!
+	assert f.feeds_of(feed_status)!.map(it.channel_id) == [u64(12), 20]
+	f.remove_feed(2, feed_status)!
+	assert f.feeds_of(feed_status)!.len == 1
+	// An item is claimed once; a failed post gives it back.
+	post := FeedPost{
+		guild_id:   1
+		kind:       feed_status
+		item:       'incident-5'
+		channel_id: 12
+	}
+	assert f.claim(post)!
+	assert !f.claim(post)!
+	assert f.post_of(1, feed_status, 'incident-5')!.message_id == 0
+	f.mark(FeedPost{ ...post, message_id: 99, version: 'v1' })!
+	got := f.post_of(1, feed_status, 'incident-5')!
+	assert got.message_id == 99 && got.version == 'v1' && got.channel_id == 12
+	assert f.claim(FeedPost{ ...post, guild_id: 2 })!, 'claims are per guild'
+	f.unclaim(2, feed_status, 'incident-5')!
+	assert f.claim(FeedPost{ ...post, guild_id: 2 })!
+	assert f.post_of(3, feed_patch, '16.24')!.message_id == 0
+}
+
+fn test_memory_feeds() ! {
+	mut f := new_memory_feeds()
+	feeds_contract(mut f)!
+}
+
+fn test_pg_feeds() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut f := new_pg_feeds(p)
+	feeds_contract(mut f)!
+	// Forgetting a guild removes its feeds and posts.
+	mut g := new_pg_guilds(p)
+	g.forget(1)!
+	assert f.feeds(1)!.len == 0 && f.post_of(1, feed_status, 'incident-5')!.message_id == 0
 }
