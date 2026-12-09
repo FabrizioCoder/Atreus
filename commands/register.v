@@ -1,5 +1,6 @@
 module commands
 
+import i18n
 import time
 import veyfert
 
@@ -27,6 +28,37 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 	})
 	bot.commands.add(Privacy{
 		app: app
+	})
+	bot.commands.add(Profile{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(Rank{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(History{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(MatchCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	// Setup runs once, before the bot serves anything, so registering the page renderers on
+	// the shared App here races with nothing.
+	mut pagers := unsafe { app }
+	pagers.paged('profile', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.profile_page(args, page, fresh, tr)
+	})
+	pagers.paged('rank', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.rank_page(args, page, fresh, tr)
+	})
+	pagers.paged('history', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.history_page(args, page, fresh, tr)
+	})
+	pagers.paged('match', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.match_page(args, page, fresh, tr)
 	})
 	bot.components.add(Pager{
 		app: app

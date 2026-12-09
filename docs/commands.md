@@ -65,6 +65,31 @@ and press **Verify**; the challenge lasts 5 minutes, works once, and Verify read
 the cache, 6 times a minute at most), list them and pick the primary one with `/accounts`, and
 remove them with `/unlink`. A Riot account belongs to one Discord user; a user has 10 at most.
 
+## Player cards
+
+`/profile`, `/rank`, `/history` and `/match` (#29–#32) also take a `user` option: that person's
+primary account, or `profile.user_none`. The target is resolved before deferring, so a missing
+account is an immediate private answer, and an unknown Riot ID is a text answer, never an
+empty card.
+
+Their cards have pages (`app.paged`, `app.page_message`): the message stores the command's
+arguments (Riot ID, region, PUUID, and the match ID for `/match`) and each button renders its
+page again from them.
+
+| Command | Pages | Riot calls |
+|---|---|---|
+| `/profile` | Summary, Ranked, Champions | summoner, league entries, top 30 mastery, last 20 match IDs and the matches, live game |
+| `/rank` | one, all queues or the one asked for | summoner, league entries |
+| `/history` | 3 pages of 7 | last 21 match IDs and the matches, filtered by queue |
+| `/match` | Summary, Scoreboard, Timeline (Arena: no timeline; remake: summary only) | match IDs, the match, its timeline |
+
+LP changes and the LP graph come from the LP snapshots (`store.Snapshots`, #49): a game shows
+its LP only when snapshots before and after it exist; otherwise the LP column is hidden rather
+than guessed. Riot's league-v4 has no Arena rating, so Arena shows as unranked.
+
+`match` is a V keyword, so its `CommandTexts` field is `match_`
+(`@[veyfert.Locale('match_')]`); its catalog keys are still `cmd.match.*`.
+
 ## Language
 
 The reply language is the user's choice (`/language`), then the server's (`/settings`), then

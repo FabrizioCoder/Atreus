@@ -184,3 +184,125 @@ fn test_link_card() ! {
 	}.svg(r).str()
 	assert last.contains('0:09')
 }
+
+fn test_profile_cards() ! {
+	r := new_renderer()!
+	tabs := ProfileTabs{
+		labels: ['Summary', 'Ranked', 'Champions']
+		meta:   'KR · PATCH 16.24'
+		trace:  'trace'
+	}
+	solo := RankView{
+		queue:   'Solo/Duo'
+		tier:    'Emerald II'
+		lp:      '67'
+		lp_unit: 'LP'
+		record:  '142W · 118L'
+		winrate: '54.6%'
+		wins:    142
+		losses:  118
+	}
+	champ := ChampionStat{
+		name:     '<Ahri>'
+		points:   '412k'
+		games:    '9'
+		winrate:  0.61
+		wr_label: '61%'
+		kda:      '3.8'
+		cs_min:   '8.1'
+		mastery:  'M10'
+		main:     true
+	}
+	summary := ProfileSummary{
+		tabs:        tabs
+		level:       'Lv 412'
+		name:        'Sombra'
+		tag:         '#LAN'
+		rank:        solo
+		mastery:     [champ, champ, champ, champ]
+		form:        []bool{len: 14, init: index % 3 != 0}
+		form_record: '7W 3L'
+	}
+	svg := summary.svg(r)
+	text := svg.str()
+	assert text.count('height="46" rx="4"') == 10, 'ten pills at most'
+	assert text.contains('&lt;Ahri&gt;') == false, 'page 1 shows squares, not names'
+	assert !text.contains('href=""'), 'blank tiles, never empty images'
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	ranked := ProfileRanked{
+		tabs:  tabs
+		solo:  solo
+		flex:  RankView{
+			queue:    'Flex'
+			tier:     'Unranked'
+			unranked: true
+		}
+		graph: LpGraph{
+			values: [2120.0, 2240, 2334, 2267]
+			guides: [Guide{2100, 'E3'}, Guide{2200, 'E2'}, Guide{2300, 'E1'}]
+			peak:   'Peak: Emerald I · 34 LP'
+		}
+	}
+	rs := ranked.svg(r)
+	assert rs.str().contains('Peak: Emerald I') && rs.str().contains('E3')
+	assert rs.str().count('<circle') == 2 + 2, 'peak, today and a ring for each queue without an emblem'
+	assert rs.smallest_mono >= min_mono && rs.smallest_sans >= min_text
+	empty := ProfileRanked{
+		...ranked
+		graph: LpGraph{
+			values: [2120.0]
+			empty:  'History starts with /link'
+		}
+	}.svg(r).str()
+	assert empty.contains('History starts with /link') && !empty.contains('Peak')
+	champions := ProfileChampions{
+		tabs:    tabs
+		headers: ['Champion', 'Games', 'Win rate', 'KDA', 'CS/min', 'Mastery']
+		main:    'Main'
+		rows:    []ChampionStat{len: 9, init: champ}
+	}
+	cs := champions.svg(r)
+	assert cs.str().count('&lt;Ahri&gt;') == 7, 'seven rows at most, names escaped'
+	assert cs.smallest_mono >= min_mono && cs.smallest_sans >= min_text
+	for img in [summary.render(r)!, ranked.render(r)!, champions.render(r)!] {
+		assert img.width == 1200 && img.height == 675
+	}
+}
+
+fn test_rank_card() ! {
+	r := new_renderer()!
+	card := RankCard{
+		meta:   'All queues · KR'
+		trace:  'trace'
+		hero:   RankView{
+			queue:   'Solo/Duo'
+			tier:    'Master'
+			lp:      '287'
+			lp_unit: 'LP'
+			record:  '61W · 44L'
+			winrate: '58.1%'
+			wins:    61
+			losses:  44
+		}
+		others: [RankView{
+			queue:    'Flex'
+			tier:     'Unranked'
+			unranked: true
+		}, RankView{
+			queue:    'Arena'
+			tier:     'Unranked'
+			unranked: true
+		}]
+		none:   '—'
+	}
+	svg := card.svg(r)
+	assert svg.str().count('—') == 2
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := card.render(r)!
+	assert img.width == 1200 && img.height == height_rank
+	one := RankCard{
+		...card
+		others: []
+	}.svg(r).str()
+	assert !one.contains('Arena')
+}

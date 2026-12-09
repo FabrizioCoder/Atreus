@@ -1,0 +1,146 @@
+module stats
+
+import riot
+import store
+import time
+
+fn sample_match(id string, end_ms i64, minutes int, puuid string, champion int, win bool, kills int, deaths int, assists int, cs int, position string) riot.Match {
+	return riot.Match{
+		metadata: riot.MatchMetadata{
+			match_id: id
+		}
+		info:     riot.MatchInfo{
+			game_end_timestamp: end_ms
+			game_duration:      minutes * 60
+			queue_id:           420
+			participants:       [
+				riot.Participant{
+					puuid:       'someone-else'
+					champion_id: 1
+					win:         !win
+				},
+				riot.Participant{
+					puuid:                puuid
+					champion_id:          champion
+					champion_name:        'C${champion}'
+					team_position:        position
+					win:                  win
+					kills:                kills
+					deaths:               deaths
+					assists:              assists
+					total_minions_killed: cs
+				},
+			]
+		}
+	}
+}
+
+fn test_games_of_orders_newest_first_and_drops_remakes() {
+	remake := riot.Match{
+		metadata: riot.MatchMetadata{
+			match_id: 'LA1_3'
+		}
+		info:     riot.MatchInfo{
+			game_end_timestamp: 3000
+			end_of_game_result: 'Abort_Unexpected'
+			participants:       [riot.Participant{
+				puuid: 'me'
+			}]
+		}
+	}
+	games := games_of('me', [
+		sample_match('LA1_1', 1000, 30, 'me', 103, true, 5, 2, 7, 200, 'MIDDLE'),
+		remake,
+		sample_match('LA1_2', 2000, 25, 'me', 103, false, 1, 6, 3, 150, 'MIDDLE'),
+		sample_match('LA1_4', 4000, 20, 'not-me', 7, true, 0, 0, 0, 0, 'TOP'),
+	])
+	assert games.map(it.match_id) == ['LA1_2', 'LA1_1']
+	assert games[1].cs == 200
+	assert games[1].minutes == 30
+}
+
+fn test_form_record_and_streak() {
+	results := [true, true, false, true, false, false, true, true, true, false, true]
+	assert form([]Game{len: 3, init: Game{
+		win: index != 1
+	}}, 10) == [true, false, true]
+	r := record(results[..10])
+	assert r.wins == 6 && r.losses == 4
+	s := streak(results)
+	assert s.win && s.count == 2
+	assert streak([false, false, false]).count == 3
+	assert streak([]bool{}).count == 0
+}
+
+fn test_champion_lines_aggregate_and_sort() {
+	games := games_of('me', [
+		sample_match('a', 5000, 30, 'me', 103, true, 10, 0, 5, 240, 'MIDDLE'),
+		sample_match('b', 4000, 30, 'me', 103, false, 2, 4, 6, 210, 'MIDDLE'),
+		sample_match('c', 3000, 20, 'me', 7, true, 4, 2, 2, 100, 'MIDDLE'),
+		sample_match('d', 2000, 20, 'me', 99, true, 4, 2, 2, 100, 'UTILITY'),
+	])
+	lines := champion_lines(games)
+	assert lines.map(it.champion) == [103, 7, 99] // most games, then most recent on a tie
+	ahri := lines[0]
+	assert ahri.games == 2 && ahri.wins == 1
+	assert ahri.winrate() == 0.5
+	assert ahri.kda() == f64(10 + 5 + 2 + 6) / 4
+	assert ahri.cs_per_min() == 450.0 / 60
+	perfect := lines[1]
+	assert perfect.kda() == 3.0
+	assert main_role(games) == 'MIDDLE'
+	assert main_role([]Game{}) == ''
+}
+
+fn test_ladder_values_and_floors() {
+	assert ladder_value('IRON', 'IV', 0)? == 0
+	assert ladder_value('EMERALD', 'III', 0)? == 2100
+	assert ladder_value('emerald', 'II', 67)? == 2267
+	assert ladder_value('DIAMOND', 'I', 99)? == 2799
+	assert ladder_value('MASTER', 'I', 0)? == apex_floor
+	assert ladder_value('CHALLENGER', 'I', 1200)? == apex_floor + 1200
+	assert ladder_value('UNRANKED', '', 0) == none
+	fl := floors(2120, 2334, 6)
+	assert fl.map('${it.tier}${it.division}') == ['EMERALD3', 'EMERALD2', 'EMERALD1']
+	assert fl[0].value == 2100
+	top := floors(2750, 2900, 6)
+	assert top.map('${it.tier}${it.division}') == ['DIAMOND1', 'MASTER0']
+	assert floors(0, 2700, 3).len == 3
+	assert floors(10, 5, 3).len == 0
+}
+
+fn test_lp_deltas_and_sessions() {
+	t0 := time.unix(1_700_000_000)
+	game := fn [t0] (id string, minute int, queue int) Game {
+		return Game{
+			match_id: id
+			queue:    queue
+			ended:    t0.add(minute * time.minute)
+			seconds:  25 * 60
+		}
+	}
+	snap := fn [t0] (minute int, div string, lp int) store.LpSnapshot {
+		return store.LpSnapshot{
+			taken_at: t0.add(minute * time.minute)
+			tier:     'GOLD'
+			division: div
+			lp:       lp
+		}
+	}
+	// Newest first: two games between the same pair of snapshots have no known delta.
+	games := [game('d', 200, 420), game('c', 120, 420), game('b', 90, 420), game('a', 30, 420),
+		game('x', 100, 450)]
+	snaps := [snap(0, 'II', 80), snap(40, 'I', 1), snap(150, 'I', 40), snap(210, 'I', 22)]
+	deltas := lp_deltas(games, snaps, 420)
+	assert deltas['a'] == 21, 'promotion counts across the division'
+	assert 'b' !in deltas && 'c' !in deltas
+	assert deltas['d'] == -18
+	assert 'x' !in deltas
+	assert lp_deltas(games, []store.LpSnapshot{}, 420).len == 0
+	// Gaps between one game's end and the next one's start: a→b 35 min, b→c 5 min, c→d 55 min.
+	assert session_games(games[..4], time.hour).map(it.match_id) == ['d', 'c', 'b', 'a']
+	assert session_games(games[..4], 40 * time.minute).map(it.match_id) == ['d']
+	assert session_games(games[1..4], 30 * time.minute).map(it.match_id) == ['c', 'b']
+	assert session_games(games[..4], 30 * time.minute).map(it.match_id) == ['d']
+	assert session_games([]Game{}, time.hour).len == 0
+}

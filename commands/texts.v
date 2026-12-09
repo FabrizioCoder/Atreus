@@ -15,6 +15,10 @@ pub:
 	language veyfert.CommandText
 	settings veyfert.CommandText
 	privacy  veyfert.CommandText
+	profile  veyfert.CommandText
+	rank     veyfert.CommandText
+	history  veyfert.CommandText
+	match_   veyfert.CommandText // `match` is a V keyword
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -83,6 +87,42 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name: 'feed_off'
 		}])
 		privacy:  command_text(tr, 'privacy', [])
+		profile:  command_text(tr, 'profile', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}])
+		rank:     command_text(tr, 'rank', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}, OptionSpec{
+			name:    'queue'
+			choices: ['solo', 'flex', 'arena']
+		}])
+		history:  command_text(tr, 'history', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}, OptionSpec{
+			name:    'queue'
+			choices: ['solo', 'flex', 'normal', 'aram', 'arena']
+		}])
+		match_:   command_text(tr, 'match', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}, OptionSpec{
+			name: 'number'
+		}])
 	}
 }
 
