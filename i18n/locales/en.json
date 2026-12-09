@@ -422,5 +422,22 @@
 	"rune.row": "Row {n}",
 	"rune.alt": "Rune {name}",
 	"rune.summary": "**{name}** · {tree}",
-	"rune.tab": "Rune"
+	"rune.tab": "Rune",
+	"cmd.ultimatebravery.name": "ultimatebravery",
+	"cmd.ultimatebravery.description": "A random champion, role and build",
+	"bravery.trace": "Random from static data · press Again for another",
+	"bravery.mode": "Brave mode",
+	"bravery.label": "Your challenge",
+	"bravery.headline": "{champion} {role}",
+	"bravery.with": "with {item} and {boots}",
+	"bravery.spells": "Spells",
+	"bravery.max": "Max first",
+	"bravery.quip.1": "Win with this and you earn legend status.",
+	"bravery.quip.2": "Your team will understand. Probably.",
+	"bravery.quip.3": "Nobody said it would be easy.",
+	"bravery.quip.4": "Trust the process.",
+	"bravery.alt": "Ultimate Bravery: {challenge}",
+	"bravery.summary": "**{challenge}** · {spells} · {keystone} · max {max} · {items}",
+	"bravery.tab": "Challenge",
+	"bravery.again": "Again"
 }

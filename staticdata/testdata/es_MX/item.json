@@ -281,6 +281,351 @@
     "453": true
    },
    "stats": {}
+  },
+  "3006": {
+   "name": "Grebas del Berserker",
+   "description": "<mainText><stats><attention>30%</attention> de Velocidad de Ataque<br><attention>45</attention> de Velocidad de Movimiento</stats><br><br></mainText>",
+   "colloq": ";Berserker's Greaves",
+   "plaintext": "Mejora la Velocidad de Movimiento y la Velocidad de Ataque.",
+   "from": [
+    "1001",
+    "1042",
+    "1042"
+   ],
+   "into": [
+    "3172"
+   ],
+   "image": {
+    "full": "3006.png",
+    "sprite": "item3.png",
+    "group": "item",
+    "x": 0,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 300,
+    "purchasable": true,
+    "total": 1100,
+    "sell": 770
+   },
+   "tags": [
+    "AttackSpeed",
+    "Boots"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMovementSpeedMod": 45,
+    "PercentAttackSpeedMod": 0.3
+   },
+   "depth": 2
+  },
+  "3020": {
+   "name": "Botas del Hechicero",
+   "description": "<mainText><stats><attention>12</attention> de Penetración de Magia<br><attention>45</attention> de Velocidad de Movimiento</stats><br><br></mainText>",
+   "colloq": ";Sorcerer's Shoes",
+   "plaintext": "Mejora la Velocidad de Movimiento y el Daño Mágico.",
+   "from": [
+    "1001"
+   ],
+   "into": [
+    "3175"
+   ],
+   "image": {
+    "full": "3020.png",
+    "sprite": "item3.png",
+    "group": "item",
+    "x": 336,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 800,
+    "purchasable": true,
+    "total": 1100,
+    "sell": 770
+   },
+   "tags": [
+    "Boots",
+    "MagicPenetration"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMovementSpeedMod": 45
+   },
+   "depth": 2
+  },
+  "3158": {
+   "name": "Botas Jonias de la Lucidez",
+   "description": "<mainText><stats><attention>10</attention> de Aceleración de Habilidad<br><attention>45</attention> de Velocidad de Movimiento</stats><br><br><passive>Percepción Jonia</passive><br>Obtienes 10 de Aceleración de Hechizos de invocador. <br><br></mainText>",
+   "colloq": "",
+   "plaintext": "Aumenta la Velocidad de Movimiento y la Reducción de Enfriamiento.",
+   "from": [
+    "1001",
+    "2022"
+   ],
+   "into": [
+    "3171"
+   ],
+   "image": {
+    "full": "3158.png",
+    "sprite": "item4.png",
+    "group": "item",
+    "x": 384,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 350,
+    "purchasable": true,
+    "total": 900,
+    "sell": 630
+   },
+   "tags": [
+    "Boots",
+    "CooldownReduction"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMovementSpeedMod": 45
+   },
+   "depth": 2
+  },
+  "3089": {
+   "name": "Sombrero Mortífero de Rabadon",
+   "description": "<mainText><stats><attention>130</attention> de Poder de Habilidad</stats><br><br><passive>Obra Mágica</passive><br>Aumenta tu <scaleAP>Poder de Habilidad total en un 30%</scaleAP>.</mainText>",
+   "colloq": ";dc;banksys;hat;rabadon's deathcap",
+   "plaintext": "Aumenta enormemente el poder de habilidad.",
+   "from": [
+    "1058",
+    "1058"
+   ],
+   "image": {
+    "full": "3089.png",
+    "sprite": "item3.png",
+    "group": "item",
+    "x": 288,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 1100,
+    "purchasable": true,
+    "total": 3500,
+    "sell": 2450
+   },
+   "tags": [
+    "SpellDamage"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMagicDamageMod": 130
+   },
+   "depth": 2
+  },
+  "3071": {
+   "name": "Cuchilla Oscura",
+   "description": "<mainText><stats><attention>45</attention> de Daño de Ataque<br><attention>400</attention> de Vida<br><attention>20</attention> de Aceleración de Habilidad</stats><br><br><passive>Cortar</passive><br>Al infligir <physicalDamage>daño físico</physicalDamage> a campeones, reduces la <scaleArmor>Armadura del objetivo en un 6%</scaleArmor> durante 6 seg. El efecto puede acumularse hasta 5 veces.<br><br><passive>Fervor</passive><br>Al infligir <physicalDamage>daño físico</physicalDamage>, obtienes <speed>0 de Velocidad de Movimiento</speed> durante 2 seg.</mainText>",
+   "colloq": ";bc;The Black Cleaver",
+   "plaintext": "Al causar daño físico a campeones enemigos, reduces su armadura.",
+   "from": [
+    "3044",
+    "3067",
+    "1037"
+   ],
+   "image": {
+    "full": "3071.png",
+    "sprite": "item3.png",
+    "group": "item",
+    "x": 96,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 225,
+    "purchasable": true,
+    "total": 3000,
+    "sell": 2100
+   },
+   "tags": [
+    "Health",
+    "Damage",
+    "CooldownReduction",
+    "OnHit",
+    "NonbootsMovement",
+    "ArmorPenetration",
+    "AbilityHaste"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatHPPoolMod": 400,
+    "FlatPhysicalDamageMod": 45
+   },
+   "depth": 3
+  },
+  "3026": {
+   "name": "Ángel Guardián",
+   "description": "<mainText><stats><attention>55</attention> de Daño de Ataque<br><attention>45</attention> de Armadura</stats><br><br><passive>Renacimiento</passive><br>Tras recibir daño letal, restaura un <healing>50% de Vida básica</healing> y un <scaleMana>100% del Maná Máximo</scaleMana> luego de 4 seg de <keyword>Estasis</keyword>.</mainText>",
+   "colloq": ";ga;Guardian Angel",
+   "plaintext": "Revive periódicamente al campeón tras la muerte.",
+   "from": [
+    "2019",
+    "1038"
+   ],
+   "image": {
+    "full": "3026.png",
+    "sprite": "item3.png",
+    "group": "item",
+    "x": 0,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 800,
+    "purchasable": true,
+    "total": 3200,
+    "sell": 1280
+   },
+   "tags": [
+    "Armor",
+    "Damage"
+   ],
+   "maps": {
+    "11": true,
+    "12": false,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatArmorMod": 45,
+    "FlatPhysicalDamageMod": 55
+   },
+   "effect": {
+    "Effect1Amount": "0.5",
+    "Effect2Amount": "4",
+    "Effect3Amount": "300",
+    "Effect4Amount": "1"
+   },
+   "depth": 3
+  },
+  "3072": {
+   "name": "La Sanguinaria",
+   "description": "<mainText><stats><attention>80</attention> de Daño de Ataque<br><attention>15%</attention> de Robo de Vida</stats><br><br><passive>Escudo de Icor</passive><br>Convierte el exceso de curación recibida del robo de vida en un <shield>escudo</shield>.</mainText>",
+   "colloq": ";bt;The Bloodthirster",
+   "plaintext": "Otorga daño de ataque y robo de vida. Además, el robo de vida ahora sobrecura.",
+   "from": [
+    "1038",
+    "1037",
+    "1053"
+   ],
+   "image": {
+    "full": "3072.png",
+    "sprite": "item3.png",
+    "group": "item",
+    "x": 144,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 325,
+    "purchasable": true,
+    "total": 3400,
+    "sell": 2380
+   },
+   "tags": [
+    "Damage",
+    "LifeSteal"
+   ],
+   "maps": {
+    "11": true,
+    "12": true,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatPhysicalDamageMod": 80,
+    "PercentLifeStealMod": 0.15
+   },
+   "depth": 3
+  },
+  "3168": {
+   "name": "Camino Inmortal",
+   "description": "<mainText><stats><attention>45</attention> de Velocidad de Movimiento<br><attention>4%</attention> de Omnivampirismo</stats><br><br><passive>Exterminar</passive><br>Al derribar campeones, obtienes un 0.6% de Omnivampirismo. El efecto se acumula hasta 10 veces.<br><br><passive>Ahora y Siempre</passive><br>Cuando tienes más de la mitad de vida, infliges un 4% más de daño.<br><br>Cuando tienes menos de la mitad de vida, obtienes un 12% más de curaciones, escudos y regeneración.</mainText>",
+   "colloq": "",
+   "plaintext": "",
+   "from": [
+    "3008"
+   ],
+   "image": {
+    "full": "3168.png",
+    "sprite": "item4.png",
+    "group": "item",
+    "x": 48,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 0,
+    "purchasable": true,
+    "total": 1100,
+    "sell": 770
+   },
+   "tags": [
+    "LifeSteal",
+    "SpellVamp",
+    "Boots"
+   ],
+   "maps": {
+    "11": true,
+    "12": false,
+    "22": false,
+    "30": false,
+    "453": true
+   },
+   "stats": {
+    "FlatMovementSpeedMod": 45
+   },
+   "depth": 3
   }
  }
 }

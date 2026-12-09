@@ -213,3 +213,61 @@ fn test_rune_page() ! {
 	assert p.image.width == 1200 && p.image.height == 480
 	assert p.summary == '**Electrocute** · Domination', p.summary
 }
+
+// Every roll is legal: one pair of boots, no item twice, Smite exactly in the jungle, a
+// keystone of the rolled tree. The same seed rolls the same.
+fn test_bravery_rolls_are_legal() ! {
+	s := st_setup()
+	defer {
+		s.close()
+	}
+	data := s.app.static_data('en-US')!
+	legendary, boots := legal_items(data)
+	assert boots.len == 3, 'tier 2 boots only: ${boots}'
+	assert 3168 !in boots, 'a tier 3 upgrade is not bought directly'
+	assert 1038 !in legendary && 3031 in legendary, 'components are not legendaries'
+	assert roll(data, 42) == roll(data, 42)
+	mut roles := map[string]bool{}
+	for seed in u64(1) .. 300 {
+		r := roll(data, seed)
+		roles[r.role] = true
+		assert r.champion in data.champions
+		mut seen := map[int]bool{}
+		for it in r.items {
+			assert it !in seen, 'seed ${seed}: ${r.items}'
+			seen[it] = true
+		}
+		assert r.items.filter(it in boots).len == 1
+		assert r.items.len == 6 || r.items.len == legendary.len + 1
+		assert r.spells.len == 2 && r.spells[0] != r.spells[1]
+		assert (smite in r.spells) == (r.role == 'JUNGLE'), 'seed ${seed}: ${r}'
+		tree := data.tree(r.tree) or { return error('no tree ${r.tree}') }
+		assert tree.slots[0].runes.any(it.id == r.keystone)
+		assert r.max_key in ['Q', 'W', 'E']
+	}
+	assert roles.len == 5
+}
+
+fn test_bravery_page() ! {
+	s := st_setup()
+	defer {
+		s.close()
+	}
+	es := i18n.new(i18n.spanish)
+	args := json2.encode(BraveryArgs{
+		seed: 7
+	})
+	p := s.app.bravery_page(args, 0, false, es)!
+	assert p.image.width == 1200 && p.image.height == 675
+	assert p.refresh == 'Otra vez' && p.labels.len == 1
+	assert s.app.bravery_page(args, 0, false, es)!.summary == p.summary, 'the stored seed'
+	mut other := false
+	for _ in 0 .. 5 {
+		if s.app.bravery_page(args, 0, true, es)!.summary != p.summary {
+			other = true
+		}
+	}
+	assert other, 'Otra vez rolls again'
+	msg := s.app.page_message('ultimatebravery', args, '7', 0, p, es)!
+	assert json2.encode(msg.components).contains('Otra vez')
+}

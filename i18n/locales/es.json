@@ -422,5 +422,22 @@
 	"rune.row": "Fila {n}",
 	"rune.alt": "Runa {name}",
 	"rune.summary": "**{name}** · {tree}",
-	"rune.tab": "Runa"
+	"rune.tab": "Runa",
+	"cmd.ultimatebravery.name": "ultimatebravery",
+	"cmd.ultimatebravery.description": "Un campeón, rol y build al azar",
+	"bravery.trace": "Aleatorio con datos estáticos · pulsa Otra vez para repetir",
+	"bravery.mode": "Modo valiente",
+	"bravery.label": "Tu reto",
+	"bravery.headline": "{champion} {role}",
+	"bravery.with": "con {item} y {boots}",
+	"bravery.spells": "Hechizos",
+	"bravery.max": "Maximiza primero",
+	"bravery.quip.1": "Si ganas con esto, mereces el rol de leyenda.",
+	"bravery.quip.2": "Tu equipo lo entenderá. Probablemente.",
+	"bravery.quip.3": "Nadie dijo que sería fácil.",
+	"bravery.quip.4": "Confía en el proceso.",
+	"bravery.alt": "Ultimate Bravery: {challenge}",
+	"bravery.summary": "**{challenge}** · {spells} · {keystone} · maximiza {max} · {items}",
+	"bravery.tab": "Reto",
+	"bravery.again": "Otra vez"
 }

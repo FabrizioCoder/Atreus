@@ -15,6 +15,7 @@ pub:
 	alt     string   // alt text of the image: the card in one line
 	summary string   // the one-line text fallback shown above the image
 	labels  []string // names of every page, translated; their count is the page count
+	refresh string   // the Refresh button's label when it means something else ('Otra vez')
 }
 
 // PageFn renders page `page` of a command for its normalized arguments. `fresh` skips caches:
@@ -114,7 +115,7 @@ fn page_components(command string, hash string, owner string, page int, p Page, 
 	if n <= 1 {
 		// One page still gets Refresh.
 		out << discord.action_row(discord.button(
-			label:     tr.t('pages.refresh', {})
+			label:     if p.refresh != '' { p.refresh } else { tr.t('pages.refresh', {}) }
 			custom_id: page_id(command, hash, owner, page, 'r')
 		))
 		return out

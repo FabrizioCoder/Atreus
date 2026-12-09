@@ -42,6 +42,8 @@ pub:
 	tags        []string
 	maps        map[string]bool // map ID → available; 11 is Summoner's Rift
 	in_store    ?bool @[json: 'inStore']
+	// required_champion is set on items only one champion gets (Gangplank's upgrades).
+	required_champion string @[json: 'requiredChampion']
 }
 
 pub struct ItemGold {
@@ -192,6 +194,7 @@ pub:
 	key   string // '4'
 	name  string
 	image Image
+	modes []string // 'CLASSIC' for Summoner's Rift
 }
 
 pub struct Queue {

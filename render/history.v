@@ -7,6 +7,7 @@ pub enum PillKind {
 	win     // green, filled
 	neutral // outlined
 	accent  // violet, filled
+	hot     // coral, filled: /ultimatebravery's mode
 }
 
 pub struct Pill {
@@ -111,6 +112,7 @@ fn pill(mut s Svg, r &Renderer, x f64, y f64, p Pill) f64 {
 			s.rect(x, y, w, 35, fill: surface, stroke: line_color, stroke_width: 1.5, rx: 17.5)
 		}
 		.accent { s.rect(x, y, w, 35, fill: violet, rx: 17.5) }
+		.hot { s.rect(x, y, w, 35, fill: coral, rx: 17.5) }
 	}
 	s.text(x + 18, y + 23, p.text, st)
 	return x + w

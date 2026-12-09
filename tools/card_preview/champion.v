@@ -170,3 +170,52 @@ fn item_cards(r &render.Renderer, out string, locale string) {
 	}
 	write(out, 'rune-${locale}.png', card.render(r) or { panic(err) })
 }
+
+// bravery_card draws a fixed /ultimatebravery roll: Yasuo support, as in the design.
+fn bravery_card(r &render.Renderer, out string, locale string) {
+	im := images_from_env()
+	if im.patch == '' {
+		return
+	}
+	es := locale == 'es'
+	mut st := staticdata.new_store(im.dir)
+	d := st.data(im.patch, if es { 'es_MX' } else { 'en_US' }) or { return }
+	grasp := d.runes[8437] or { return }
+	resolve := d.tree(8400) or { return }
+	items := [3089, 3157, 3071, 6655, 3020, 3026]
+	name := fn [d] (id int) string {
+		return (d.items[id] or { staticdata.Item{} }).name
+	}
+	card := render.BraveryCard{
+		trace:          if es {
+			'Aleatorio con datos estáticos · pulsa Otra vez para repetir'
+		} else {
+			'Random from static data · press Again for another'
+		}
+		splash:         im.splash('Yasuo')
+		mode:           if es { 'Modo valiente' } else { 'Brave mode' }
+		champion:       'Yasuo'
+		label:          if es { 'Tu reto' } else { 'Your challenge' }
+		headline:       if es { 'Yasuo Soporte' } else { 'Yasuo Support' }
+		sub:            if es {
+			'con ${name(3089)} y ${name(3020)}'
+		} else {
+			'with ${name(3089)} and ${name(3020)}'
+		}
+		spells_label:   if es { 'Hechizos' } else { 'Spells' }
+		spells:         [im.spell('SummonerDot'), im.spell('SummonerExhaust')]
+		keystone_label: if es { 'Runa clave' } else { 'Keystone' }
+		keystone:       existing(st.rune_icon(im.patch, grasp.icon))
+		tree:           existing(st.rune_icon(im.patch, resolve.icon))
+		max_label:      if es { 'Maximiza primero' } else { 'Max first' }
+		max_key:        'E'
+		items_label:    if es { 'Objetos' } else { 'Items' }
+		items:          items.map(im.item(it))
+		quip:           if es {
+			'Si ganas con esto, mereces el rol de leyenda.'
+		} else {
+			'Win with this and you earn legend status.'
+		}
+	}
+	write(out, 'ultimatebravery-${locale}.png', card.render(r) or { panic(err) })
+}
