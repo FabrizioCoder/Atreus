@@ -8,6 +8,7 @@ import edge
 import json2
 import obs
 import render
+import riot
 import staticdata
 import store
 import time
@@ -54,26 +55,35 @@ fn run() ! {
 			topology.ids())
 	}
 	mut metrics := obs.new_metrics()
+	// PostgreSQL: accounts, guild settings and the rest of the schema, migrated at start (#24).
+	mut db := store.pg_from_env()!
+	store.migrate_on_start(mut db, log)!
 	// Static data: the worker keeps it current. A bot that starts on an empty store fetches it
-	// once, so cards have their images (#20).
+	// once, so cards have their images (#20). Profile icons are fetched as cards need them.
 	renderer := render.new_renderer()!
 	mut static_store := staticdata.new_store(config.get_or('STATIC_DIR', 'data/static'))
+	mut syncer := staticdata.new_syncer(mut static_store, staticdata.http_fetch, staticdata.SyncOptions{
+		prepare: fn [renderer] (kind string, data []u8, dst string) ! {
+			renderer.prepare_image(kind, data, dst)!
+		}
+	})
 	if static_store.current() == none {
-		mut syncer := staticdata.new_syncer(mut static_store, staticdata.http_fetch, staticdata.SyncOptions{
-			prepare: fn [renderer] (kind string, data []u8, dst string) ! {
-				renderer.prepare_image(kind, data, dst)!
-			}
-		})
 		spawn fn [mut syncer, log, mut metrics] () {
 			syncer.sync_logged(log, mut metrics)
 		}()
 	}
+	riot_client := riot.client_from_env(mut redis, log, metrics)!
 	app := &commands.App{
-		version: manifest.version
-		website: config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
-		log:     log
-		metrics: metrics
-		kv:      store.Kv(redis)
+		version:  manifest.version
+		website:  config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
+		log:      log
+		metrics:  metrics
+		kv:       store.Kv(redis)
+		accounts: store.new_pg_accounts(db)
+		guilds:   store.new_cached_guilds(store.new_pg_guilds(db), store.Kv(redis))
+		riot:     riot_client
+		renderer: renderer
+		icons:    syncer
 	}
 
 	// Intents: only `guilds` (channels, roles and guild join/leave for feed channels and rank
@@ -103,6 +113,10 @@ fn run() ! {
 	})
 	server.ready('redis', fn [mut redis] () (bool, string) {
 		redis.ping() or { return false, err.msg() }
+		return true, 'ping'
+	})
+	server.ready('postgres', fn [mut db] () (bool, string) {
+		db.ping() or { return false, config.redact(err.msg()) }
 		return true, 'ping'
 	})
 	server.page('/health/shards', fn [mut health] () string {
@@ -144,5 +158,6 @@ fn run() ! {
 		log.warn('could not save gateway sessions', obs.err_fields(err))
 	}
 	server.close()
+	db.close()
 	log.info('stopped', {})
 }

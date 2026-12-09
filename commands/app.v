@@ -2,7 +2,11 @@ module commands
 
 import i18n
 import obs
+import render
+import riot
+import staticdata
 import store
+import time
 import veyfert
 
 // App holds what every command needs. Commands keep a reference to it (`app &App`), so the
@@ -15,16 +19,104 @@ pub:
 	source    string = 'https://github.com/FabrizioCoder/Atreus'
 	deadlines Deadlines
 pub mut:
-	log     &obs.Logger
-	metrics &obs.Metrics
-	kv      store.Kv = store.new_memory_kv() // shared state: cooldowns, page controls
-	pagers  map[string]PageFn // commands with page controls, by name
+	log      &obs.Logger
+	metrics  &obs.Metrics
+	kv       store.Kv       = store.new_memory_kv() // shared state: cooldowns, page controls
+	accounts store.Accounts = store.new_memory_accounts()
+	guilds   store.Guilds   = store.new_memory_guilds()
+	riot     ?&riot.Client
+	renderer ?&render.Renderer
+	icons    ?&staticdata.Syncer // profile icons, fetched on first use
+	pagers   map[string]PageFn   // commands with page controls, by name
+}
+
+// NotConfigured: a dependency the command needs was not set up in this process.
+struct NotConfigured {
+	Error
+	what string
+}
+
+fn (e NotConfigured) msg() string {
+	return '${e.what} is not configured'
+}
+
+fn (a &App) riot_client() !&riot.Client {
+	return a.riot or {
+		return NotConfigured{
+			what: 'the Riot client'
+		}
+	}
+}
+
+fn (a &App) card_renderer() !&render.Renderer {
+	return a.renderer or {
+		return NotConfigured{
+			what: 'the renderer'
+		}
+	}
+}
+
+// profile_icon is the file of a profile icon, or '' when it cannot be fetched: cards draw a
+// blank tile rather than fail.
+fn (a &App) profile_icon(id int) string {
+	mut icons := a.icons or { return '' }
+	return icons.profile_icon(id) or {
+		a.log.warn('profile icon unavailable', obs.err_fields(err))
+		''
+	}
+}
+
+const locale_ttl = 10 * time.minute
+
+fn locale_key(user_id string) string {
+	return 'atreus:locale:${user_id}'
+}
+
+// user_locale is the language the user chose with /language, cached in Kv; none when they
+// follow the server.
+fn (a &App) user_locale(user_id string) ?string {
+	if user_id == '' {
+		return none
+	}
+	mut kv := a.kv
+	if got := kv.get(locale_key(user_id)) {
+		if got.found {
+			return if got.value == '' { none } else { got.value }
+		}
+	}
+	mut accounts := a.accounts
+	l := accounts.locale(user_id.u64()) or {
+		a.log.warn('user locale unavailable', obs.err_fields(err))
+		return none
+	}
+	kv.set(locale_key(user_id), l, locale_ttl) or {}
+	return if l == '' { none } else { l }
+}
+
+// forget_locale drops the cached language after the user changes or deletes it.
+fn (a &App) forget_locale(user_id string) {
+	mut kv := a.kv
+	kv.del(locale_key(user_id)) or {}
+}
+
+fn (a &App) guild_settings(guild_id ?string) ?store.GuildSettings {
+	id := guild_id or { return none }
+	mut guilds := a.guilds
+	return guilds.settings(id.u64()) or {
+		a.log.warn('guild settings unavailable', obs.err_fields(err))
+		return none
+	}
 }
 
 // translator picks the reply language: the user's saved preference, the guild's setting, the
-// interaction's locale, then English (#11).
+// interaction's locale, then English (#11). A store outage falls back to the interaction.
 pub fn (a &App) translator(i InteractionInfo) i18n.Translator {
-	return i18n.new(i18n.resolve(none, none, i.locale))
+	guild := if s := a.guild_settings(i.guild_id) {
+		if s.locale == '' { none } else { s.locale }
+	} else {
+		?string(none)
+	}
+	return i18n.new(i18n.resolve(a.user_locale(i.user_id), guild, i.locale))
 }
 
 // InteractionInfo is what locale resolution and logging need from an interaction.
@@ -36,6 +128,10 @@ pub:
 }
 
 pub fn info_of(ctx &veyfert.CommandContext) InteractionInfo {
+	return info_of_interaction(ctx.InteractionContext)
+}
+
+pub fn info_of_interaction(ctx &veyfert.InteractionContext) InteractionInfo {
 	i := ctx.interaction
 	user := ctx.author()
 	return InteractionInfo{

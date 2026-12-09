@@ -4,9 +4,10 @@ How a command answers, fails and speaks the user's language. The code is in `com
 
 ## Answering
 
-- Every message goes through `commands.reply` or `commands.edit` (`commands/safe.v`), which set
-  `allowed_mentions` to ping nobody unless the command names the users. `mentions_test.v` fails
-  when code calls `ctx.write`, `edit_response` or `followup` directly (#12).
+- Every message goes through `commands.reply`, `edit`, `followup`, `update` or `post`
+  (`commands/safe.v`), which set `allowed_mentions` to ping nobody unless the command names the
+  users. `mentions_test.v` fails when code calls `ctx.write`, `edit_response`, `followup` or
+  `messages.write` directly (#12).
 - A command that calls Riot, the database or anything slower than a cache read uses
   `app.deferred` (#10). It defers at once, so Discord's 3 second limit never applies, runs the
   work on its own thread and edits the deferral with what the work returns:
@@ -47,6 +48,28 @@ missing permissions and failed commands with these, all private (#11).
 the shared store, so a user who switches shards does not get a fresh allowance. If the store is
 down it lets the command run. Guards of our own deny with `commands.deny_key(key, args)` so the
 reason is translated.
+
+## Accounts and regions
+
+Commands about a player take an optional `riot_id` and `region` (`commands.Region`) and call
+`app.target_of(riot_id, region, info)` ([#26](https://github.com/FabrizioCoder/Atreus/issues/26)):
+
+| Typed | Account used |
+|---|---|
+| Nothing | The user's primary account; `account.none` when they have none |
+| One of the user's linked Riot IDs, no region | That account, in its own region |
+| Any other Riot ID | That ID in the region given, else the server's default (`/settings`), else `link.region_needed` |
+
+Users link accounts with `/link` (an icon challenge: they equip a starter icon picked at random
+and press **Verify**; the challenge lasts 5 minutes, works once, and Verify reads Riot without
+the cache, 6 times a minute at most), list them and pick the primary one with `/accounts`, and
+remove them with `/unlink`. A Riot account belongs to one Discord user; a user has 10 at most.
+
+## Language
+
+The reply language is the user's choice (`/language`), then the server's (`/settings`), then
+the language of the user's Discord client, then English (#11). Both choices are cached in Redis:
+10 minutes for users, 60 seconds for servers, and replaced at once when they change.
 
 ## Text
 

@@ -1,0 +1,115 @@
+module commands
+
+import i18n
+import json2
+import store
+import veyfert
+import veyfert.discord
+
+// /privacy says what Atreus keeps about the user and deletes all of it on request (#28).
+
+@[veyfert.Declare(name: 'privacy', description: 'What Atreus stores about you, and deleting it')]
+@[veyfert.Locale('privacy')]
+pub struct Privacy {
+	app &App
+}
+
+fn privacy_components(user u64, accounts int, tr i18n.Translator) []discord.Component {
+	return [
+		discord.text_display(tr.t('privacy.body', {
+			'accounts':  tr.int(accounts)
+			'snapshots': tr.int(store.retention_snapshots_days)
+			'matches':   tr.int(store.retention_matches_days)
+		})),
+		discord.action_row(discord.button(
+			style:     .danger
+			label:     tr.t('privacy.delete', {})
+			custom_id: 'pv:d:${user}'
+		)),
+	]
+}
+
+fn (p Privacy) run(mut ctx veyfert.CommandContext) ! {
+	info := info_of(ctx)
+	tr := p.app.translator(info)
+	user := info.user_id.u64()
+	mut accounts := p.app.accounts
+	n := accounts.accounts(user)!.len
+	reply(mut ctx, components: privacy_components(user, n, tr), ephemeral: true)!
+}
+
+// PrivacyButtons asks once more, then deletes.
+@[veyfert.CustomIdPrefix('pv:')]
+pub struct PrivacyButtons {
+	app &App
+}
+
+pub fn (h PrivacyButtons) run(mut ctx veyfert.ComponentContext) ! {
+	app := h.app
+	info := info_of_interaction(ctx.InteractionContext)
+	tr := app.translator(info)
+	parts := ctx.custom_id.split(':')
+	if parts.len != 3 {
+		return
+	}
+	user := info.user_id.u64()
+	if parts[2].u64() != user {
+		private(mut ctx.InteractionContext, tr.t('link.not_yours', {}))!
+		return
+	}
+	match parts[1] {
+		'd' {
+			update(mut ctx.InteractionContext,
+				components: [
+					discord.text_display(tr.t('privacy.confirm', {})),
+					discord.action_row(discord.button(
+						style:     .danger
+						label:     tr.t('privacy.confirm_button', {})
+						custom_id: 'pv:y:${user}'
+					), discord.button(
+						label:     tr.t('privacy.keep', {})
+						custom_id: 'pv:k:${user}'
+					)),
+				]
+			)!
+		}
+		'k' {
+			update(mut ctx.InteractionContext,
+				components: [
+					discord.text_display(tr.t('privacy.kept', {})),
+				]
+			)!
+		}
+		'y' {
+			n := app.forget_user(info.user_id)!
+			// The data is gone, the language preference too: answer in the interaction's.
+			after := app.translator(info)
+			update(mut ctx.InteractionContext,
+				components: [
+					discord.text_display(after.p('privacy.deleted', n, {})),
+				]
+			)!
+		}
+		else {}
+	}
+}
+
+// forget_user deletes everything about a user: accounts and what derives from them, the
+// challenge, the language, and their entries in the shared caches. It returns how many accounts
+// were removed.
+pub fn (a &App) forget_user(user_id string) !int {
+	user := user_id.u64()
+	mut accounts := a.accounts
+	mine := accounts.accounts(user)!
+	n := accounts.forget(user)!
+	for acc in mine {
+		a.forget_player_cache(acc)
+	}
+	a.forget_locale(user_id)
+	mut kv := a.kv
+	kv.del(last_link_key(user)) or {}
+	a.log.info('user data deleted', {
+		'accounts': json2.Any(n)
+	})
+	return n
+}
