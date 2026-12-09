@@ -1,0 +1,22 @@
+# Secret scanning for CI (gitleaks). Extends the default rules with the two credentials Atreus
+# holds. A finding fails the build; see docs/security.md#leaked-secrets for what to do.
+title = "Atreus"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "riot-api-key"
+description = "Riot Games API key"
+regex = '''RGAPI-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'''
+keywords = ["rgapi-"]
+
+[[rules]]
+id = "discord-bot-token"
+description = "Discord bot token"
+regex = '''[MNO][A-Za-z\d_-]{23,27}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,40}'''
+entropy = 3.5
+
+[allowlist]
+description = "The local pinned toolchain is not part of the repository"
+paths = ['''(^|/)\.toolchain/''']
