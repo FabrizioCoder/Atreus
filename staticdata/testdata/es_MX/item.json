@@ -1,0 +1,60 @@
+{
+ "type": "item",
+ "version": "16.24.1",
+ "data": {
+  "1001": {
+   "name": "Botas",
+   "image": {
+    "full": "1001.png",
+    "sprite": "item0.png",
+    "group": "item",
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 300,
+    "purchasable": true,
+    "total": 300,
+    "sell": 210
+   }
+  },
+  "3157": {
+   "name": "Reloj de Arena de Zhonya",
+   "image": {
+    "full": "3157.png",
+    "sprite": "item4.png",
+    "group": "item",
+    "x": 336,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 450,
+    "purchasable": true,
+    "total": 3250,
+    "sell": 2275
+   }
+  },
+  "6655": {
+   "name": "Eco de Luden",
+   "image": {
+    "full": "6655.png",
+    "sprite": "item6.png",
+    "group": "item",
+    "x": 144,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "gold": {
+    "base": 450,
+    "purchasable": true,
+    "total": 2750,
+    "sell": 1925
+   }
+  }
+ }
+}

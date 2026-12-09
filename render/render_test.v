@@ -134,3 +134,21 @@ fn test_cut_with_an_image() ! {
 	assert img.height == height_default
 	save('frame-cut.png', img)
 }
+
+fn test_emblems_are_cropped_to_a_square() ! {
+	r := renderer()
+	// A 1280 × 720 canvas with a 100 × 50 shape off-center, like CommunityDragon's emblems.
+	src := r.png('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect x="700" y="300" width="100" height="50" fill="#33aa66"/></svg>')!
+	out := r.crop_emblem(src.png)!
+	w, h := png_size(out)
+	assert w == emblem_size && h == emblem_size
+	save('emblem-crop.png', Image{
+		png:    out
+		width:  w
+		height: h
+	})
+	dst := os.join_path(os.temp_dir(), 'atreus-emblem-test.png')
+	r.prepare_image('emblem', src.png, dst)!
+	assert os.read_bytes(dst)! == out
+	os.rm(dst)!
+}

@@ -28,9 +28,13 @@ RUN mkdir -p /out && v -prod -o /out/bot cmd/bot && v -prod -o /out/worker cmd/w
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 libpq5 zlib1g \
 	&& rm -rf /var/lib/apt/lists/* \
-	&& useradd --system --uid 10001 --home /app atreus
+	&& useradd --system --uid 10001 --home /app atreus \
+	&& mkdir -p /data/static && chown atreus /data/static
 WORKDIR /app
 COPY --from=build /out/bot /out/worker /app/
 USER atreus
+# Data Dragon store (#20): mount one volume for the bot and the worker.
+ENV STATIC_DIR=/data/static
+VOLUME /data/static
 # The command is chosen by the deployment: /app/bot or /app/worker.
 CMD ["/app/bot"]

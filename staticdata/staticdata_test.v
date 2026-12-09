@@ -1,0 +1,187 @@
+module staticdata
+
+import os
+import sync
+
+const testdata = os.join_path(os.dir(@FILE), 'testdata')
+
+// Cdn stands in for Data Dragon and CommunityDragon: data from testdata/, a few bytes for any
+// image, and a list of the versions it publishes that a test can change.
+@[heap]
+struct Cdn {
+mut:
+	mu       &sync.Mutex = sync.new_mutex()
+	versions []string    = ['16.24.1', '16.23.1']
+	calls    []string
+	missing  []string // URLs that answer 404
+}
+
+fn (mut c Cdn) fetch(url string) ![]u8 {
+	c.mu.lock()
+	c.calls << url
+	missing := url in c.missing
+	versions := c.versions.clone()
+	c.mu.unlock()
+	if missing {
+		return error('HTTP 404')
+	}
+	if url.ends_with('/api/versions.json') {
+		return ('[' + versions.map('"${it}"').join(',') + ']').bytes()
+	}
+	if url.contains('/docs/lol/queues.json') {
+		return os.read_bytes(os.join_path(testdata, 'queues.json'))
+	}
+	if url.contains('/data/') {
+		locale := url.all_after('/data/').all_before('/')
+		return os.read_bytes(os.join_path(testdata, locale, url.all_after_last('/')))
+	}
+	return 'img:${url}'.bytes()
+}
+
+fn (mut c Cdn) count(part string) int {
+	c.mu.lock()
+	defer {
+		c.mu.unlock()
+	}
+	return c.calls.filter(it.contains(part)).len
+}
+
+fn new_test_syncer(mut cdn Cdn, o SyncOptions) (&Syncer, string) {
+	dir := os.join_path(os.vtmp_dir(), 'atreus-static-${os.getpid()}-${cdn.versions[0]}')
+	os.rmdir_all(dir) or {}
+	mut store := new_store(dir)
+	return new_syncer(mut store, fn [mut cdn] (url string) ![]u8 {
+		return cdn.fetch(url)
+	}, o), dir
+}
+
+fn test_a_new_patch_is_ingested_and_works_offline() ! {
+	mut cdn := &Cdn{}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	res := s.sync()!
+	assert res.patch == '16.24.1' && res.ingested
+	assert res.failed.len == 0, res.failed.str()
+	assert s.store.current()? == '16.24.1'
+	// Lookups read the disk only.
+	mut store := new_store(dir)
+	es := store.data('', 'es_MX')!
+	en := store.data('', 'en_US')!
+	assert es.champion(62)?.name == 'Wukong' && es.champion(62)?.id == 'MonkeyKing'
+	assert es.tree(8100)?.name == 'Dominación' && en.tree(8100)?.name == 'Domination'
+	assert es.spells[4].name == 'Destello' && en.spells[4].name == 'Flash'
+	assert en.queues[420].description != ''
+	assert es.search('wu', 5).map(it.id) == ['MonkeyKing']
+	// Images are on disk where the renderer looks for them.
+	ahri := es.champion(103)?
+	assert os.exists(store.champion_square('16.24.1', ahri))
+	assert os.exists(store.splash(ahri, 0))
+	assert os.exists(store.emblem('GOLD'))
+	assert os.exists(store.item_icon('16.24.1', 1001))
+	assert os.exists(store.rune_icon('16.24.1', es.tree(8100)?.icon))
+	assert !os.exists(os.join_path(dir, '16.24.1.tmp'))
+}
+
+fn test_a_second_sync_downloads_nothing_new() ! {
+	mut cdn := &Cdn{}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	s.sync()!
+	before := cdn.calls.len
+	res := s.sync()!
+	assert !res.ingested && res.images == 0
+	assert cdn.calls.len == before + 1, 'only versions.json: ${cdn.calls[before..]}'
+}
+
+fn test_the_previous_patch_is_kept_and_older_ones_removed() ! {
+	mut cdn := &Cdn{
+		versions: ['16.22.1']
+	}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	s.sync()!
+	cdn.versions = ['16.23.1', '16.22.1']
+	s.sync()!
+	cdn.versions = ['16.24.1', '16.23.1', '16.22.1']
+	s.sync()!
+	assert s.store.patches() == ['16.24.1', '16.23.1']
+	assert s.store.current()? == '16.24.1'
+	// Splash art and emblems are not versioned: fetched once.
+	assert cdn.count('/splash/Ahri_0.jpg') == 1
+}
+
+fn test_a_failed_patch_keeps_the_current_one() ! {
+	mut cdn := &Cdn{
+		versions: ['16.23.1']
+	}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	s.sync()!
+	cdn.versions = ['16.24.1', '16.23.1']
+	cdn.missing = ['https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/Ahri.png']
+	if _ := s.sync() {
+		assert false, 'a missing square fails the patch'
+	} else {
+		assert err.msg().contains('16.24.1')
+	}
+	assert s.store.current()? == '16.23.1', '${s.store.current()} ${s.store.patches()}'
+	assert s.store.patches() == ['16.23.1']
+	// Next time it works.
+	cdn.missing = []
+	s.sync()!
+	assert s.store.current()? == '16.24.1'
+}
+
+fn test_emblems_go_through_the_prepare_hook() ! {
+	mut cdn := &Cdn{}
+	mut seen := &Seen{}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{
+		prepare: fn [mut seen] (kind string, data []u8, dst string) ! {
+			seen.mu.lock()
+			seen.kinds << kind
+			seen.mu.unlock()
+			os.write_file(dst, 'prepared')!
+		}
+	})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	s.sync()!
+	assert os.read_file(s.store.emblem('iron'))! == 'prepared'
+	assert seen.kinds.filter(it == 'emblem').len == tiers.len
+}
+
+fn test_profile_icons_are_fetched_once_when_needed() ! {
+	mut cdn := &Cdn{}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	s.profile_icon(29) or { assert err.msg().contains('not synced') }
+	s.sync()!
+	a := s.profile_icon(29)!
+	b := s.profile_icon(29)!
+	assert a == b && os.exists(a)
+	assert cdn.count('/profileicon/29.png') == 1
+}
+
+fn test_versions_sort_numerically() {
+	assert compare_versions('16.9.1', '16.10.1') < 0
+	assert compare_versions('16.24.1', '16.24.1') == 0
+	assert locale_for('es-419') == 'es_MX' && locale_for('en-US') == 'en_US'
+}
+
+@[heap]
+struct Seen {
+mut:
+	mu    &sync.Mutex = sync.new_mutex()
+	kinds []string
+}

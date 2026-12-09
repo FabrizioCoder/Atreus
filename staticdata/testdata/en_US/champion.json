@@ -1,0 +1,63 @@
+{
+ "type": "champion",
+ "format": "standAloneComplex",
+ "version": "16.24.1",
+ "data": {
+  "Ahri": {
+   "id": "Ahri",
+   "key": "103",
+   "name": "Ahri",
+   "title": "the Nine-Tailed Fox",
+   "tags": [
+    "Mage",
+    "Assassin"
+   ],
+   "image": {
+    "full": "Ahri.png",
+    "sprite": "champion0.png",
+    "group": "champion",
+    "x": 48,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "Jinx": {
+   "id": "Jinx",
+   "key": "222",
+   "name": "Jinx",
+   "title": "the Loose Cannon",
+   "tags": [
+    "Marksman"
+   ],
+   "image": {
+    "full": "Jinx.png",
+    "sprite": "champion1.png",
+    "group": "champion",
+    "x": 192,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "MonkeyKing": {
+   "id": "MonkeyKing",
+   "key": "62",
+   "name": "Wukong",
+   "title": "the Monkey King",
+   "tags": [
+    "Fighter",
+    "Tank"
+   ],
+   "image": {
+    "full": "MonkeyKing.png",
+    "sprite": "champion2.png",
+    "group": "champion",
+    "x": 240,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  }
+ }
+}

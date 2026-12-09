@@ -1,5 +1,6 @@
 // card_preview renders every card of the kit, in Spanish and English, to PNG files for review:
 //   v -prod run tools/card_preview <out dir>
+// With STATIC_DIR pointing at a synced Data Dragon store it also draws the rank emblems.
 // Pull requests that change how a card looks attach these images. The splash comes from Data
 // Dragon, downloaded once into the output directory; the cards themselves never hot-link it.
 module main
@@ -7,6 +8,7 @@ module main
 import net.http
 import os
 import render
+import staticdata
 
 struct Texts {
 	locale    string
@@ -120,6 +122,31 @@ fn main() {
 		trace:   'Busca con /profile riot-id:nombre#tag '.repeat(5)
 	}
 	write(out, 'state-overflow.png', overflow.render(r) or { panic(err) })
+	emblems(r, out)
+}
+
+// emblems draws the stored rank emblems on a card background, as the sync left them (#20).
+fn emblems(r &render.Renderer, out string) {
+	dir := os.join_path(os.getenv_opt('STATIC_DIR') or { return }, 'emblems')
+	if !os.is_dir(dir) {
+		return
+	}
+	mut s := render.new_svg(1200, 560)
+	s.rect(0, 0, 1200, 560, fill: render.ink, rx: render.radius)
+	for i, tier in staticdata.tiers {
+		x := 40 + (i % 5) * 228
+		y := 30 + (i / 5) * 265
+		s.image(x, y, 200, 200, os.real_path(os.join_path(dir, '${tier}.png')), '')
+		s.text(x + 100, y + 232, tier, render.TextStyle{
+			family:   render.mono
+			size:     render.min_mono
+			color:    render.muted
+			upper:    true
+			anchor:   .middle
+			tracking: render.tracking
+		})
+	}
+	write(out, 'emblems.png', r.png(s.str()) or { panic(err) })
 }
 
 fn write(dir string, name string, img render.Image) {

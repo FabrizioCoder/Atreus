@@ -1,0 +1,225 @@
+[
+ {
+  "id": 8100,
+  "key": "Domination",
+  "icon": "perk-images/Styles/7200_Domination.png",
+  "name": "Dominación",
+  "slots": [
+   {
+    "runes": [
+     {
+      "id": 8112,
+      "key": "Electrocute",
+      "icon": "perk-images/Styles/Domination/Electrocute/Electrocute.png",
+      "name": "Electrocutar",
+      "shortDesc": "Alcanzar a un campeón con 3 ataques o habilidades <b>únicos</b> dentro de 3 seg inflige una bonificación de <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_AdaptiveDmg'>daño adaptable</lol-uikit-tooltipped-keyword>."
+     },
+     {
+      "id": 8128,
+      "key": "DarkHarvest",
+      "icon": "perk-images/Styles/Domination/DarkHarvest/DarkHarvest.png",
+      "name": "Cosecha Oscura",
+      "shortDesc": "Dañar a un campeón con poca vida inflige <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_AdaptiveDmg'>daño adaptable</lol-uikit-tooltipped-keyword> y cosecha un alma de la víctima."
+     },
+     {
+      "id": 9923,
+      "key": "HailOfBlades",
+      "icon": "perk-images/Styles/Domination/HailOfBlades/HailOfBlades.png",
+      "name": "Lluvia de Espadas",
+      "shortDesc": "Obtienes una gran cantidad de velocidad de ataque e infliges <trueDamage>daño verdadero adicional</trueDamage> con tus primeros 3 ataques contra campeones enemigos."
+     }
+    ]
+   },
+   {
+    "runes": [
+     {
+      "id": 8126,
+      "key": "CheapShot",
+      "icon": "perk-images/Styles/Domination/CheapShot/CheapShot.png",
+      "name": "Golpe Bajo",
+      "shortDesc": "Infliges daño verdadero adicional a los campeones enemigos que estén bajo <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_ImpairAct'>efectos de control o inmovilizaciones</lol-uikit-tooltipped-keyword>. "
+     },
+     {
+      "id": 8139,
+      "key": "TasteOfBlood",
+      "icon": "perk-images/Styles/Domination/TasteOfBlood/GreenTerror_TasteOfBlood.png",
+      "name": "Sabor a Sangre",
+      "shortDesc": "Recupera vida cuando dañas a un campeón enemigo."
+     },
+     {
+      "id": 8143,
+      "key": "SuddenImpact",
+      "icon": "perk-images/Styles/Domination/SuddenImpact/SuddenImpact.png",
+      "name": "Impacto Súbito",
+      "shortDesc": "Las habilidades y los ataques básicos infligen daño verdadero adicional a los campeones enemigos tras usar un desplazamiento, salto, destello, teletransportación o al salir del sigilo."
+     }
+    ]
+   },
+   {
+    "runes": [
+     {
+      "id": 8137,
+      "key": "SixthSense",
+      "icon": "perk-images/Styles/Domination/SixthSense/SixthSense.png",
+      "name": "Sexto Sentido",
+      "shortDesc": "Al estar en un enfriamiento prolongado, detectas automáticamente a un centinela cercano no rastreado e invisible que tu equipo puede rastrear. <br><br>Nivel 11: Además, revela al centinela durante 10 seg."
+     },
+     {
+      "id": 8140,
+      "key": "GrislyMementos",
+      "icon": "perk-images/Styles/Domination/GrislyMementos/GrislyMementos.png",
+      "name": "Recuerdos Macabros",
+      "shortDesc": "Obtienes 1 recuerdo por cada <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_Takedown'>derribo</lol-uikit-tooltipped-keyword> de campeones, hasta un máximo de 18.<br><br>Obtienes 6 de Aceleración de Habilidad de baratija por cada recuerdo obtenido."
+     },
+     {
+      "id": 8141,
+      "key": "DeepWard",
+      "icon": "perk-images/Styles/Domination/DeepWard/DeepWard.png",
+      "name": "Centinela profundo",
+      "shortDesc": "Tus centinelas en la jungla enemiga son <keywordMajor>profundos</keywordMajor>, por lo que obtienen Vida y Duración.<br><br>Nivel 9: Los centinelas en el río también son <keywordMajor>profundos</keywordMajor>."
+     }
+    ]
+   },
+   {
+    "runes": [
+     {
+      "id": 8135,
+      "key": "TreasureHunter",
+      "icon": "perk-images/Styles/Domination/TreasureHunter/TreasureHunter.png",
+      "name": "Cazador de Tesoros",
+      "shortDesc": "Los <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_Takedown'>derribos</lol-uikit-tooltipped-keyword> <b>únicos</b> otorgan oro adicional la primera vez que se obtiene. "
+     },
+     {
+      "id": 8105,
+      "key": "RelentlessHunter",
+      "icon": "perk-images/Styles/Domination/RelentlessHunter/RelentlessHunter.png",
+      "name": "Cazador Implacable",
+      "shortDesc": "Los <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_Takedown'>derribos</lol-uikit-tooltipped-keyword> <b>únicos</b> otorgan <b><lol-uikit-tooltipped-keyword key='LinkTooltip_Description_MS'>VM</lol-uikit-tooltipped-keyword> permanente fuera de combate</b>. "
+     },
+     {
+      "id": 8106,
+      "key": "UltimateHunter",
+      "icon": "perk-images/Styles/Domination/UltimateHunter/UltimateHunter.png",
+      "name": "Cazador Definitivo",
+      "shortDesc": "Los <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_Takedown'>derribos</lol-uikit-tooltipped-keyword> <b>únicos</b> otorgan reducción de enfriamiento permanente a tu definitiva. "
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 8000,
+  "key": "Precision",
+  "icon": "perk-images/Styles/7201_Precision.png",
+  "name": "Precisión",
+  "slots": [
+   {
+    "runes": [
+     {
+      "id": 8005,
+      "key": "PressTheAttack",
+      "icon": "perk-images/Styles/Precision/PressTheAttack/PressTheAttack.png",
+      "name": "Estrategia Ofensiva",
+      "shortDesc": "Atacar un campeón enemigo 3 veces consecutivas inflige daño adicional y amplifica tu daño hasta que abandones el combate con campeones."
+     },
+     {
+      "id": 8008,
+      "key": "LethalTempo",
+      "icon": "perk-images/Styles/Precision/LethalTempo/LethalTempoTemp.png",
+      "name": "Cadencia Letal",
+      "shortDesc": "Atacar a un campeón enemigo te otorga velocidad de ataque, hasta un máximo de 6 acumulaciones. Al tener el máximo de acumulaciones, infliges <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_AdaptiveDmg'><font color='#48C4B7'>daño adaptable adicional</font></lol-uikit-tooltipped-keyword> al atacar."
+     },
+     {
+      "id": 8021,
+      "key": "FleetFootwork",
+      "icon": "perk-images/Styles/Precision/FleetFootwork/FleetFootwork.png",
+      "name": "Sobre la Marcha",
+      "shortDesc": "Al atacar y moverte, juntas acumulaciones de Energía. Al llegar a 100 acumulaciones, tu siguiente ataque te curará y otorgará <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_MS'>VM</lol-uikit-tooltipped-keyword> aumentada."
+     },
+     {
+      "id": 8010,
+      "key": "Conqueror",
+      "icon": "perk-images/Styles/Precision/Conqueror/Conqueror.png",
+      "name": "Conquistador",
+      "shortDesc": "Obtienes acumulaciones de fuerza adaptable al atacar a campeones enemigos. Tras alcanzar 12 acumulaciones, te curas una parte del daño que infliges a campeones."
+     }
+    ]
+   },
+   {
+    "runes": [
+     {
+      "id": 9101,
+      "key": "AbsorbLife",
+      "icon": "perk-images/Styles/Precision/AbsorbLife/AbsorbLife.png",
+      "name": "Absorber Vida",
+      "shortDesc": "Matar a un objetivo te cura."
+     },
+     {
+      "id": 9111,
+      "key": "Triumph",
+      "icon": "perk-images/Styles/Precision/Triumph.png",
+      "name": "Triunfo",
+      "shortDesc": "Los <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_Takedown'>derribos</lol-uikit-tooltipped-keyword> restauran un 5% de tu vida faltante y otorgan 20 de oro adicional."
+     },
+     {
+      "id": 8009,
+      "key": "PresenceOfMind",
+      "icon": "perk-images/Styles/Precision/PresenceOfMind/PresenceOfMind.png",
+      "name": "Concentración Profunda",
+      "shortDesc": "Restaura una pequeña cantidad de maná o energía al dañar a un campeón enemigo. Los derribos restauran maná o energía."
+     }
+    ]
+   },
+   {
+    "runes": [
+     {
+      "id": 9104,
+      "key": "LegendAlacrity",
+      "icon": "perk-images/Styles/Precision/LegendAlacrity/LegendAlacrity.png",
+      "name": "Leyenda: Celeridad",
+      "shortDesc": "<lol-uikit-tooltipped-keyword key='LinkTooltip_Description_Takedown'>Derriba</lol-uikit-tooltipped-keyword> enemigos para obtener <b>velocidad de ataque</b> permanente. "
+     },
+     {
+      "id": 9105,
+      "key": "LegendHaste",
+      "icon": "perk-images/Styles/Precision/LegendHaste/LegendHaste.png",
+      "name": "Leyenda: Aceleración",
+      "shortDesc": "<lol-uikit-tooltipped-keyword key='LinkTooltip_Description_Takedown'>Derribar</lol-uikit-tooltipped-keyword> enemigos otorga <b>Aceleración</b> de Habilidad permanente para las habilidades básicas. "
+     },
+     {
+      "id": 9103,
+      "key": "LegendBloodline",
+      "icon": "perk-images/Styles/Precision/LegendBloodline/LegendBloodline.png",
+      "name": "Leyenda: Linaje",
+      "shortDesc": "Los <lol-uikit-tooltipped-keyword key='LinkTooltip_Description_Takedown'>derribos</lol-uikit-tooltipped-keyword> de enemigos otorgan<b> robo de vida</b> permanente, hasta un límite. Una vez alcanzado el límite, aumenta tu Vida Máxima. Es más débil al principio, pero más fuerte en el juego tardío que otras Runas de Leyenda."
+     }
+    ]
+   },
+   {
+    "runes": [
+     {
+      "id": 8014,
+      "key": "CoupDeGrace",
+      "icon": "perk-images/Styles/Precision/CoupDeGrace/CoupDeGrace.png",
+      "name": "Golpe de Gracia",
+      "shortDesc": "Inflige daño adicional a los campeones enemigos con poca vida."
+     },
+     {
+      "id": 8017,
+      "key": "CutDown",
+      "icon": "perk-images/Styles/Precision/CutDown/CutDown.png",
+      "name": "Corte",
+      "shortDesc": "Inflige más daño a campeones enemigos con mucha vida."
+     },
+     {
+      "id": 8299,
+      "key": "LastStand",
+      "icon": "perk-images/Styles/Sorcery/LastStand/LastStand.png",
+      "name": "La Última Batalla",
+      "shortDesc": "Inflige más daño a campeones cuando tu vida está baja."
+     }
+    ]
+   }
+  ]
+ }
+]
