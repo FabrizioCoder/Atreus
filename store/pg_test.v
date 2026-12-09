@@ -1,0 +1,281 @@
+module store
+
+import os
+import time
+
+// The PostgreSQL tests need ATREUS_TEST_DATABASE_URL (CI has a service container). They migrate
+// the database down and up, so never point it at data you care about.
+fn pg_for_tests() ?&Pg {
+	url := os.getenv('ATREUS_TEST_DATABASE_URL')
+	if url == '' {
+		eprintln('skipped: ATREUS_TEST_DATABASE_URL is not set')
+		return none
+	}
+	mut p := connect_pg(url, 4) or { panic(err) }
+	return p
+}
+
+fn fresh_db() ?&Pg {
+	mut p := pg_for_tests()?
+	migrate_down(mut p, migrations.len) or { panic(err) }
+	migrate_up(mut p) or { panic(err) }
+	return p
+}
+
+// Migrations apply, roll back and apply again (#24).
+fn test_migrations_apply_and_roll_back() ! {
+	mut p := pg_for_tests() or { return }
+	defer {
+		p.close()
+	}
+	migrate_down(mut p, migrations.len)!
+	assert applied(mut p)! == []
+	assert migrate_up(mut p)! == migrations.len
+	assert applied(mut p)! == migrations.map(it.version)
+	assert migrate_up(mut p)! == 0, 'nothing pending'
+	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
+	assert col(tables[0], 0).int() == 10
+	assert migrate_down(mut p, 1)! == 1
+	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
+	assert col(gone[0], 0) == '0'
+	assert migrate_up(mut p)! == 1
+}
+
+// Several processes starting at once apply each migration once.
+fn test_concurrent_migrations_apply_once() ! {
+	mut p := pg_for_tests() or { return }
+	defer {
+		p.close()
+	}
+	migrate_down(mut p, migrations.len)!
+	url := os.getenv('ATREUS_TEST_DATABASE_URL')
+	ch := chan int{cap: 4}
+	for _ in 0 .. 4 {
+		spawn fn [url, ch] () {
+			mut q := connect_pg(url, 2) or { panic(err) }
+			n := migrate_up(mut q) or { panic(err) }
+			q.close()
+			ch <- n
+		}()
+	}
+	mut total := 0
+	for _ in 0 .. 4 {
+		total += <-ch
+	}
+	assert total == migrations.len
+}
+
+fn acct(user u64, puuid string) LinkedAccount {
+	return LinkedAccount{
+		discord_id: user
+		puuid:      puuid
+		platform:   'la1'
+		game_name:  'Player ${puuid}'
+		tag_line:   'LAN'
+	}
+}
+
+// The same contract for the in-memory fake and PostgreSQL.
+fn accounts_contract(mut a Accounts) ! {
+	a.link(acct(1, 'p1'))!
+	time.sleep(1100 * time.millisecond) // linked_at has second precision in the database
+	a.link(acct(1, 'p2'))!
+	mine := a.accounts(1)!
+	assert mine.map(it.puuid) == ['p1', 'p2']
+	assert mine[0].is_primary && !mine[1].is_primary, 'the first account is the primary'
+	// A PUUID belongs to one Discord user.
+	assert a.owner('p1')! == 1 && a.owner('nobody')! == 0
+	a.link(acct(2, 'p1')) or { assert err is AccountTaken }
+	assert a.accounts(2)!.len == 0
+	// Linking again refreshes the Riot ID.
+	a.link(LinkedAccount{
+		...acct(1, 'p2')
+		game_name: 'Renamed'
+	})!
+	assert a.accounts(1)![1].game_name == 'Renamed'
+	assert a.set_primary(1, 'p2')!
+	assert a.accounts(1)!.map(it.puuid) == ['p2', 'p1']
+	assert !a.set_primary(1, 'nope')!
+	// Unlinking the primary promotes the oldest remaining account.
+	assert a.unlink(1, 'p2')!
+	left := a.accounts(1)!
+	assert left.len == 1 && left[0].puuid == 'p1' && left[0].is_primary
+	assert !a.unlink(1, 'p2')!
+	// Challenges: one per user, gone when closed or expired.
+	a.open_challenge(Challenge{
+		discord_id: 1
+		puuid:      'p9'
+		platform:   'la1'
+		game_name:  'Nine'
+		tag_line:   'LAN'
+		icon_id:    7
+		expires_at: time.now().add(5 * time.minute)
+	})!
+	c, ok := a.challenge(1)!
+	assert ok && c.icon_id == 7 && c.puuid == 'p9'
+	a.close_challenge(1)!
+	_, still := a.challenge(1)!
+	assert !still, 'a closed challenge cannot be used again'
+	a.open_challenge(Challenge{
+		discord_id: 3
+		puuid:      'p3'
+		platform:   'la1'
+		game_name:  'Three'
+		tag_line:   'LAN'
+		icon_id:    1
+		expires_at: time.now().add(-time.second)
+	})!
+	_, live := a.challenge(3)!
+	assert !live, 'an expired challenge is not returned'
+	assert a.expire_challenges()! == 1
+	// Language preference.
+	a.set_locale(1, 'es')!
+	assert a.locale(1)! == 'es'
+	assert a.locale(42)! == ''
+	// Forgetting removes everything.
+	a.open_challenge(Challenge{
+		discord_id: 1
+		puuid:      'p8'
+		icon_id:    2
+		expires_at: time.now().add(time.minute)
+	})!
+	assert a.forget(1)! == 1
+	assert a.accounts(1)!.len == 0
+	_, after := a.challenge(1)!
+	assert !after
+	assert a.locale(1)! == ''
+	// The freed PUUID can be linked by someone else.
+	a.link(acct(2, 'p1'))!
+}
+
+fn test_memory_accounts() ! {
+	mut m := new_memory_accounts()
+	accounts_contract(mut m)!
+}
+
+fn test_pg_accounts() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut a := new_pg_accounts(p)
+	accounts_contract(mut a)!
+}
+
+fn test_max_accounts() ! {
+	mut m := new_memory_accounts()
+	for i in 0 .. max_accounts {
+		m.link(acct(5, 'x${i}'))!
+	}
+	m.link(acct(5, 'one-more')) or {
+		assert err is TooManyAccounts
+		return
+	}
+	assert false, 'the cap holds'
+}
+
+fn guilds_contract(mut g Guilds) ! {
+	empty := g.settings(10)!
+	assert empty.guild_id == 10 && empty.locale == '' && empty.feed_channel_id == 0
+	g.save(GuildSettings{
+		guild_id:         10
+		locale:           'es'
+		default_platform: 'la1'
+		feed_channel_id:  1234567890123456789
+	})!
+	s := g.settings(10)!
+	assert s.locale == 'es' && s.default_platform == 'la1' && s.feed_channel_id == 1234567890123456789
+	g.save(GuildSettings{
+		guild_id: 10
+		locale:   'en'
+	})!
+	assert g.settings(10)!.default_platform == '', 'save replaces every field'
+	g.forget(10)!
+	assert g.settings(10)!.locale == ''
+}
+
+fn test_memory_guilds() ! {
+	mut g := new_memory_guilds()
+	guilds_contract(mut g)!
+}
+
+fn test_pg_guilds() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut g := new_pg_guilds(p)
+	guilds_contract(mut g)!
+}
+
+fn test_cached_guilds_see_their_own_writes() ! {
+	mut inner := new_memory_guilds()
+	mut kv := new_memory_kv()
+	mut g := new_cached_guilds(inner, kv)
+	guilds_contract(mut g)!
+	g.save(GuildSettings{
+		guild_id: 11
+		locale:   'es'
+	})!
+	// Another process changed it: this one keeps its copy until the TTL ends.
+	inner.save(GuildSettings{
+		guild_id: 11
+		locale:   'en'
+	})!
+	assert g.settings(11)!.locale == 'es'
+	kv.del(guild_key(11))!
+	assert g.settings(11)!.locale == 'en'
+}
+
+// Deleting a user removes what is derived from their accounts too, and keeps the feeds they
+// created without their ID (#28).
+fn test_pg_forget_reaches_every_table() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut a := new_pg_accounts(p)
+	a.link(acct(1, 'mine'))!
+	a.link(acct(2, 'theirs'))!
+	for puuid in ['mine', 'theirs'] {
+		p.exec("INSERT INTO lp_snapshots VALUES ($1, 'RANKED_SOLO_5x5', now(), 'GOLD', 'II', 50, 10, 9)",
+			puuid)!
+		p.exec("INSERT INTO tracked_accounts (puuid, platform) VALUES ($1, 'la1')", puuid)!
+	}
+	p.exec("INSERT INTO matches VALUES ('LA1_1', 'la1', 420, now(), 1800, '16.24', now())")!
+	for puuid in ['mine', 'theirs'] {
+		p.exec("INSERT INTO match_participants VALUES ('LA1_1', $1, 100, 103, 'MIDDLE', true, 1, 2, 3, 150, 9000, 20000, 15)",
+			puuid)!
+	}
+	p.exec("INSERT INTO subscriptions (guild_id, channel_id, puuid, created_by) VALUES (30, 300, 'theirs', 1)")!
+	assert a.forget(1)! == 1
+	assert p.query('SELECT puuid FROM lp_snapshots')!.map(col(it, 0)) == ['theirs']
+	assert p.query('SELECT puuid FROM tracked_accounts')!.map(col(it, 0)) == ['theirs']
+	assert p.query('SELECT puuid FROM match_participants')!.map(col(it, 0)) == ['theirs']
+	sub := p.query('SELECT created_by FROM subscriptions')!
+	assert sub.len == 1 && col(sub[0], 0) == '0', 'the feed stays, anonymous'
+	assert p.query('SELECT 1 FROM users WHERE discord_id = 1')!.len == 0
+}
+
+fn test_pg_retention() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	p.exec("INSERT INTO link_challenges VALUES (1, 'x', 'la1', 'A', 'B', 1, now() - interval '1 second', now())")!
+	p.exec("INSERT INTO link_challenges VALUES (2, 'y', 'la1', 'A', 'B', 1, now() + interval '5 minutes', now())")!
+	p.exec("INSERT INTO lp_snapshots VALUES ('x', 'RANKED_SOLO_5x5', now() - interval '401 days', 'GOLD', 'II', 50, 10, 9)")!
+	p.exec("INSERT INTO lp_snapshots VALUES ('x', 'RANKED_SOLO_5x5', now() - interval '399 days', 'GOLD', 'II', 50, 10, 9)")!
+	p.exec("INSERT INTO matches VALUES ('LA1_OLD', 'la1', 420, now() - interval '366 days', 1800, '15.1', now())")!
+	p.exec("INSERT INTO match_participants VALUES ('LA1_OLD', 'x', 100, 103, 'MIDDLE', true, 1, 2, 3, 150, 9000, 20000, 15)")!
+	p.exec("INSERT INTO jobs (kind, done_at) VALUES ('crawl', now() - interval '8 days'), ('crawl', NULL)")!
+	r := apply_retention(mut p)!
+	assert r == RetentionReport{
+		challenges: 1
+		snapshots:  1
+		matches:    1
+		jobs:       1
+	}
+	assert p.query('SELECT 1 FROM match_participants')!.len == 0, 'participants go with their match'
+	assert apply_retention(mut p)!.total() == 0
+}

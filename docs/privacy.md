@@ -1,0 +1,44 @@
+# Privacy
+
+Atreus stores as little as it can about people, keeps it for a set time, and deletes all of it
+when a user asks ([#28](https://github.com/FabrizioCoder/Atreus/issues/28)). `/privacy` shows
+users the same summary.
+
+## What is stored
+
+| Data | Where | Kept |
+|---|---|---|
+| Discord user ID and chosen language (`/language`) | `users` | Until the user deletes it |
+| Linked Riot accounts: PUUID, region, Riot ID, primary flag | `riot_accounts` | Until `/unlink` or deletion |
+| Open `/link` challenge | `link_challenges` | 5 minutes; the retention job removes expired ones |
+| Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |
+| LP snapshots of tracked accounts | `lp_snapshots` | 400 days |
+| Match statistics | `matches`, `match_participants` | 365 days after the game |
+| Background jobs | `jobs` | 7 days after they finish |
+| Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
+| A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |
+
+Atreus never asks for passwords: `/link` proves ownership with a profile icon. It does not read
+messages or store Discord profile data.
+
+## Deleting a user's data
+
+`/privacy` → **Delete my data** → confirm. `App.forget_user` then, in one transaction:
+
+1. deletes LP snapshots, match participations and tracking of every account the user linked
+   (tracking subscriptions go with it);
+2. keeps feeds the user set up in a server, with their ID replaced by `0`;
+3. deletes the accounts, the open challenge and the user row;
+
+and afterwards drops from Redis the user's cached language, their pending `/link`, and the Riot
+answers about their accounts that can be named (account, summoner, ranks, mastery score, live
+game). Mastery lists and matches, shared with other players, expire with their cache time.
+
+`/unlink` removes one account and its cached answers; its history stays until the user deletes
+their data or it expires.
+
+## Retention job
+
+The worker runs `store.apply_retention` at start and every hour, and counts what it deletes in
+`retention_deleted_total`. The periods are constants in `store/retention.v`; changing one
+means updating this page and the `/privacy` text.

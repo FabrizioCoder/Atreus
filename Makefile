@@ -6,7 +6,7 @@ BIN := bin
 SRC_DIRS := $(shell find . -mindepth 1 -maxdepth 1 -type d -not -name '.*' -not -name bin -not -name assets -not -name docs -not -name data | sort)
 TEST_DIRS = $(shell find $(SRC_DIRS) -name '*_test.v' -exec dirname {} \; | sort -u)
 
-.PHONY: all fmt fmt-check build test race check compile-fail secrets bench-render previews riot-contract ci
+.PHONY: all fmt fmt-check build test race check compile-fail secrets bench-render previews riot-contract migrate ci
 
 all: build
 
@@ -21,6 +21,7 @@ build:
 	$(ENV) v -W -o $(BIN)/bot cmd/bot
 	$(ENV) v -W -o $(BIN)/worker cmd/worker
 	$(ENV) v -W -o $(BIN)/soak tools/soak
+	$(ENV) v -W -o $(BIN)/migrate tools/migrate
 
 test:
 	$(ENV) v test $(TEST_DIRS)
@@ -35,6 +36,7 @@ race:
 check:
 	$(ENV) v run tools/check_layers.vsh
 	$(ENV) v run tools/check_docs.vsh
+	$(ENV) v run tools/check_sql.vsh
 
 compile-fail:
 	$(ENV) v run tools/run_compile_fail.vsh
@@ -50,6 +52,10 @@ bench-render:
 # Compare the fake Riot server's fixtures with the live API (needs RIOT_API_KEY; docs/riot.md).
 riot-contract:
 	$(ENV) v run tools/riot_record --check kr 'Hide on bush#KR1'
+
+# Database schema: make migrate ARGS=status (also up, down N; docs/database.md).
+migrate:
+	$(ENV) v run tools/migrate $(ARGS)
 
 # Every card in both locales as PNG, for pull requests that change how cards look.
 previews:

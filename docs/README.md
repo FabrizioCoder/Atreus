@@ -8,6 +8,8 @@ Start with the [architecture overview](architecture.md); every other page links 
 | [configuration.md](configuration.md) | Every environment variable, secret files, shard topology and gateway intents |
 | [commands.md](commands.md) | Answering, deferring, failing, cooldowns and translated text in commands |
 | [rendering.md](rendering.md) | The image card kit: frame, text fitting, page controls, render cache and render times |
+| [database.md](database.md) | PostgreSQL access, the no-string-SQL rule, migrations and their tool, database tests |
+| [privacy.md](privacy.md) | What Atreus stores, for how long, and what deleting a user removes |
 | [riot.md](riot.md) | The Riot client: routing, errors, cache times, rate limits, breaker, key rotation, static data, fake server |
 | [cache.md](cache.md) | The shared Discord cache in Redis, what it holds and its memory per type |
 | [toolchain.md](toolchain.md) | The pinned V and veyfert versions, setting up a machine, the upgrade procedure |
