@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: atreus
+          POSTGRES_PASSWORD: atreus
+          POSTGRES_DB: atreus_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U atreus" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Integration tests use these; without them they are skipped.
+      ATREUS_TEST_DATABASE_URL: postgres://atreus:atreus@127.0.0.1:5432/atreus_test?sslmode=disable
+      ATREUS_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libssl-dev pkg-config
+      - name: Toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('toolchain.env', 'tools/bootstrap.sh') }}
+      - name: Pinned toolchain (V and veyfert)
+        run: tools/bootstrap.sh
+      - name: Formatting
+        run: make fmt-check
+      - name: Import rules
+        run: make check
+      - name: Build bot and worker (warnings are errors)
+        run: make build
+      - name: Tests
+        run: make test
+      - name: Tests with the race detector
+        run: make race
+      - name: Compile-fail tests
+        run: make compile-fail
+
+  secret-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (fails on any finding)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 \
+            detect --source /repo --config /repo/.gitleaks.toml --redact --no-banner --verbose
