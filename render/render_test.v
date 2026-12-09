@@ -1,6 +1,7 @@
 module render
 
 import os
+import time
 
 const out_dir = os.getenv('ATREUS_RENDER_OUT') // set it to look at the cards
 
@@ -151,4 +152,35 @@ fn test_emblems_are_cropped_to_a_square() ! {
 	r.prepare_image('emblem', src.png, dst)!
 	assert os.read_bytes(dst)! == out
 	os.rm(dst)!
+}
+
+// The /link card (#25): the target icon with its ring, the icon number and the time left, and a
+// blank tile when the current icon could not be fetched.
+fn test_link_card() ! {
+	r := new_renderer()!
+	card := LinkCard{
+		riot_id:      'Sombra <Arcana>#LAN'
+		meta:         'Step 1 of 2 · Expires in 5 min'
+		title:        'Verify your account'
+		steps:        ['One', 'Two', 'Three']
+		now_label:    'Your icon now'
+		target_label: 'Equip this'
+		icon_word:    'Icon'
+		expires:      'Expires in'
+		trace:        'We only check the icon'
+		icon_id:      23
+		left:         292 * time.second
+	}
+	svg := card.svg(r).str()
+	assert svg.contains('#23') && svg.contains('4:52')
+	assert svg.contains('stroke-width="6"'), 'the violet ring'
+	assert svg.contains('Sombra &lt;Arcana&gt;#LAN'), 'escaped'
+	assert !svg.contains('href=""'), 'no empty images: blank tiles instead'
+	img := card.render(r)!
+	assert img.width == 1200 && img.height == 675
+	last := LinkCard{
+		...card
+		left: 9 * time.second
+	}.svg(r).str()
+	assert last.contains('0:09')
 }
