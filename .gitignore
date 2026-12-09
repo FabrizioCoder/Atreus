@@ -26,3 +26,7 @@ Thumbs.db
 # Local data
 *.log
 /data/
+
+# Pinned toolchain (tools/bootstrap.sh)
+/.toolchain/
+.veyfert/
