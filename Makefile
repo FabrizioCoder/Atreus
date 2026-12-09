@@ -3,10 +3,10 @@ SHELL := /bin/bash
 ENV := . tools/env.sh &&
 BIN := bin
 # Our sources only: never descend into .toolchain (V's own tests) or .git.
-SRC_DIRS := $(shell find . -mindepth 1 -maxdepth 1 -type d -not -name '.*' -not -name bin -not -name assets -not -name docs | sort)
+SRC_DIRS := $(shell find . -mindepth 1 -maxdepth 1 -type d -not -name '.*' -not -name bin -not -name assets -not -name docs -not -name data | sort)
 TEST_DIRS = $(shell find $(SRC_DIRS) -name '*_test.v' -exec dirname {} \; | sort -u)
 
-.PHONY: all fmt fmt-check build test race check compile-fail secrets bench-render previews ci
+.PHONY: all fmt fmt-check build test race check compile-fail secrets bench-render previews riot-contract ci
 
 all: build
 
@@ -46,6 +46,10 @@ secrets:
 # Render time percentiles of the card kit (docs/rendering.md).
 bench-render:
 	$(ENV) v -prod -o $(BIN)/render_bench tools/render_bench && $(BIN)/render_bench 200
+
+# Compare the fake Riot server's fixtures with the live API (needs RIOT_API_KEY; docs/riot.md).
+riot-contract:
+	$(ENV) v run tools/riot_record --check kr 'Hide on bush#KR1'
 
 # Every card in both locales as PNG, for pull requests that change how cards look.
 previews:
