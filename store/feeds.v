@@ -47,7 +47,13 @@ mut:
 	post_of(guild_id u64, kind string, item string) !FeedPost
 	// mark records the message and version of a post, after sending or editing it.
 	mark(p FeedPost) !
+	// open_posts are a guild's posts of a kind that went out and are not closed: the incidents
+	// whose message is edited when Riot resolves them.
+	open_posts(guild_id u64, kind string) ![]FeedPost
 }
+
+// feed_closed is the version of a post that is final: nothing edits it again.
+pub const feed_closed = 'closed'
 
 fn post_key(guild_id u64, kind string, item string) string {
 	return '${guild_id}/${kind}/${item}'
@@ -145,6 +151,17 @@ pub fn (mut m MemoryFeeds) mark(p FeedPost) ! {
 	m.posts[post_key(p.guild_id, p.kind, p.item)] = p
 }
 
+pub fn (mut m MemoryFeeds) open_posts(guild_id u64, kind string) ![]FeedPost {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	mut out := m.posts.values().filter(it.guild_id == guild_id && it.kind == kind
+		&& it.message_id != 0 && it.version != feed_closed)
+	out.sort(a.item < b.item)
+	return out
+}
+
 // PgFeeds is Feeds on PostgreSQL.
 pub struct PgFeeds {
 mut:
@@ -221,4 +238,16 @@ pub fn (mut p PgFeeds) post_of(guild_id u64, kind string, item string) !FeedPost
 pub fn (mut p PgFeeds) mark(f FeedPost) ! {
 	p.db.exec('UPDATE feed_posts SET channel_id = $4, message_id = $5, version = $6 WHERE guild_id = $1 AND kind = $2 AND item = $3',
 		f.guild_id.str(), f.kind, f.item, f.channel_id.str(), f.message_id.str(), f.version)!
+}
+
+pub fn (mut p PgFeeds) open_posts(guild_id u64, kind string) ![]FeedPost {
+	return p.db.query('SELECT item, channel_id, message_id, version FROM feed_posts WHERE guild_id = $1 AND kind = $2 AND message_id <> 0 AND version <> $3 ORDER BY item',
+		guild_id.str(), kind, feed_closed)!.map(FeedPost{
+		guild_id:   guild_id
+		kind:       kind
+		item:       col(it, 0)
+		channel_id: col(it, 1).u64()
+		message_id: col(it, 2).u64()
+		version:    col(it, 3)
+	})
 }

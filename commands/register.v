@@ -61,12 +61,42 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 5, time.minute)
 	})
+	bot.commands.add(StatusCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(PatchnotesCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(Alerts{
+		app: app
+	})
 	bot.commands.add(Bravery{
 		app: app
 		cd:  cooldown(app, 10, time.minute)
 	})
 	// Setup runs once, before the bot serves anything, so registering the page renderers on
 	// the shared App here races with nothing.
+	register_pagers(app)
+	bot.components.add(Pager{
+		app: app
+	})
+	bot.components.add(LinkButtons{
+		app: app
+	})
+	bot.components.add(AccountsSelect{
+		app: app
+	})
+	bot.components.add(PrivacyButtons{
+		app: app
+	})
+	bot.commands.localize(*langs())
+}
+
+// register_pagers records how each paged command renders its pages, so the controls under a
+// card (and tools that render cards, like tools/card_preview) can draw any page.
+pub fn register_pagers(app &App) {
 	mut pagers := unsafe { app }
 	pagers.paged('profile', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.profile_page(args, page, fresh, tr)
@@ -95,20 +125,13 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 	pagers.paged('rotation', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.rotation_page(args, page, fresh, tr)
 	})
+	pagers.paged('status', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.status_page(args, page, fresh, tr)
+	})
+	pagers.paged('patchnotes', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.patchnotes_page(args, page, fresh, tr)
+	})
 	pagers.paged('ultimatebravery', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.bravery_page(args, page, fresh, tr)
 	})
-	bot.components.add(Pager{
-		app: app
-	})
-	bot.components.add(LinkButtons{
-		app: app
-	})
-	bot.components.add(AccountsSelect{
-		app: app
-	})
-	bot.components.add(PrivacyButtons{
-		app: app
-	})
-	bot.commands.localize(*langs())
 }

@@ -47,13 +47,18 @@ pub fn new_syncer(mut store Store, fetch Fetch, o SyncOptions) &Syncer {
 	}
 }
 
-// latest is the newest patch Data Dragon publishes.
-pub fn (s &Syncer) latest() !string {
+// versions are the patches Data Dragon publishes, newest first.
+pub fn (s &Syncer) versions() ![]string {
 	versions := json2.decode[[]string]((s.fetch)('${s.ddragon}/api/versions.json')!.bytestr())!
 	if versions.len == 0 {
 		return error('data dragon lists no versions')
 	}
-	return versions[0]
+	return versions
+}
+
+// latest is the newest patch Data Dragon publishes.
+pub fn (s &Syncer) latest() !string {
+	return s.versions()![0]
 }
 
 // SyncResult says what a sync did.
@@ -62,13 +67,15 @@ pub:
 	patch    string
 	ingested bool // a new patch was downloaded
 	images   int  // images written
+	notes    int  // patch notes computed (#41)
 	failed   []string
 }
 
 // sync ingests the newest patch when it is not on disk, keeps the previous one, and fills in
 // the images that are not versioned (splash art, emblems). Running it again is cheap.
 pub fn (mut s Syncer) sync() !SyncResult {
-	patch := s.latest()!
+	versions := s.versions()!
+	patch := versions[0]
 	dir := s.store.dir
 	os.mkdir_all(dir)!
 	mut failed := []string{}
@@ -84,11 +91,14 @@ pub fn (mut s Syncer) sync() !SyncResult {
 	dn, dmore := s.champion_details(patch)
 	images += dn
 	failed << dmore
+	notes, nmore := s.patch_notes(versions)
+	failed << nmore
 	s.prune()
 	return SyncResult{
 		patch:    patch
 		ingested: ingested
 		images:   images
+		notes:    notes
 		failed:   failed
 	}
 }

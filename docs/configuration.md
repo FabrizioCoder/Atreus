@@ -21,7 +21,7 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `HEALTH_ADDR` | `127.0.0.1:9100` (bot), `127.0.0.1:9101` (worker) | Address of `/healthz`, `/readyz`, `/metrics` and `/health/shards`. Use `0.0.0.0:9100` in containers |
 | `ATREUS_WEBSITE` | the repository | Shown by `/about` |
-| `REDIS_POOL` | `8` | Redis connections per process |
+| `REDIS_POOL` | `8` (bot), `4` (worker) | Redis connections per process |
 | `DATABASE_POOL` | `8` | PostgreSQL connections per process |
 | `MIGRATE_ON_START` | `true` | Apply pending database migrations at start ([database.md](database.md#migrations)) |
 | `SHARD_TOTAL` | unset | Total shards of the bot. Unset: this process runs every shard, with Discord's recommended count and automatic resharding |
@@ -32,6 +32,7 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `RIOT_RATE_LIMIT_SHORT` / `RIOT_RATE_LIMIT_LONG` | `500/10s`, `30000/10m` | Application limits of the Riot key, per region ([riot.md](riot.md#rate-limits)) |
 | `RIOT_MAX_WAIT` | `10s` | Longest a Riot call waits for a rate limit slot |
 | `STATIC_DIR` | `data/static` | Data Dragon store: data per patch, icons, splash art, emblems ([riot.md](riot.md#static-data)). Share it between bot and worker |
+| `FEEDS_EVERY_SECONDS` | `120` | Worker: how often the `/alerts` posts are checked (Riot status, patch notes, free rotation) |
 
 ## Shard topology
 

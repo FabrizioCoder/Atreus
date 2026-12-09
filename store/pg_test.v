@@ -371,6 +371,12 @@ fn feeds_contract(mut f Feeds) ! {
 	f.unclaim(2, feed_status, 'incident-5')!
 	assert f.claim(FeedPost{ ...post, guild_id: 2 })!
 	assert f.post_of(3, feed_patch, '16.24')!.message_id == 0
+	// Open posts: sent and not closed; a claim without a message is not one.
+	f.claim(FeedPost{ ...post, item: 'incident-6' })!
+	assert f.open_posts(1, feed_status)!.map(it.item) == ['incident-5']
+	assert f.open_posts(1, feed_status)![0].message_id == 99
+	f.mark(FeedPost{ ...post, message_id: 99, version: feed_closed })!
+	assert f.open_posts(1, feed_status)!.len == 0
 }
 
 fn test_memory_feeds() ! {

@@ -16,6 +16,9 @@ pub:
 	summary string   // the one-line text fallback shown above the image
 	labels  []string // names of every page, translated; their count is the page count
 	refresh string   // the Refresh button's label when it means something else ('Otra vez')
+	// A link button next to Refresh on single-page cards (Riot's patch notes).
+	link_label string
+	link_url   string
 }
 
 // PageFn renders page `page` of a command for its normalized arguments. `fresh` skips caches:
@@ -114,10 +117,16 @@ fn page_components(command string, hash string, owner string, page int, p Page, 
 	n := p.labels.len
 	if n <= 1 {
 		// One page still gets Refresh.
-		out << discord.action_row(discord.button(
-			label:     if p.refresh != '' { p.refresh } else { tr.t('pages.refresh', {}) }
-			custom_id: page_id(command, hash, owner, page, 'r')
-		))
+		mut buttons := [
+			discord.button(
+				label:     if p.refresh != '' { p.refresh } else { tr.t('pages.refresh', {}) }
+				custom_id: page_id(command, hash, owner, page, 'r')
+			),
+		]
+		if p.link_url != '' {
+			buttons << discord.button(label: p.link_label, url: p.link_url)
+		}
+		out << discord.action_row(...buttons)
 		return out
 	}
 	mut options := []discord.SelectOption{}

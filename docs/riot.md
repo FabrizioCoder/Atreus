@@ -162,6 +162,21 @@ The previous patch stays on disk, and older ones are removed.
 | Splash art | `splash/<Champion>_<skin>.jpg`, as downloaded (1215 × 717, already card size) | no |
 | Rank emblems | `emblems/<tier>.png`, cropped to the emblem and stored 600 px square by `render.prepare_image` | no |
 | Profile icons | `profileicon/<id>.png`, fetched the first time a card needs one | no |
+| Patch notes | `notes/<patch>/<locale>.json`, kept after the patch's data is pruned | per patch |
+
+### Patch notes
+
+Riot publishes no API for patch notes, so `/patchnotes` (#41) shows what Data Dragon's numbers
+say changed between a patch and the one before it (`staticdata/notes.v`): champion base stats,
+ability cooldowns, costs and ranges, and item prices and stats. Each change is sorted by who
+it helps: lower cooldowns and costs, higher stats and longer ranges are buffs, the opposite are
+nerfs, and a champion or item with both is an adjustment. Text-only changes (an ability that
+works differently) are not detected; the card links to Riot's notes for those.
+
+The sync computes the notes of each new patch once, fetching `championFull.json`, `item.json`
+and `champion.json` of the patch and the one before it into memory. When the store has no
+notes yet it backfills the current patch and the two before it (about 16 MB, once); after
+that a new patch costs about 8 MB of downloads.
 
 The renderer reads images only from this store and never from the CDN while it draws a card.
 Lookups (`Data.champion`, `Data.tree`, `Data.search`, queues by ID) read the stored JSON and work offline.

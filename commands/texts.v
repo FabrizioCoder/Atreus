@@ -25,6 +25,9 @@ pub:
 	rune            veyfert.CommandText
 	ultimatebravery veyfert.CommandText
 	rotation        veyfert.CommandText
+	status          veyfert.CommandText
+	alerts          veyfert.CommandText
+	patchnotes      veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -146,6 +149,22 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 		ultimatebravery: command_text(tr, 'ultimatebravery', [])
 		rotation:        command_text(tr, 'rotation', [OptionSpec{
 			name: 'region'
+		}])
+		status:          command_text(tr, 'status', [OptionSpec{
+			name: 'region'
+		}])
+		alerts:          command_text(tr, 'alerts', [OptionSpec{
+			name:    'feed'
+			choices: ['status', 'patchnotes', 'rotation']
+		}, OptionSpec{
+			name: 'channel'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'off'
+		}])
+		patchnotes:      command_text(tr, 'patchnotes', [OptionSpec{
+			name: 'patch'
 		}])
 	}
 }
