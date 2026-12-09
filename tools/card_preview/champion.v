@@ -219,3 +219,43 @@ fn bravery_card(r &render.Renderer, out string, locale string) {
 	}
 	write(out, 'ultimatebravery-${locale}.png', card.render(r) or { panic(err) })
 }
+
+// rotation_card draws /rotation with the fake server's recorded rotation.
+fn rotation_card(r &render.Renderer, out string, locale string) {
+	im := images_from_env()
+	if im.patch == '' {
+		return
+	}
+	es := locale == 'es'
+	mut st := staticdata.new_store(im.dir)
+	d := st.data(im.patch, if es { 'es_MX' } else { 'en_US' }) or { return }
+	free := [103, 61, 517, 145, 122, 234, 222, 412, 897, 64, 111, 81, 134, 112, 238, 84, 119, 89,
+		117, 110]
+	newbies := [37, 1, 21, 222, 18, 875, 86, 22, 51, 99]
+	champ := fn [d, im] (id int) render.RotationChampion {
+		c := d.champion(id) or { return render.RotationChampion{} }
+		return render.RotationChampion{im.square(c.id), c.name}
+	}
+	card := render.RotationCard{
+		meta:        if es {
+			'Semana 50 · hasta el martes 15 dic'
+		} else {
+			'Week 50 · until Tuesday 15 Dec'
+		}
+		trace:       if es {
+			'Rotación de campeones de Riot · cambia cada martes'
+		} else {
+			'Champion rotation from Riot · changes every Tuesday'
+		}
+		title:       if es { 'Rotación gratuita' } else { 'Free rotation' }
+		count:       if es { '20 campeones' } else { '20 champions' }
+		champions:   free.map(champ(it))
+		new_label:   if es {
+			'Jugadores nuevos · hasta nivel 10'
+		} else {
+			'New players · up to level 10'
+		}
+		new_players: newbies.map(champ(it).square)
+	}
+	write(out, 'rotation-${locale}.png', card.render(r) or { panic(err) })
+}

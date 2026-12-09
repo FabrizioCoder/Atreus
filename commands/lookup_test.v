@@ -484,3 +484,27 @@ fn test_match_formats() {
 	assert clock(162383) == '2:42' && clock(0) == '0:00'
 	assert signed_k(6800, en) == '+6.8k' && signed_k(-450, en) == '-450' && signed_k(0, en) == '0'
 }
+
+// /rotation: Riot's free champions, the card rendered once per rotation.
+fn test_rotation() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['rotation'] or { return error('rotation is not paged') }
+	args := json2.encode(RotationArgs{
+		platform: 'kr'
+	})
+	p := f(args, 0, false, en)!
+	assert p.image.width == 1200 && p.image.height == 675
+	assert p.summary.starts_with('**20 free champions**'), p.summary
+	assert f(args, 0, false, en)!.image.png == p.image.png, 'the cached card'
+}
+
+fn test_next_tuesday() {
+	wednesday := time.new(year: 2026, month: 12, day: 9, hour: 12)
+	assert next_tuesday(wednesday).day == 15
+	assert next_tuesday(wednesday.add_days(6)).day == 22, 'on a Tuesday, the next one'
+	assert next_tuesday(wednesday.add_days(5)).day == 15, 'Monday'
+}

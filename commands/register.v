@@ -57,6 +57,10 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 	bot.commands.add(RuneCommand{
 		app: app
 	})
+	bot.commands.add(RotationCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
 	bot.commands.add(Bravery{
 		app: app
 		cd:  cooldown(app, 10, time.minute)
@@ -87,6 +91,9 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 	})
 	pagers.paged('rune', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.rune_page(args, page, fresh, tr)
+	})
+	pagers.paged('rotation', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.rotation_page(args, page, fresh, tr)
 	})
 	pagers.paged('ultimatebravery', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.bravery_page(args, page, fresh, tr)

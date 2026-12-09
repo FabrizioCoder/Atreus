@@ -167,6 +167,7 @@ fn main() {
 		champion_cards(r, out, t.locale)
 		item_cards(r, out, t.locale)
 		bravery_card(r, out, t.locale)
+		rotation_card(r, out, t.locale)
 	}
 	// The longest Riot ID, a first-time icon (none yet) and the last seconds.
 	link_long := render.LinkCard{
