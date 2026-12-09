@@ -61,7 +61,8 @@ fn run_slow(app &App, delay time.Duration, fail int, locale string) (string, &te
 		delay: delay
 		fail:  fail
 	})
-	first := bot.handle_http(in_locale(testing.command_interaction('slow', '[]'), locale),
+	first := bot.handle_http(testing.command_interaction('slow', '[]').replace('"locale":"en-US"',
+		'"locale":"${locale}"'),
 		2 * time.second)
 	return first.body, api
 }
