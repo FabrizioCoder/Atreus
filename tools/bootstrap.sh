@@ -2,6 +2,7 @@
 # Installs the pinned toolchain from toolchain.env into .toolchain/ (or $ATREUS_TOOLCHAIN):
 #   .toolchain/v                V, built at V_COMMIT
 #   .toolchain/vlibs/veyfert    veyfert at VEYFERT_COMMIT
+#   .toolchain/resvg            libresvg.a and resvg.h, built with cargo at RESVG_COMMIT
 # Re-running it is cheap: it only fetches and rebuilds what does not match the pins.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,7 +27,22 @@ if checkout "$V_REPO" "$V_COMMIT" "$dest/v" || [ ! -x "$dest/v/v" ]; then
 	make -C "$dest/v" --quiet >/dev/null
 fi
 checkout "$VEYFERT_REPO" "$VEYFERT_COMMIT" "$dest/vlibs/veyfert" || true
+if checkout "$RESVG_REPO" "$RESVG_COMMIT" "$dest/resvg-src" || [ ! -f "$dest/resvg/lib/libresvg.a" ]; then
+	command -v cargo >/dev/null || {
+		echo "cargo is needed to build resvg: https://rustup.rs" >&2
+		exit 1
+	}
+	# The cards embed their fonts; system-fonts is only compiled in because the C API needs it.
+	(cd "$dest/resvg-src" && cargo build --quiet --release --locked -p resvg-capi \
+		--no-default-features --features text,system-fonts,raster-images)
+	mkdir -p "$dest/resvg/lib" "$dest/resvg/include"
+	cp "$dest/resvg-src/target/release/libresvg.a" "$dest/resvg/lib/"
+	cp "$dest/resvg-src/crates/c-api/resvg.h" "$dest/resvg/include/"
+	# The build directory is about 1 GB; only the library is needed.
+	rm -rf "$dest/resvg-src/target"
+fi
 
 "$dest/v/v" version
 echo "veyfert $(git -C "$dest/vlibs/veyfert" rev-parse --short HEAD)"
+echo "resvg $(git -C "$dest/resvg-src" rev-parse --short HEAD)"
 echo "Now run: . tools/env.sh"

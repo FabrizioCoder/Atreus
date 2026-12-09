@@ -7,3 +7,4 @@ the [ADR issue template](../../.github/ISSUE_TEMPLATE/adr.md) sections and the n
 |---|---|---|
 | [0001](0001-gateway-with-sharding.md) | Gateway with sharding as the Discord connection | Accepted |
 | [0002](0002-postgresql-and-redis.md) | PostgreSQL and Redis, and the storage interfaces | Accepted |
+| [0003](0003-card-renderer.md) | resvg, linked into the binaries, renders the image cards | Accepted |

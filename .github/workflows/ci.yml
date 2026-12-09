@@ -37,13 +37,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: System packages
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libssl-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libssl-dev pkg-config zlib1g-dev
       - name: Toolchain cache
         uses: actions/cache@v4
         with:
           path: .toolchain
           key: toolchain-${{ runner.os }}-${{ hashFiles('toolchain.env', 'tools/bootstrap.sh') }}
-      - name: Pinned toolchain (V and veyfert)
+      - name: Pinned toolchain (V, veyfert and resvg)
+        # The runner's preinstalled Rust builds resvg; toolchain.env says which versions work.
         run: tools/bootstrap.sh
       - name: Formatting
         run: make fmt-check
