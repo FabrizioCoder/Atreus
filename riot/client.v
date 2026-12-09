@@ -357,6 +357,13 @@ fn (c &Client) count_cache(ep Endpoint, result string) {
 
 // get is a free function rather than a method: with V's dead code elimination, generic method
 // instances called only from another module were left out of the C output (V e427bdb).
+// peek reads an answer only from the cache: none when it is not there, or was a 404. It never
+// calls Riot, so it costs nothing against the rate limits.
+fn peek[T](mut c Client, region string, ep Endpoint, path string) ?T {
+	body := c.cached('${c.cache_prefix}:c:${region}:${path}', region, ep) or { return none }
+	return decode[T](body, ep) or { return none }
+}
+
 fn get[T](mut c Client, host string, region string, ep Endpoint, path string) !T {
 	return decode[T](c.get_raw(host, region, ep, path)!, ep)
 }

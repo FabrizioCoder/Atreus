@@ -72,6 +72,12 @@ Cache keys are `atreus:riot:c:<routing>:<path with query>`. Metrics:
 `riot_cache_total{method,result=hit|miss|coalesced}`,
 `riot_requests_total{region,method,status}` and `riot_request_seconds{method}`.
 
+Some commands only read the cache (`Client.cached_match_ids`, `Client.cached_match`): they use
+answers another command already paid for and never call Riot. `/live` (#33) works this way for
+the other players' recent games. Each game costs one spectator call, plus at most 10
+`league-v4` calls on ranked Summoner's Rift (one per player, cached 2 min). Other modes make no
+league calls.
+
 The rotation endpoint returns `{"sr":[...],"newplayer":[...]}` (checked 2026-12). The older
 `freeChampionIds` fields are gone; `Rotation.free_ids()` and `Rotation.new_players()` read both
 shapes.

@@ -31,6 +31,17 @@ pub fn ladder_value(tier string, division string, lp int) ?f64 {
 	return f64(ti * 400 + di * 100 + lp)
 }
 
+// ladder_tier is the standing at a point of the line: the tier and division ('EMERALD', 'II'),
+// or an apex tier without division ('MASTER', '') above Diamond.
+pub fn ladder_tier(v f64) (string, string) {
+	if v >= apex_floor {
+		return 'MASTER', ''
+	}
+	clamped := if v < 0 { 0.0 } else { v }
+	idx := int(clamped / 100)
+	return divided_tiers[idx / 4], divisions[idx % 4]
+}
+
 // Floor is the bottom of a division on the line, for the graph's guides.
 pub struct Floor {
 pub:

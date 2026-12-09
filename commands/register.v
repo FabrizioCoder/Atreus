@@ -53,6 +53,10 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 5, time.minute)
 	})
+	bot.commands.add(LiveCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
 	bot.commands.add(ChampionCommand{
 		app: app
 	})
@@ -120,6 +124,9 @@ pub fn register_pagers(app &App) {
 	})
 	pagers.paged('mastery', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.mastery_page(args, page, fresh, tr)
+	})
+	pagers.paged('live', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.live_page(args, page, fresh, tr)
 	})
 	pagers.paged('lastplayed', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.lastplayed_page(args, page, fresh, tr)

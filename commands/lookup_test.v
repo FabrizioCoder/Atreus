@@ -561,3 +561,130 @@ fn test_long_ago_and_progress() {
 	}) == 0.3
 	assert mastery_progress(riot.Mastery{}) == 1.0
 }
+
+fn live_args(n int, name string) string {
+	puuid := 'fake-puuid-${n:03}-'
+	return json2.encode(ProfileArgs{
+		platform:  'kr'
+		game_name: name
+		tag_line:  'FAKE'
+		puuid:     puuid + 'x'.repeat(75 - puuid.len)
+	})
+}
+
+// /live on a player who is not playing is a text answer, not a card.
+fn test_live_not_in_game() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['live'] or { return error('live is not paged') }
+	f(s.player_args(), 0, false, en) or {
+		assert s.app.error_text(en, err, '').contains('is not in a game'), err.msg()
+		return
+	}
+	assert false, 'not in a game is an error'
+}
+
+// A ranked game: both pages, and the ranks cost one league call per player, once.
+fn test_live_ranked_game() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['live'] or { return error('live is not paged') }
+	args := live_args(32, 'Sombra Arcana')
+	teams := f(args, 0, false, en)!
+	assert teams.image.width == 1200 && teams.image.height == 780
+	assert teams.labels == ['Teams', 'Runes and bans']
+	assert teams.summary.contains('Solo/Duo'), teams.summary
+	assert s.server.calls('/kr/lol/league') == 10, 'one call per player'
+	runes := f(args, 1, false, en)!
+	assert runes.image.height == 780 && runes.image.png != teams.image.png
+	assert s.server.calls('/kr/lol/league') == 10, 'the second page reads the cache'
+}
+
+// ARAM has no ranks: no league calls at all.
+fn test_live_aram_game() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	es := i18n.new(i18n.latam_spanish)
+	f := s.app.pagers['live'] or { return error('live is not paged') }
+	p := f(live_args(22, 'Player 24'), 0, false, es)!
+	assert p.image.height == 780
+	assert p.summary.contains('ARAM') && p.summary.contains('<t:'), p.summary
+	assert s.server.calls('/kr/lol/league') == 0
+}
+
+fn live_line(champion int, wins []bool, on []bool) LiveLine {
+	mut games := []stats.Game{}
+	for w in wins {
+		games << stats.Game{
+			champion: champion
+			win:      w
+		}
+	}
+	for w in on {
+		games << stats.Game{
+			champion: champion + 1
+			win:      w
+		}
+	}
+	return LiveLine{
+		part:  riot.CurrentParticipant{
+			riot_id:     'Puño Ciego#FAKE'
+			champion_id: champion
+		}
+		games: games
+	}
+}
+
+fn test_live_helpers() {
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.latam_spanish)
+	assert short_rank(riot.LeagueEntry{ tier: 'EMERALD', rank: 'II', league_points: 67 }, es) == 'E2 · 67 LP'
+	assert short_rank(riot.LeagueEntry{ tier: 'MASTER', rank: 'I', league_points: 120 }, en) == 'M · 120 LP'
+	now := time.unix(2_000_000_000)
+	g := riot.CurrentGame{
+		game_start_time: now.unix_milli() - 760_000
+		game_length:     700
+	}
+	assert live_clock(g, now) == '12:40'
+	assert live_clock(riot.CurrentGame{ game_length: 65 }, now) == '1:05'
+	assert live_clock(riot.CurrentGame{}, now) == ''
+	skewed := riot.CurrentGame{
+		game_start_time: now.unix_milli() - 6 * 3600_000
+		game_length:     422
+	}
+	assert live_clock(skewed, now) == '7:02', 'a clock that is off falls back to gameLength'
+	lines := [
+		LiveLine{
+			entry: riot.LeagueEntry{
+				tier:          'EMERALD'
+				rank:          'I'
+				league_points: 0
+			}
+		},
+		LiveLine{
+			entry: riot.LeagueEntry{
+				tier:          'EMERALD'
+				rank:          'III'
+				league_points: 0
+			}
+		},
+		LiveLine{},
+	]
+	assert live_average(lines, en) == 'Emerald II'
+	assert live_average([LiveLine{}], en) == ''
+	// 4 of 6 games on the champion, and 4 wins in a row.
+	trick := live_line(64, [true, true, true, true], [false, false])
+	got := live_insights([trick], StaticLook{}, es)
+	assert got.len == 2, got.str()
+	assert got[0].starts_with('Puño Ciego juega #64 en el 67'), got[0]
+	assert got[1] == 'Puño Ciego lleva 4 victorias seguidas', got[1]
+	assert live_insights([live_line(1, [true], [])], StaticLook{}, es).len == 0
+}

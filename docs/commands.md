@@ -67,7 +67,7 @@ remove them with `/unlink`. A Riot account belongs to one Discord user; a user h
 
 ## Player cards
 
-`/profile`, `/rank`, `/history`, `/match`, `/mastery` and `/lastplayed` (#29–#32, #34) also take a `user` option: that person's
+`/profile`, `/rank`, `/history`, `/match`, `/mastery`, `/lastplayed` and `/live` (#29–#34) also take a `user` option: that person's
 primary account, or `profile.user_none`. The target is resolved before deferring, so a missing
 account is an immediate private answer, and an unknown Riot ID is a text answer, never an
 empty card.
@@ -83,6 +83,7 @@ page again from them.
 | `/history` | 3 pages of 7 | last 21 match IDs and the matches, filtered by queue |
 | `/match` | Summary, Scoreboard, Timeline (Arena: no timeline; remake: summary only) | match IDs, the match, its timeline |
 | `/mastery` | one: top 10 champions, the bar is progress to the next level (#34) | all champion masteries, mastery score |
+| `/live` | Teams, Runes and bans (#33) | the live game, then each player's league entries (at most 10, Summoner's Rift only); win rates, form and the insight line only from matches already cached |
 | `/lastplayed` | one: when a champion was last played, and the last game with it (#34) | the champion's mastery (404 is "never played"), last 20 match IDs and the matches |
 
 LP changes and the LP graph come from the LP snapshots (`store.Snapshots`, #49): a game shows

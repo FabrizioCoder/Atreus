@@ -81,6 +81,19 @@ pub fn (mut c Client) match_ids(p Platform, puuid string, q MatchIdsQuery) ![]st
 	return get[[]string](mut c, r.host(), '${r}', ep_match_ids, '/lol/match/v5/matches/by-puuid/${esc(puuid)}/ids?${query}')
 }
 
+// cached_match_ids is a player's latest `count` match IDs when another command already asked
+// Riot for them (/profile and /lastplayed ask for 20); none otherwise.
+pub fn (mut c Client) cached_match_ids(p Platform, puuid string, count int) ?[]string {
+	r := p.region()
+	return peek[[]string](mut c, '${r}', ep_match_ids, '/lol/match/v5/matches/by-puuid/${esc(puuid)}/ids?start=0&count=${count}')
+}
+
+// cached_match is a match already in the cache; none otherwise.
+pub fn (mut c Client) cached_match(id string) ?Match {
+	r := (platform_of_match(id) or { return none }).region()
+	return peek[Match](mut c, '${r}', ep_match, '/lol/match/v5/matches/${esc(id)}')
+}
+
 // platform_of_match reads the platform from a match ID such as `LA1_1234567890`.
 pub fn platform_of_match(id string) !Platform {
 	prefix := id.all_before('_')

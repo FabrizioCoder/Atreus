@@ -93,6 +93,12 @@ fn test_champion_lines_aggregate_and_sort() {
 }
 
 fn test_ladder_values_and_floors() {
+	t, d := ladder_tier(2150)
+	assert t == 'EMERALD' && d == 'III'
+	t2, d2 := ladder_tier(3100)
+	assert t2 == 'MASTER' && d2 == ''
+	t3, d3 := ladder_tier(0)
+	assert t3 == 'IRON' && d3 == 'IV'
 	assert ladder_value('IRON', 'IV', 0)? == 0
 	assert ladder_value('EMERALD', 'III', 0)? == 2100
 	assert ladder_value('emerald', 'II', 67)? == 2267

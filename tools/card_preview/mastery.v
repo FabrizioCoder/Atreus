@@ -11,7 +11,7 @@ import staticdata
 import store
 import time
 
-// lookup_cards draws /mastery and /lastplayed (#34) the way the commands do: Riot answers from
+// lookup_cards draws /mastery and /lastplayed (#34) and /live (#33) the way the commands do: Riot answers from
 // the fake server's recorded fixtures (a KR account), names and art from STATIC_DIR.
 fn lookup_cards(r &render.Renderer, out string, locale string) {
 	im := images_from_env()
@@ -58,5 +58,21 @@ fn lookup_cards(r &render.Renderer, out string, locale string) {
 		lp := last('{"player":${player},"champion":${champion}}', 0, false, tr) or { panic(err) }
 		write(out, 'lastplayed-${name}-${locale}.png', lp.image)
 		println('  ${lp.summary}')
+	}
+	// /live (#33): a ranked Solo/Duo game (hand-made fixture) and an ARAM Mayhem one (recorded).
+	live := app.pagers['live'] or { return }
+	for name, puuid in {
+		'ranked': 'fake-puuid-032-'
+		'aram':   'fake-puuid-022-'
+	} {
+		id := puuid + 'x'.repeat(75 - puuid.len)
+		args := '{"platform":"kr","game_name":"Sombra Arcana","tag_line":"FAKE","puuid":"${id}"}'
+		for page in 0 .. 2 {
+			lv := live(args, page, false, tr) or { panic(err) }
+			write(out, 'live-${name}-${page + 1}-${locale}.png', lv.image)
+			if page == 0 {
+				println('  ${lv.summary}')
+			}
+		}
 	}
 }
