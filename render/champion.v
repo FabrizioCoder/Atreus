@@ -35,7 +35,7 @@ pub:
 	title            string   // 'la Vastaya de Nueve Colas'
 	tags             []string // 'Maga', 'Asesina'
 	difficulty_label string
-	difficulty       int // 0..10
+	difficulty       int         // 0..10
 	stats            []MatchStat // six: HP, mana, armor, MR, move speed, range
 	strip            string      // 'MID · 53.4% WR · 9.2% PICK' from our stats (#55); hidden when ''
 }
@@ -61,7 +61,10 @@ pub fn (c ChampionSummary) svg(r &Renderer) Svg {
 	}
 	s.text(margin, 334, c.difficulty_label, profile_label)
 	for i in 0 .. 10 {
-		s.rect(margin + i * 26, 349, 20, 10, fill: if i < c.difficulty { coral } else { surface2 }, rx: 3)
+		s.rect(margin + i * 26, 349, 20, 10,
+			fill: if i < c.difficulty { coral } else { surface2 }
+			rx:   3
+		)
 	}
 	s.text(margin + 270, 360, '${c.difficulty} / 10', TextStyle{
 		size:   22
@@ -223,11 +226,16 @@ pub fn (c AbilitiesCard) svg(r &Renderer) Svg {
 fn ability_row(mut s Svg, r &Renderer, top f64, a Ability) {
 	w := f64(width - 2 * margin)
 	ult := a.key == 'R'
-	s.rect(margin, top, w, 94, fill: surface, stroke: if ult { coral } else { 'none' }, stroke_width: if ult {
-		2
-	} else {
-		0
-	}, rx: 12)
+	s.rect(margin, top, w, 94,
+		fill:         surface
+		stroke:       if ult { coral } else { 'none' }
+		stroke_width: if ult {
+			2
+		} else {
+			0
+		}
+		rx:           12
+	)
 	rounded_image(mut s, margin + 16, top + 14, 66, 10, a.icon)
 	badge := if ult { coral } else { violet }
 	s.rect(margin + 62, top + 56, 28, 28, fill: badge, rx: 7)
