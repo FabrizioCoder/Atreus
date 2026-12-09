@@ -29,7 +29,7 @@ pub mut:
 // ShardHealth follows every shard of this process through veyfert's lifecycle events and
 // measures a per-shard gateway round trip: it asks for one guild's soundboard sounds (op 31),
 // which Discord answers on the same shard. veyfert only exposes the heartbeat latency averaged
-// over the process, so this probe is the per-shard latency.
+// over the process (veyfert#2), so this probe is the per-shard latency.
 @[heap]
 pub struct ShardHealth {
 mut:
