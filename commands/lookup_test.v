@@ -508,3 +508,56 @@ fn test_next_tuesday() {
 	assert next_tuesday(wednesday.add_days(6)).day == 22, 'on a Tuesday, the next one'
 	assert next_tuesday(wednesday.add_days(5)).day == 15, 'Monday'
 }
+
+fn (s LookupSetup) player_args() string {
+	return json2.encode(ProfileArgs{
+		platform:  'kr'
+		game_name: s.name
+		tag_line:  s.tag
+		puuid:     s.puuid
+	})
+}
+
+// /mastery draws the top champions from champion-mastery-v4, most points first.
+fn test_mastery_page() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['mastery'] or { return error('mastery is not paged') }
+	p := f(s.player_args(), 0, false, en)!
+	assert p.image.width == 1200 && p.image.height == 675
+	assert p.summary.starts_with('**${s.name}#${s.tag}**: '), p.summary
+	assert p.summary.contains('mastery 60 with 633,199 points'), p.summary
+	assert p.labels == ['Mastery']
+}
+
+// /lastplayed: the time from mastery, the game from recent matches, and "never" on a 404.
+fn test_lastplayed_page() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	es := i18n.new(i18n.latam_spanish)
+	f := s.app.pagers['lastplayed'] or { return error('lastplayed is not paged') }
+	played := f('{"player":${s.player_args()},"champion":7}', 0, false, es)!
+	assert played.image.width == 1200 && played.image.height == 480
+	assert played.summary.contains('<t:') && played.summary.contains(':R>'), played.summary
+	never := f('{"player":${s.player_args()},"champion":103}', 0, false, es)!
+	assert never.image.height == 480
+	assert never.summary.contains('nunca'), never.summary
+	assert !never.summary.contains('<t:'), never.summary
+}
+
+fn test_long_ago_and_progress() {
+	en := i18n.new(i18n.english)
+	assert long_ago(3 * 24 * time.hour, en) == '3 days ago'
+	assert long_ago(65 * 24 * time.hour, en) == '2 months ago'
+	assert long_ago(800 * 24 * time.hour, en) == '2 years ago'
+	assert mastery_progress(riot.Mastery{
+		points_since_last_level: 30
+		points_until_next_level: 70
+	}) == 0.3
+	assert mastery_progress(riot.Mastery{}) == 1.0
+}

@@ -594,5 +594,66 @@
 	"patch.stat.hpregen": "Health regen",
 	"patch.stat.hpregenperlevel": "Health regen per level",
 	"patch.stat.mpregen": "Mana regen",
-	"patch.stat.mpregenperlevel": "Mana regen per level"
+	"patch.stat.mpregenperlevel": "Mana regen per level",
+	"cmd.mastery.name": "mastery",
+	"cmd.mastery.description": "A player’s top champions by mastery",
+	"cmd.lastplayed.name": "lastplayed",
+	"cmd.lastplayed.description": "When a player last played a champion",
+	"cmd.lastplayed.opt.champion.name": "champion",
+	"cmd.lastplayed.opt.champion.description": "The champion",
+	"time.ago": "{time} ago",
+	"time.days": {
+		"one": "{count} day",
+		"other": "{count} days"
+	},
+	"time.months": {
+		"one": "{count} month",
+		"other": "{count} months"
+	},
+	"time.years": {
+		"one": "{count} year",
+		"other": "{count} years"
+	},
+	"mastery.none": "**{riot_id}** has no champion mastery yet.",
+	"mastery.trace": "{riot_id} · the bar shows progress to the next level",
+	"mastery.level": "Mastery {level}",
+	"mastery.points": "Points",
+	"mastery.col.champion": "Champion",
+	"mastery.col.level": "Level",
+	"mastery.col.last": "Last played",
+	"mastery.total": {
+		"one": "Total score {score} · {count} champion with mastery",
+		"other": "Total score {score} · {count} champions with mastery"
+	},
+	"mastery.alt": "Top mastery of {riot_id}: {list}",
+	"mastery.summary": "**{riot_id}**: {champion} first, mastery {level} with {points} points",
+	"mastery.tab": "Mastery",
+	"lastplayed.trace": "{riot_id} · the last game is searched in the latest {games}",
+	"lastplayed.label": "Last played",
+	"lastplayed.sub": "Mastery {level} · {points} pts",
+	"lastplayed.no_mastery": "No mastery",
+	"lastplayed.never": "Never played",
+	"lastplayed.win": "Victory",
+	"lastplayed.loss": "Defeat",
+	"lastplayed.count": {
+		"one": "{count} of the last {games}",
+		"other": "{count} of the last {games}"
+	},
+	"lastplayed.alt": "{riot_id} last played {champion} {when}",
+	"lastplayed.summary": "**{riot_id}** last played **{champion}** {time}",
+	"lastplayed.never_alt": "{riot_id} has never played {champion}",
+	"lastplayed.never_summary": "**{riot_id}** has never played **{champion}**",
+	"lastplayed.tab": "Last played",
+	"cmd.mastery.opt.riot_id.name": "riot_id",
+	"cmd.mastery.opt.riot_id.description": "Riot ID, like Name#TAG; your linked account when left out",
+	"cmd.mastery.opt.region.name": "region",
+	"cmd.mastery.opt.region.description": "The account server; the server default when left out",
+	"cmd.mastery.opt.user.name": "user",
+	"cmd.mastery.opt.user.description": "Someone with a linked account",
+	"cmd.lastplayed.opt.riot_id.name": "riot_id",
+	"cmd.lastplayed.opt.riot_id.description": "Riot ID, like Name#TAG; your linked account when left out",
+	"cmd.lastplayed.opt.region.name": "region",
+	"cmd.lastplayed.opt.region.description": "The account server; the server default when left out",
+	"cmd.lastplayed.opt.user.name": "user",
+	"cmd.lastplayed.opt.user.description": "Someone with a linked account"
 }

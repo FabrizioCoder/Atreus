@@ -594,5 +594,66 @@
 	"patch.stat.hpregen": "Regeneración de vida",
 	"patch.stat.hpregenperlevel": "Regeneración de vida por nivel",
 	"patch.stat.mpregen": "Regeneración de maná",
-	"patch.stat.mpregenperlevel": "Regeneración de maná por nivel"
+	"patch.stat.mpregenperlevel": "Regeneración de maná por nivel",
+	"cmd.mastery.name": "maestría",
+	"cmd.mastery.description": "Los campeones con más maestría de un jugador",
+	"cmd.lastplayed.name": "últimavez",
+	"cmd.lastplayed.description": "Cuándo jugó un jugador a un campeón por última vez",
+	"cmd.lastplayed.opt.champion.name": "campeón",
+	"cmd.lastplayed.opt.champion.description": "El campeón",
+	"time.ago": "hace {time}",
+	"time.days": {
+		"one": "{count} día",
+		"other": "{count} días"
+	},
+	"time.months": {
+		"one": "{count} mes",
+		"other": "{count} meses"
+	},
+	"time.years": {
+		"one": "{count} año",
+		"other": "{count} años"
+	},
+	"mastery.none": "**{riot_id}** aún no tiene maestría con ningún campeón.",
+	"mastery.trace": "{riot_id} · la barra marca el avance al siguiente nivel",
+	"mastery.level": "Maestría {level}",
+	"mastery.points": "Puntos",
+	"mastery.col.champion": "Campeón",
+	"mastery.col.level": "Nivel",
+	"mastery.col.last": "Última vez",
+	"mastery.total": {
+		"one": "Puntuación total {score} · {count} campeón con maestría",
+		"other": "Puntuación total {score} · {count} campeones con maestría"
+	},
+	"mastery.alt": "Maestría más alta de {riot_id}: {list}",
+	"mastery.summary": "**{riot_id}**: primero {champion}, maestría {level} con {points} puntos",
+	"mastery.tab": "Maestría",
+	"lastplayed.trace": "{riot_id} · la última partida se busca en las {games} más recientes",
+	"lastplayed.label": "Jugado por última vez",
+	"lastplayed.sub": "Maestría {level} · {points} pts",
+	"lastplayed.no_mastery": "Sin maestría",
+	"lastplayed.never": "Nunca jugado",
+	"lastplayed.win": "Victoria",
+	"lastplayed.loss": "Derrota",
+	"lastplayed.count": {
+		"one": "{count} de las últimas {games}",
+		"other": "{count} de las últimas {games}"
+	},
+	"lastplayed.alt": "{riot_id} jugó a {champion} por última vez {when}",
+	"lastplayed.summary": "**{riot_id}** jugó a **{champion}** por última vez {time}",
+	"lastplayed.never_alt": "{riot_id} nunca ha jugado a {champion}",
+	"lastplayed.never_summary": "**{riot_id}** nunca ha jugado a **{champion}**",
+	"lastplayed.tab": "Última vez",
+	"cmd.mastery.opt.riot_id.name": "riot_id",
+	"cmd.mastery.opt.riot_id.description": "Riot ID, como Nombre#TAG; si lo dejas vacío, tu cuenta vinculada",
+	"cmd.mastery.opt.region.name": "región",
+	"cmd.mastery.opt.region.description": "El servidor de la cuenta; si lo dejas vacío, el del servidor de Discord",
+	"cmd.mastery.opt.user.name": "usuario",
+	"cmd.mastery.opt.user.description": "Alguien con una cuenta vinculada",
+	"cmd.lastplayed.opt.riot_id.name": "riot_id",
+	"cmd.lastplayed.opt.riot_id.description": "Riot ID, como Nombre#TAG; si lo dejas vacío, tu cuenta vinculada",
+	"cmd.lastplayed.opt.region.name": "región",
+	"cmd.lastplayed.opt.region.description": "El servidor de la cuenta; si lo dejas vacío, el del servidor de Discord",
+	"cmd.lastplayed.opt.user.name": "usuario",
+	"cmd.lastplayed.opt.user.description": "Alguien con una cuenta vinculada"
 }

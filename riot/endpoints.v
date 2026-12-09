@@ -44,6 +44,11 @@ pub fn (mut c Client) league_entries(p Platform, puuid string) ![]LeagueEntry {
 	return get[[]LeagueEntry](mut c, p.host(), '${p}', ep_league, '/lol/league/v4/entries/by-puuid/${esc(puuid)}')
 }
 
+// mastery_all is every champion the player has mastery on, most points first.
+pub fn (mut c Client) mastery_all(p Platform, puuid string) ![]Mastery {
+	return get[[]Mastery](mut c, p.host(), '${p}', ep_mastery_all, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}')
+}
+
 pub fn (mut c Client) mastery_top(p Platform, puuid string, count int) ![]Mastery {
 	return get[[]Mastery](mut c, p.host(), '${p}', ep_mastery_top, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}/top?count=${count}')
 }

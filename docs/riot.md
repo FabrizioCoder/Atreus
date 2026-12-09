@@ -46,6 +46,7 @@ Models decode with `json2`. A missing field reads as zero, since Riot leaves out
 | account-v1.by-puuid | `/riot/account/v1/accounts/by-puuid/{puuid}` | 1 h | 2 min |
 | summoner-v4.by-puuid | `/lol/summoner/v4/summoners/by-puuid/{puuid}` | 10 min | 2 min |
 | league-v4.entries-by-puuid | `/lol/league/v4/entries/by-puuid/{puuid}` | 2 min | 2 min |
+| champion-mastery-v4.all | `/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}` | 30 min | 5 min |
 | champion-mastery-v4.top | `/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top` | 30 min | 5 min |
 | champion-mastery-v4.by-champion | `…/by-puuid/{puuid}/by-champion/{championId}` | 30 min | 5 min |
 | champion-mastery-v4.score | `/lol/champion-mastery/v4/scores/by-puuid/{puuid}` | 30 min | 5 min |

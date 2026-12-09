@@ -28,6 +28,8 @@ pub:
 	status          veyfert.CommandText
 	alerts          veyfert.CommandText
 	patchnotes      veyfert.CommandText
+	mastery         veyfert.CommandText
+	lastplayed      veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -165,6 +167,22 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 		}])
 		patchnotes:      command_text(tr, 'patchnotes', [OptionSpec{
 			name: 'patch'
+		}])
+		mastery:         command_text(tr, 'mastery', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}])
+		lastplayed:      command_text(tr, 'lastplayed', [OptionSpec{
+			name: 'champion'
+		}, OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
 		}])
 	}
 }

@@ -170,6 +170,7 @@ fn main() {
 		rotation_card(r, out, t.locale)
 		status_cards(r, out, t.locale)
 		patch_cards(r, out, t.locale)
+		lookup_cards(r, out, t.locale)
 	}
 	// The longest Riot ID, a first-time icon (none yet) and the last seconds.
 	link_long := render.LinkCard{
