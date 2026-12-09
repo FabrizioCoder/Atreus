@@ -66,6 +66,13 @@ listing every page, and `◀`, `n / N` (disabled), `▶` and Refresh. A click:
 `custom_id` is `pg:<command>:<args hash>:<owner>:<page>:<action>`; the arguments themselves
 stay in Redis (`atreus:pages:<command>:<hash>`, 24 h).
 
+## Previews
+
+`make previews` writes every card of the kit in Spanish and English to `bin/previews/`, with
+a real splash from Data Dragon. A pull request that changes how a card looks embeds these
+images, so reviewers see the result, not just the drawing code. When a command adds its
+card, it also adds a case to `tools/card_preview`.
+
 ## Performance
 
 `v -prod run tools/render_bench [runs]` renders the kit's cards and prints the percentiles.

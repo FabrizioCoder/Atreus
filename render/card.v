@@ -163,6 +163,9 @@ fn cut(mut s Svg, image string, x f64, h f64) {
 	s.rect(bottom, 0, width - bottom, 170, fill: 'url(#${top})')
 	s.rect(bottom, h - 200, width - bottom, 200, fill: 'url(#${low})')
 	s.raw('</g>')
-	s.line(x, 0, bottom, h, violet, 3)
+	// The edge fades out before the footer, so the footer text reads over it.
+	edge := s.id('edge')
+	s.def('<linearGradient id="${edge}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${num(h)}"><stop offset="0" stop-color="${violet}"/><stop offset="${num((h - 170) / h)}" stop-color="${violet}" stop-opacity="0.85"/><stop offset="${num((h - 64) / h)}" stop-color="${violet}" stop-opacity="0.12"/><stop offset="1" stop-color="${violet}" stop-opacity="0"/></linearGradient>')
+	s.line(x, 0, bottom, h, 'url(#${edge})', 3)
 	s.raw('</g>')
 }

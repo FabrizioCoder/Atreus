@@ -6,7 +6,7 @@ BIN := bin
 SRC_DIRS := $(shell find . -mindepth 1 -maxdepth 1 -type d -not -name '.*' -not -name bin -not -name assets -not -name docs | sort)
 TEST_DIRS = $(shell find $(SRC_DIRS) -name '*_test.v' -exec dirname {} \; | sort -u)
 
-.PHONY: all fmt fmt-check build test race check compile-fail secrets bench-render ci
+.PHONY: all fmt fmt-check build test race check compile-fail secrets bench-render previews ci
 
 all: build
 
@@ -46,5 +46,9 @@ secrets:
 # Render time percentiles of the card kit (docs/rendering.md).
 bench-render:
 	$(ENV) v -prod -o $(BIN)/render_bench tools/render_bench && $(BIN)/render_bench 200
+
+# Every card in both locales as PNG, for pull requests that change how cards look.
+previews:
+	$(ENV) v -prod run tools/card_preview $(BIN)/previews
 
 ci: fmt-check check build test race compile-fail
