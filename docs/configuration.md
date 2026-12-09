@@ -27,7 +27,9 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `SHARD_END` | `SHARD_TOTAL` | One past the last shard of this process |
 | `REGISTER_COMMANDS` | `false` | Upload the slash commands at start (one process only; [#13](https://github.com/FabrizioCoder/Atreus/issues/13)) |
 | `DISCORD_TEST_GUILD_ID` | unset | Development: register commands in this server only, where changes apply at once |
-| `RIOT_RATE_LIMIT_SHORT` / `RIOT_RATE_LIMIT_LONG` | `500/10s`, `30000/10m` | Application limits of the Riot key, per region |
+| `RIOT_RATE_LIMIT_SHORT` / `RIOT_RATE_LIMIT_LONG` | `500/10s`, `30000/10m` | Application limits of the Riot key, per region ([riot.md](riot.md#rate-limits)) |
+| `RIOT_MAX_WAIT` | `10s` | Longest a Riot call waits for a rate limit slot |
+| `STATIC_DIR` | `data/static` | Data Dragon store: data per patch, icons, splash art, emblems ([riot.md](riot.md#static-data)). Share it between bot and worker |
 
 ## Shard topology
 
