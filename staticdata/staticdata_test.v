@@ -185,3 +185,41 @@ mut:
 	mu    &sync.Mutex = sync.new_mutex()
 	kinds []string
 }
+
+// Champion details come with the sync, with the ability icons, and are read on first use.
+fn test_champion_details_and_ability_icons() ! {
+	mut cdn := &Cdn{}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	res := s.sync()!
+	assert res.failed.len == 0, res.failed.str()
+	mut store := new_store(dir)
+	es := store.details('', 'es_MX')!
+	ahri := es.champions[103] or { return error('no Ahri') }
+	assert ahri.title == 'la Vastaya de Nueve Colas' && ahri.partype == 'Maná'
+	assert ahri.info.difficulty == 5 && ahri.stats.hp == 590 && ahri.stats.attackrange == 550
+	assert ahri.spells.len == 4 && ahri.spells[0].cost_burn == '55/65/75/85/95'
+	assert ahri.spells[3].cooldown_burn == '140/120/100'
+	assert ahri.skins[0].name == 'default' && ahri.skins.len == 4
+	assert !ahri.skins[1].is_chroma() && ahri.skins[3].is_chroma()
+	assert os.exists(store.ability_icon('16.24.1', ahri.spells[0]))
+	assert os.exists(store.passive_icon('16.24.1', ahri.passive))
+	// The next sync fetches nothing.
+	before := cdn.calls.len
+	s.sync()!
+	assert cdn.calls.len == before + 1
+	// Patches synced before the details existed get them on the next sync.
+	os.rm(store.details_file('16.24.1', 'en_US'))!
+	s.sync()!
+	assert os.exists(store.details_file('16.24.1', 'en_US'))
+	// Skins other than the base one are fetched when first shown.
+	file := s.skin_splash('Ahri', 1)!
+	assert os.exists(file) && s.skin_splash('Ahri', 1)! == file
+	assert cdn.count('Ahri_1.jpg') == 1
+}
+
+fn test_plain_text() {
+	assert plain_text('Heals.<br>Heals <b>more</b> .') == 'Heals. Heals more.'
+}

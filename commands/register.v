@@ -45,6 +45,12 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 5, time.minute)
 	})
+	bot.commands.add(ChampionCommand{
+		app: app
+	})
+	bot.commands.add(AbilitiesCommand{
+		app: app
+	})
 	// Setup runs once, before the bot serves anything, so registering the page renderers on
 	// the shared App here races with nothing.
 	mut pagers := unsafe { app }
@@ -59,6 +65,12 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 	})
 	pagers.paged('match', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.match_page(args, page, fresh, tr)
+	})
+	pagers.paged('champion', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.champion_page(args, page, fresh, tr)
+	})
+	pagers.paged('abilities', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.abilities_page(args, page, fresh, tr)
 	})
 	bot.components.add(Pager{
 		app: app
