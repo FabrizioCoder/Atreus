@@ -41,5 +41,8 @@
 	"pages.refresh": "Actualizar",
 	"pages.not_yours": "Estos controles son de quien usó el comando. Úsalo tú para ver sus páginas.",
 	"pages.expired": "Estos controles caducaron. Vuelve a usar el comando para ver datos nuevos.",
-	"pages.expired_summary": "Respuesta caducada"
+	"pages.expired_summary": "Respuesta caducada",
+	"riot.unavailable": "Riot no responde para {region} ahora mismo. Inténtalo de nuevo en {seconds} s.",
+	"riot.busy": "Hay mucha demanda en este momento. Inténtalo de nuevo en {seconds} s.",
+	"riot.not_found": "Riot no encontró eso. Revisa el Riot ID y la región."
 }
