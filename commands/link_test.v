@@ -122,7 +122,9 @@ fn test_link_succeeds_only_after_the_icon_matches() ! {
 	s.equip(c.icon_id)
 	_, done := s.lt_click('lk:v:7', '7')
 	assert done.contains('is now linked'), done
-	assert done.contains('"attachments":[]'), 'the card image goes away'
+	// The challenge image goes; the new account's /profile summary takes its place.
+	assert done.contains('"attachments":[{"id":0,"filename":"card.png"'), done
+	assert done.contains('attachment://card.png') && !done.contains('link.png'), done
 	mine := accounts.accounts(7)!
 	assert mine.len == 1 && mine[0].puuid == s.puuid && mine[0].is_primary
 	_, again := s.lt_click('lk:v:7', '7')

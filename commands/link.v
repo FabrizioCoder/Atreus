@@ -324,9 +324,36 @@ fn (a &App) verify_link(mut ctx veyfert.ComponentContext, user u64, tr i18n.Tran
 	a.log.info('account linked', {
 		'platform': json2.Any(c.platform)
 	})
+	// The new account's /profile summary replaces the challenge; text alone if it fails.
+	mut components := [discord.text_display(tr.t('link.done', args))]
+	mut card := ?discord.File(none)
+	mut keep := []AttachmentRef{} // the challenge image goes; the card, when there is one, stays
+	if page := a.profile_page(json2.encode(ProfileArgs{
+		platform:  c.platform
+		game_name: c.game_name
+		tag_line:  c.tag_line
+		puuid:     c.puuid
+	}), 0, false, tr)
+	{
+		components << discord.media_gallery(discord.MediaItem{
+			media:       discord.Media{
+				url: 'attachment://${page_file}'
+			}
+			description: page.alt
+		})
+		card = card_file(page_file, page.image)
+		keep << AttachmentRef{
+			id:          0
+			filename:    page_file
+			description: page.alt
+		}
+	} else {
+		a.log.warn('profile after link failed', obs.err_fields(err))
+	}
 	replace_message(mut ctx.InteractionContext, MessageEdit{
-		components: [discord.text_display(tr.t('link.done', args))]
-	}, none)!
+		components:  components
+		attachments: keep
+	}, card)!
 }
 
 fn (a &App) cancel_link(mut ctx veyfert.ComponentContext, user u64, tr i18n.Translator) ! {

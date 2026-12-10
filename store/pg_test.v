@@ -279,3 +279,54 @@ fn test_pg_retention() ! {
 	assert p.query('SELECT 1 FROM match_participants')!.len == 0, 'participants go with their match'
 	assert apply_retention(mut p)!.total() == 0
 }
+
+fn snapshots_contract(mut s Snapshots) ! {
+	t0 := time.unix(1_700_000_000)
+	snap := LpSnapshot{
+		puuid:    'p'
+		queue:    'RANKED_SOLO_5x5'
+		taken_at: t0
+		tier:     'EMERALD'
+		division: 'II'
+		lp:       40
+		wins:     10
+		losses:   8
+	}
+	assert s.record(snap)!
+	// The same standing an hour later adds nothing; a change does.
+	assert !s.record(LpSnapshot{
+		...snap
+		taken_at: t0.add(time.hour)
+	})!
+	assert s.record(LpSnapshot{
+		...snap
+		taken_at: t0.add(2 * time.hour)
+		lp:       61
+		wins:     11
+	})!
+	assert s.record(LpSnapshot{
+		...snap
+		queue:    'RANKED_FLEX_SR'
+		taken_at: t0.add(3 * time.hour)
+	})!
+	got := s.history('p', 'RANKED_SOLO_5x5', t0)!
+	assert got.map(it.lp) == [40, 61]
+	assert got[1].taken_at.unix() == t0.add(2 * time.hour).unix()
+	assert got[0].tier == 'EMERALD' && got[0].division == 'II' && got[0].losses == 8
+	assert s.history('p', 'RANKED_SOLO_5x5', t0.add(time.hour))!.len == 1
+	assert s.history('other', 'RANKED_SOLO_5x5', t0)!.len == 0
+}
+
+fn test_memory_snapshots() ! {
+	mut s := new_memory_snapshots()
+	snapshots_contract(mut s)!
+}
+
+fn test_pg_snapshots() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut s := new_pg_snapshots(p)
+	snapshots_contract(mut s)!
+}

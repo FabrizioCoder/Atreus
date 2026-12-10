@@ -74,16 +74,17 @@ fn run() ! {
 	}
 	riot_client := riot.client_from_env(mut redis, log, metrics)!
 	app := &commands.App{
-		version:  manifest.version
-		website:  config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
-		log:      log
-		metrics:  metrics
-		kv:       store.Kv(redis)
-		accounts: store.new_pg_accounts(db)
-		guilds:   store.new_cached_guilds(store.new_pg_guilds(db), store.Kv(redis))
-		riot:     riot_client
-		renderer: renderer
-		icons:    syncer
+		version:   manifest.version
+		website:   config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
+		log:       log
+		metrics:   metrics
+		kv:        store.Kv(redis)
+		accounts:  store.new_pg_accounts(db)
+		guilds:    store.new_cached_guilds(store.new_pg_guilds(db), store.Kv(redis))
+		snapshots: store.new_pg_snapshots(db)
+		riot:      riot_client
+		renderer:  renderer
+		icons:     syncer
 	}
 
 	// Intents: only `guilds` (channels, roles and guild join/leave for feed channels and rank

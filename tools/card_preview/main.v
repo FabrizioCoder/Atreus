@@ -163,6 +163,7 @@ fn main() {
 			target_icon:  os.real_path(target_icon)
 		}
 		write(out, 'link-${t.locale}.png', link.render(r) or { panic(err) })
+		profiles(r, out, t, os.real_path(current_icon), os.real_path(splash))
 	}
 	// The longest Riot ID, a first-time icon (none yet) and the last seconds.
 	link_long := render.LinkCard{

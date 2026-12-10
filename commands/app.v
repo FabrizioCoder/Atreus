@@ -19,15 +19,16 @@ pub:
 	source    string = 'https://github.com/FabrizioCoder/Atreus'
 	deadlines Deadlines
 pub mut:
-	log      &obs.Logger
-	metrics  &obs.Metrics
-	kv       store.Kv       = store.new_memory_kv() // shared state: cooldowns, page controls
-	accounts store.Accounts = store.new_memory_accounts()
-	guilds   store.Guilds   = store.new_memory_guilds()
-	riot     ?&riot.Client
-	renderer ?&render.Renderer
-	icons    ?&staticdata.Syncer // profile icons, fetched on first use
-	pagers   map[string]PageFn   // commands with page controls, by name
+	log       &obs.Logger
+	metrics   &obs.Metrics
+	kv        store.Kv        = store.new_memory_kv() // shared state: cooldowns, page controls
+	accounts  store.Accounts  = store.new_memory_accounts()
+	guilds    store.Guilds    = store.new_memory_guilds()
+	snapshots store.Snapshots = store.new_memory_snapshots() // LP history (#49)
+	riot      ?&riot.Client
+	renderer  ?&render.Renderer
+	icons     ?&staticdata.Syncer // profile icons, fetched on first use
+	pagers    map[string]PageFn   // commands with page controls, by name
 }
 
 // NotConfigured: a dependency the command needs was not set up in this process.

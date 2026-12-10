@@ -1,0 +1,486 @@
+module commands
+
+import i18n
+import json2
+import obs
+import os
+import render
+import riot
+import riot.fake
+import stats
+import store
+import time
+import veyfert
+import veyfert.discord
+import veyfert.testing
+
+// The /profile, /rank, /history and /match tests run against the fake Riot server. V compiles
+// each _test.v file alone, so this file has its own setup.
+const lk_fixtures = os.join_path(os.dir(os.dir(@FILE)), 'riot', 'fake', 'fixtures')
+
+struct LookupSetup {
+mut:
+	app    &App
+	server &fake.Server
+	bot    &veyfert.Client
+	api    &testing.Transport
+	name   string // the recorded Riot ID, on kr
+	tag    string
+	puuid  string
+}
+
+fn lk_setup() LookupSetup {
+	mut server := fake.start(lk_fixtures) or { panic(err) }
+	kv := store.new_memory_kv()
+	rc := riot.new_client(riot.HttpTransport{}, riot.new_memory_limiter([
+		riot.Limit{100, time.second},
+	]), kv, riot.ClientOptions{
+		key:      fn () string {
+			return 'RGAPI-test' // gitleaks:allow (fake)
+		}
+		base_url: server.base_url()
+	})
+	app := &App{
+		version:  'test'
+		website:  ''
+		log:      obs.memory_logger()
+		metrics:  obs.new_metrics()
+		kv:       kv
+		riot:     rc
+		renderer: render.new_renderer() or { panic(err) }
+	}
+	mut api := testing.new_transport()
+	mut bot := testing.client(none, api)
+	install_defaults(mut bot, app)
+	add_all(mut bot, app)
+	dir := os.join_path(lk_fixtures, 'asia', 'riot', 'account', 'v1', 'accounts', 'by-riot-id')
+	name := os.ls(dir) or { panic(err) }[0]
+	tag := (os.ls(os.join_path(dir, name)) or { panic(err) })[0].all_before('.json')
+	acc := json2.decode[riot.Account](os.read_file(os.join_path(dir, name, tag + '.json')) or {
+		panic(err)
+	}) or { panic(err) }
+	return LookupSetup{
+		app:    app
+		server: server
+		bot:    bot
+		api:    api
+		name:   name
+		tag:    tag
+		puuid:  acc.puuid
+	}
+}
+
+fn (mut s LookupSetup) close() {
+	s.server.close()
+}
+
+// pt_run sends /profile with `options` and returns the deferral and the edit that answers it.
+fn (mut s LookupSetup) pt_run(options string, user string) (string, string) {
+	before := s.api.requests().len
+	first := s.bot.handle_http(testing.command_interaction('profile', options, user_id: user),
+		2 * time.second).body
+	edit := s.api.wait(before + 1, 15 * time.second) or { panic('no edit') }
+	return first, edit.body
+}
+
+fn (s LookupSetup) pt_by_id() string {
+	return '[{"name":"riot_id","type":3,"value":"${s.name}#${s.tag}"},{"name":"region","type":3,"value":"kr"}]'
+}
+
+// A Riot ID gets the summary card with page controls; the matches Riot lost are skipped.
+fn test_profile_by_riot_id() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	first, card := s.pt_run(s.pt_by_id(), '7')
+	assert first.contains('"type":5'), 'deferred'
+	assert !first.contains('"flags":64'), 'public'
+	assert card.contains('attachment://card.png'), card
+	assert card.contains('${s.name}#${s.tag}') && card.contains('KR'), card
+	assert card.contains('Diamond I 75 LP'), 'the text fallback has the rank: ${card}'
+	assert card.contains('pg:profile:'), 'page controls'
+	assert card.contains('Ranked') && card.contains('Champions')
+}
+
+// Every page renders from the stored arguments.
+fn test_profile_pages_render() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	tr := i18n.new(i18n.english)
+	args := json2.encode(ProfileArgs{
+		platform:  'kr'
+		game_name: s.name
+		tag_line:  s.tag
+		puuid:     s.puuid
+	})
+	f := s.app.pagers['profile'] or { return error('profile is not paged') }
+	for page in 0 .. 3 {
+		p := f(args, page, false, tr)!
+		assert p.image.width == 1200 && p.image.height == 675
+		assert p.labels == ['Summary', 'Ranked', 'Champions']
+		assert p.alt.contains(p.labels[page])
+	}
+	// Refresh drops the cached answers and renders again.
+	assert f(args, 0, true, tr)!.labels.len == 3
+}
+
+fn test_profile_unknown_riot_id_is_text() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	_, edit := s.pt_run('[{"name":"riot_id","type":3,"value":"Nobody#NONE"},{"name":"region","type":3,"value":"kr"}]',
+		'7')
+	// The Riot ID is escaped for Markdown: Nobody\#NONE.
+	assert edit.contains('No player **Nobody') && edit.contains('NONE** on KR'), edit
+	assert !edit.contains('attachment://'), 'no image for an unknown player'
+}
+
+fn test_profile_without_an_account() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	// The target is resolved before deferring, so the answer is immediate and private.
+	first := s.bot.handle_http(testing.command_interaction('profile', '[]', user_id: '7'),
+		2 * time.second).body
+	assert first.contains('You have no linked account'), first
+	assert first.contains('"flags":64'), first
+}
+
+// The linked account of the caller, or of someone else.
+fn test_profile_targets() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	mut accounts := s.app.accounts
+	accounts.link(store.LinkedAccount{
+		discord_id: 9
+		puuid:      s.puuid
+		platform:   'kr'
+		game_name:  s.name
+		tag_line:   s.tag
+	})!
+	info := InteractionInfo{
+		user_id: '7'
+	}
+	other := discord.User{
+		id:       discord.Snowflake{9}
+		username: 'nine'
+	}
+	t := s.app.profile_target(none, none, other, info)!
+	assert t.puuid == s.puuid && t.platform == .kr
+	nobody := discord.User{
+		id:       discord.Snowflake{8}
+		username: 'eight_*'
+	}
+	s.app.profile_target(none, none, nobody, info) or {
+		assert s.app.error_text(i18n.new(i18n.english), err, '').contains('eight\\_\\* has no linked Riot account')
+		mine := s.app.profile_target(none, none, none, InteractionInfo{ user_id: '9' })!
+		assert mine.puuid == s.puuid
+		return
+	}
+	assert false, 'a user without accounts is an error'
+}
+
+// An unranked player: both panels say so and the graph explains when history starts.
+fn test_profile_unranked() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	s.server.fail(fake.Fault{
+		prefix: '/kr/lol/league'
+		status: 200
+		times:  -1
+		body:   '[]'
+	})
+	tr := i18n.new(i18n.spanish)
+	d := s.app.profile_data(ProfileArgs{
+		platform:  'kr'
+		game_name: s.name
+		tag_line:  s.tag
+		puuid:     s.puuid
+	}, false)!
+	assert d.solo == none && d.flex == none
+	look := StaticLook{}
+	ranked := s.app.profile_ranked(d, render.ProfileTabs{}, look, tr)
+	assert ranked.solo.unranked && ranked.solo.tier == 'Sin clasificar'
+	assert ranked.graph.values.len == 0 && ranked.graph.empty.contains('/vincular')
+	summary := s.app.profile_summary(d, render.ProfileTabs{}, look, tr)
+	assert summary.rank.unranked
+	assert summary.form.len <= profile_form
+	assert profile_summary_line(d, tr).contains('Sin clasificar')
+}
+
+fn test_lp_graph() {
+	tr := i18n.new(i18n.spanish)
+	t0 := time.unix(1_700_000_000)
+	snap := fn [t0] (h int, tier string, div string, lp int) store.LpSnapshot {
+		return store.LpSnapshot{
+			taken_at: t0.add(h * time.hour)
+			tier:     tier
+			division: div
+			lp:       lp
+		}
+	}
+	history := [snap(0, 'EMERALD', 'III', 20), snap(1, 'EMERALD', 'II', 40),
+		snap(2, 'EMERALD', 'I', 34), snap(3, 'EMERALD', 'II', 90)]
+	now := riot.LeagueEntry{
+		tier:          'EMERALD'
+		rank:          'II'
+		league_points: 67
+	}
+	g := lp_graph(history, now, tr)
+	assert g.values == [2120.0, 2240, 2334, 2290, 2267]
+	assert g.guides.map(it.label) == ['E3', 'E2', 'E1']
+	assert g.peak == 'Pico: Esmeralda I · 34 LP'
+	// The standing now is not repeated when the last snapshot already says it.
+	assert lp_graph(history, riot.LeagueEntry{
+		tier:          'EMERALD'
+		rank:          'II'
+		league_points: 90
+	}, tr).values.len == 4
+	assert lp_graph([], now, tr).empty != ''
+	assert lp_graph([snap(0, 'MASTER', 'I', 10)], riot.LeagueEntry{
+		tier:          'GRANDMASTER'
+		rank:          'I'
+		league_points: 420
+	}, tr).peak == 'Pico: Gran Maestro · 420 LP'
+}
+
+fn test_profile_formats() {
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.spanish)
+	assert compact(950, en) == '950'
+	assert compact(412_345, en) == '412k'
+	assert compact(1_234_567, en) == '1.2M'
+	assert compact(1_234_567, es) == '1,2M'
+	assert ago(30 * time.second, en) == '1 min'
+	assert ago(2 * time.hour + 5 * time.minute, en) == '2 h'
+	assert ago(50 * time.hour, es) == '2 d'
+	assert rank_name('EMERALD', 'II', es) == 'Esmeralda II'
+	assert rank_name('CHALLENGER', 'I', en) == 'Challenger'
+}
+
+// /rank: every queue by default, one with the filter; Arena is unranked in league-v4.
+fn test_rank_all_and_one_queue() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	before := s.api.requests().len
+	s.bot.handle_http(testing.command_interaction('rank', s.pt_by_id(), user_id: '7'),
+		2 * time.second)
+	all := s.api.wait(before + 1, 15 * time.second) or { panic('no edit') }.body
+	assert all.contains('Solo/Duo Diamond I 75 LP') && all.contains('Flex Unranked')
+		&& all.contains('Arena Unranked'), all
+	assert all.contains('attachment://card.png') && all.contains('pg:rank:'), all
+	tr := i18n.new(i18n.spanish)
+	f := s.app.pagers['rank'] or { return error('rank is not paged') }
+	one := f(json2.encode(RankArgs{
+		platform:  'kr'
+		game_name: s.name
+		tag_line:  s.tag
+		puuid:     s.puuid
+		queue:     'flex'
+	}), 0, false, tr)!
+	assert one.summary.contains('Flexible Sin clasificar') && !one.summary.contains('Solo/Dúo'), one.summary
+	assert one.image.height == 480
+	assert one.labels == ['Rango']
+}
+
+fn test_history() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	before := s.api.requests().len
+	s.bot.handle_http(testing.command_interaction('history', s.pt_by_id(), user_id: '7'),
+		2 * time.second)
+	edit := s.api.wait(before + 1, 20 * time.second) or { panic('no edit') }.body
+	assert edit.contains('attachment://card.png') && edit.contains('pg:history:'), edit
+	assert edit.contains('on this page'), edit
+	// No matches: a text answer, not an empty card.
+	s.server.fail(fake.Fault{
+		prefix: '/asia/lol/match/v5/matches/by-puuid'
+		status: 200
+		times:  -1
+		body:   '[]'
+	})
+	f := s.app.pagers['history'] or { return error('history is not paged') }
+	args := json2.encode(RankArgs{
+		platform:  'kr'
+		game_name: s.name
+		tag_line:  s.tag
+		puuid:     s.puuid
+		queue:     'arena'
+	})
+	f(args, 0, true, i18n.new(i18n.english)) or {
+		assert s.app.error_text(i18n.new(i18n.english), err, '').contains('has no recent matches')
+		return
+	}
+	assert false, 'no matches is an error'
+}
+
+fn test_history_rows() {
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.spanish)
+	assert place(1, en) == '1st place' && place(3, en) == '3rd place' && place(12, en) == '12th place'
+	assert place(3, es) == '3.º lugar'
+	assert queue_name(420, es) == 'Solo/Dúo' && queue_name(99999, en) == 'Other'
+	assert history_ago(30 * time.hour, es) == 'ayer'
+	assert signed(5) == '+5' && signed(-3) == '-3' && signed(0) == '0'
+	game := stats.Game{
+		match_id: 'm'
+		queue:    420
+		ended:    time.now().add(-2 * time.hour)
+		minutes:  25
+		seconds:  25 * 60 + 7
+		kills:    8
+		deaths:   2
+		assists:  11
+		cs:       200
+		win:      true
+		items:    [3089, 0, 0, 0, 0, 0]
+	}
+	row := history_row(game, {
+		'm': 21
+	}, StaticLook{}, en)
+	assert row.title == 'Victory' && row.sub == 'Solo/Duo · 25:07'
+	assert row.main == '8 / 2 / 11' && row.main_sub == '9.5 KDA'
+	assert row.detail == '200 CS · 8.0' && row.lp == '+21' && row.lp_up
+	assert row.items.len == 6 && row.ago == '2 h'
+	arena := history_row(stats.Game{
+		...game
+		queue:     1700
+		placement: 3
+	}, map[string]int{}, StaticLook{}, es)
+	assert arena.result == .arena && arena.main == '3.º lugar' && arena.lp == ''
+}
+
+fn (s LookupSetup) mt_args(match_id string) string {
+	return json2.encode(MatchArgs{
+		platform:  'kr'
+		game_name: s.name
+		tag_line:  s.tag
+		puuid:     s.puuid
+		match_id:  match_id
+		number:    1
+	})
+}
+
+// /match answers with the summary card and page controls for the three pages.
+fn test_match_command() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	before := s.api.requests().len
+	options := '[{"name":"riot_id","type":3,"value":"${s.name}#${s.tag}"},{"name":"region","type":3,"value":"kr"},{"name":"number","type":4,"value":2}]'
+	first := s.bot.handle_http(testing.command_interaction('match', options, user_id: '7'),
+		2 * time.second).body
+	assert first.contains('"type":5'), 'deferred'
+	edit := s.api.wait(before + 1, 20 * time.second) or { panic('no edit') }.body
+	assert edit.contains('attachment://card.png') && edit.contains('pg:match:'), edit
+	assert edit.contains('LeBlanc') || edit.contains('Leblanc'), 'match 2 is the LeBlanc game: ${edit}'
+	assert edit.contains('Scoreboard') && edit.contains('Timeline'), edit
+}
+
+// Every page renders from the stored arguments; a match Riot lost is a text answer.
+fn test_match_pages() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	tr := i18n.new(i18n.english)
+	f := s.app.pagers['match'] or { return error('match is not paged') }
+	args := s.mt_args('KR_1000000001')
+	for page in 0 .. 3 {
+		p := f(args, page, false, tr)!
+		assert p.image.width == 1200 && p.image.height == 675
+		assert p.labels == ['Summary', 'Scoreboard', 'Timeline']
+		assert p.alt.contains(p.labels[page])
+		assert p.summary.contains('Galio') && p.summary.contains('Victory'), p.summary
+	}
+	f(s.mt_args('KR_1000000009'), 0, false, tr) or {
+		assert s.app.error_text(tr, err, '').contains('no longer has that match')
+		return
+	}
+	assert false, 'a lost match is an error'
+}
+
+fn mt_match(s LookupSetup) !riot.Match {
+	mut rc := s.app.riot_client()!
+	return rc.match_by_id('KR_1000000001')!
+}
+
+// The page models carry the facts of KR_1000000001, where the player is Galio on red.
+fn test_match_models() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	tr := i18n.new(i18n.english)
+	m := mt_match(s)!
+	me := stats.participant(m, s.puuid) or { return error('not in the match') }
+	tabs := render.MatchTabs{
+		labels: match_labels(m, tr)
+	}
+	sum := s.app.match_summary(m, me, tabs, StaticLook{}, tr)
+	assert sum.champion == 'Galio' && sum.result == 'Victory' && sum.outcome == .win
+	assert sum.role.starts_with('Mid')
+	assert sum.stats.len == 4 && sum.items.len == 6 && sum.spells.len == 2
+	assert sum.score.contains('/100')
+	board := s.app.match_scoreboard(m, me, tabs, StaticLook{}, tr)
+	assert board.teams.len == 2
+	assert board.teams[0].win && board.teams[0].title == 'Victory · red team', 'the winner first'
+	assert board.teams[0].rows.len == 5 && board.teams[1].rows.len == 5
+	assert board.teams[0].rows.filter(it.me).len == 1
+	assert board.teams.all(it.rows.all(it.damage >= 0 && it.damage <= 1))
+	assert board.teams.any(it.rows.any(it.damage == 1)), 'the top damage is the scale'
+	mut rc := s.app.riot_client()!
+	tl := rc.timeline(m.metadata.match_id)!
+	line := match_timeline(m, tl, me, tabs, StaticLook{}, tr)
+	assert line.lead.len > 1 && line.max_label.starts_with('Max ')
+	assert line.marks.len > 0 && line.marks[0].letter == '1st'
+	assert line.tiles.len == 4
+	assert line.tiles[0].value == '2:42' && line.tiles[0].side.starts_with('Blue · ')
+	assert line.tiles[1].value == '${stats.objectives(tl, m).filter(it.kind == .dragon && it.team == stats.blue).len} – ${stats.objectives(tl, m).filter(it.kind == .dragon && it.team == stats.red).len}'
+	assert line.tiles[1].side == '', 'Chemtech with team 0 is the rift, not a soul'
+	assert line.tiles[3].you && line.tiles[3].value.ends_with('KP')
+}
+
+// A remake is only the summary; Arena has no timeline.
+fn test_match_labels() {
+	tr := i18n.new(i18n.spanish)
+	ranked := riot.Match{
+		info: riot.MatchInfo{
+			queue_id: 420
+		}
+	}
+	assert match_labels(ranked, tr) == ['Resumen', 'Marcador', 'Línea de tiempo']
+	arena := riot.Match{
+		info: riot.MatchInfo{
+			queue_id: 1700
+		}
+	}
+	assert match_labels(arena, tr).len == 2
+	remake := riot.Match{
+		info: riot.MatchInfo{
+			queue_id:           420
+			end_of_game_result: 'Abort_Unexpected'
+		}
+	}
+	assert match_labels(remake, tr) == ['Resumen']
+}
+
+fn test_match_formats() {
+	en := i18n.new(i18n.english)
+	assert clock(162383) == '2:42' && clock(0) == '0:00'
+	assert signed_k(6800, en) == '+6.8k' && signed_k(-450, en) == '-450' && signed_k(0, en) == '0'
+}

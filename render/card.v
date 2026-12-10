@@ -17,6 +17,10 @@ pub:
 	// diagonal meets the top edge at cut_x.
 	splash string
 	cut_x  f64 = 830
+	// band, when above 0, keeps the splash to a header band of that height (/history).
+	band int
+	// mirror puts the splash left of the diagonal (/match summary).
+	mirror bool
 }
 
 const header_y = 58 // baseline of the header labels
@@ -49,7 +53,8 @@ pub fn (f Frame) draw(r &Renderer) Svg {
 	mut s := new_svg(width, f.height)
 	s.rect(0, 0, width, f.height, fill: ink, rx: radius)
 	if f.splash != '' {
-		cut(mut s, f.splash, f.cut_x, f.height)
+		cut(mut s, f.splash, f.cut_x, if f.band > 0 { f.band } else { f.height }, f.height,
+			f.mirror)
 	}
 	f.header(mut s, r)
 	f.footer(mut s, r)
@@ -144,25 +149,33 @@ pub fn chevron(mut s Svg, cx f64, top f64, w f64, color string, up bool) {
 // the logo's slope, edged in violet, blended into the card from the left and under scrims at
 // the top and bottom so the header and footer stay legible. `x` is where the diagonal meets the
 // top edge.
-fn cut(mut s Svg, image string, x f64, h f64) {
+fn cut(mut s Svg, image string, x f64, h f64, card_h f64, mirror bool) {
 	dx := h * 50.0 / 108.0
-	bottom := x - dx
+	bottom := if mirror { x + dx } else { x - dx }
 	corners := s.id('card')
-	s.def('<clipPath id="${corners}"><rect width="${width}" height="${num(h)}" rx="${radius}"/></clipPath>')
+	s.def('<clipPath id="${corners}"><rect width="${width}" height="${num(card_h)}" rx="${radius}"/></clipPath>')
 	clip := s.id('cut')
 	fade := s.id('fade')
 	top := s.id('top')
 	low := s.id('low')
-	area := 'M${num(x)} 0 L${width} 0 L${width} ${num(h)} L${num(bottom)} ${num(h)} Z'
+	area := if mirror {
+		'M0 0 L${num(x)} 0 L${num(bottom)} ${num(h)} L0 ${num(h)} Z'
+	} else {
+		'M${num(x)} 0 L${width} 0 L${width} ${num(h)} L${num(bottom)} ${num(h)} Z'
+	}
+	// The part of the card the image covers, and which way it fades into the card.
+	ix := if mirror { 0.0 } else { bottom }
+	iw := if mirror { bottom } else { width - bottom }
+	fx1, fx2 := if mirror { '1', '0' } else { '0', '1' }
 	s.def('<clipPath id="${clip}"><path d="${area}"/></clipPath>')
-	s.def('<linearGradient id="${fade}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${ink}" stop-opacity="1"/><stop offset="0.35" stop-color="${ink}" stop-opacity="0.55"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient>')
+	s.def('<linearGradient id="${fade}" x1="${fx1}" x2="${fx2}" y1="0" y2="0"><stop offset="0" stop-color="${ink}" stop-opacity="1"/><stop offset="0.35" stop-color="${ink}" stop-opacity="0.55"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient>')
 	s.def('<linearGradient id="${top}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${ink}" stop-opacity="0.9"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient>')
 	s.def('<linearGradient id="${low}" x1="0" x2="0" y1="1" y2="0"><stop offset="0" stop-color="${ink}" stop-opacity="1"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient>')
 	s.raw('<g clip-path="url(#${corners})"><g clip-path="url(#${clip})">')
-	s.image(bottom, 0, width - bottom, h, image, '')
-	s.rect(bottom, 0, width - bottom, h, fill: 'url(#${fade})')
-	s.rect(bottom, 0, width - bottom, 170, fill: 'url(#${top})')
-	s.rect(bottom, h - 200, width - bottom, 200, fill: 'url(#${low})')
+	s.image(ix, 0, iw, h, image, '')
+	s.rect(ix, 0, iw, h, fill: 'url(#${fade})')
+	s.rect(ix, 0, iw, 170, fill: 'url(#${top})')
+	s.rect(ix, h - 200, iw, 200, fill: 'url(#${low})')
 	s.raw('</g>')
 	// The edge fades out before the footer, so the footer text reads over it.
 	edge := s.id('edge')
