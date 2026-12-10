@@ -65,3 +65,12 @@ Atreus asks Discord for the **`guilds`** intent only. It is not privileged.
 | `guild_messages` | no | The bot never reads messages |
 
 A feature that needs another intent must update this table and justify it in its pull request.
+
+## Permissions
+
+What Atreus needs in a server, beyond answering commands:
+
+| Permission | Why |
+|---|---|
+| View Channel, Send Messages, Attach Files | Posting the cards of `/alerts`, `/track` and the weekly leaderboard in their channels |
+| Manage Roles | Only for rank roles (`/rankroles`): creating one role per tier and giving members theirs. Atreus's own role must sit above the rank roles, which it creates at the bottom |

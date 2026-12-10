@@ -171,6 +171,23 @@ square.
   rows each.
 - The **server name** is read from Discord and cached in Redis for 6 hours.
 
+## Rank roles
+
+`/rankroles` gives members a role for their rank in one queue
+([#46](https://github.com/FabrizioCoder/Atreus/issues/46)).
+
+- **Setting up** (Manage Server): `queue` and `from`, the lowest tier with a role. Atreus creates
+  one role per tier from there up, named in the server's language and colored like the tier,
+  and deletes the ones below a raised `from`. It needs **Manage Roles**. It refuses when the
+  server lacks room under Discord's limit of 250 roles, and says how much room is left.
+- **Who gets one:** a member's primary linked account decides their role. Members get it when
+  rank roles are set up (every member who owns an account the server tracks), after any of their
+  tracked ranked games (the rank-up card then says the role was given), and when they run
+  `/rankroles` themselves, which reads their rank from Riot.
+- **Changes are minimal:** Atreus reads the member's roles and adds or removes only what
+  differs. A member who left, or a role Atreus can no longer manage, is skipped and logged.
+- **`off`** deletes the roles Atreus created and forgets the setup.
+
 ## Language
 
 The reply language is the user's choice (`/language`), then the server's (`/settings`), then

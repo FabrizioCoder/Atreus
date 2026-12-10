@@ -68,6 +68,9 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 3, time.minute)
 	})
+	bot.commands.add(RankRolesCommand{
+		app: app
+	})
 	bot.commands.add(ChampionCommand{
 		app: app
 	})

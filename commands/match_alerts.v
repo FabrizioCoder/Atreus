@@ -133,8 +133,10 @@ pub fn new_match_alerts(app &App, out Outbox) &MatchAlerts {
 pub fn (mut m MatchAlerts) handle(job store.Job) ! {
 	n := tracking.decode_notice(job.payload)!
 	m.app.match_alert(n, mut m.out)!
+	// The rank role first, so the announcement can say it was given (#46).
+	role := m.app.sync_rank_role(n)!
 	// After the game it came from; a retry finds the game posted and tries the rank again.
-	m.app.rank_alert(n, mut m.out)!
+	m.app.rank_alert(n, role, mut m.out)!
 }
 
 // AlertPages answers a click under an alert with that page of the match, privately.

@@ -35,6 +35,8 @@ pub mut:
 	tracking_quota int = 25
 	// guild_name finds a server's name for cards that show it (/leaderboard); '' when unknown.
 	guild_name ?GuildName
+	rank_roles store.RankRoleStore = store.new_memory_rank_roles() // /rankroles setups (#46)
+	role_api   ?RoleApi // Discord's role endpoints, for rank roles
 }
 
 pub type GuildName = fn (guild_id u64) string

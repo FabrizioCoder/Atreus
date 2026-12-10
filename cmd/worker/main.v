@@ -88,6 +88,8 @@ fn run() ! {
 		guild_name: fn [mut names] (id u64) string {
 			return names.guild_name(id)
 		}
+		rank_roles: store.new_pg_rank_roles(db)
+		role_api:   commands.RoleApi(names)
 	}
 	mut poster := commands.new_feed_poster(app, commands.new_discord_outbox(token.reveal()))
 	stop_feeds := chan bool{}

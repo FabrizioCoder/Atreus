@@ -35,9 +35,12 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert applied(mut p)! == migrations.map(it.version)
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
-	assert col(tables[0], 0).int() == 12
-	// Down one step removes the last migration only (tracking columns), then head-to-head (a
-	// column), then the feed tables, then the rest.
+	assert col(tables[0], 0).int() == 13
+	// Down one step removes the last migration only (rank roles), then the tracking columns,
+	// then head-to-head (a column), then the feed tables, then the rest.
+	assert migrate_down(mut p, 1)! == 1
+	roles := p.query("SELECT count(*) FROM information_schema.tables WHERE table_name = 'rank_roles'")!
+	assert col(roles[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	tier := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'tracked_accounts' AND column_name = 'tier'")!
 	assert col(tier[0], 0) == '0'
@@ -47,7 +50,7 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_down(mut p, 1)! == 1
 	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(left[0], 0).int() == 10
-	assert migrate_down(mut p, migrations.len)! == migrations.len - 3
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 4
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
 	assert migrate_up(mut p)! == migrations.len
@@ -658,4 +661,52 @@ fn test_pg_tracking_claims_skip_locked() ! {
 		unique[*id] = true
 	}
 	assert unique.len == 40
+}
+
+fn rank_roles_contract(mut r RankRoleStore) ! {
+	_, none_yet := r.rank_roles(1)!
+	assert !none_yet
+	// Role IDs past 2^53 keep every digit.
+	big := u64(1450000000000000123)
+	r.save_rank_roles(RankRoles{
+		guild_id:   1
+		queue:      'RANKED_SOLO_5x5'
+		min_tier:   'GOLD'
+		roles:      {
+			'GOLD':    big
+			'DIAMOND': 7
+		}
+		created_by: 9
+	})!
+	got, found := r.rank_roles(1)!
+	assert found && got.queue == 'RANKED_SOLO_5x5' && got.min_tier == 'GOLD' && got.created_by == 9
+	assert got.roles['GOLD'] == big && got.roles['DIAMOND'] == 7
+	r.save_rank_roles(RankRoles{
+		...got
+		queue: 'RANKED_FLEX_SR'
+		roles: {
+			'GOLD': big
+		}
+	})!
+	again, _ := r.rank_roles(1)!
+	assert again.queue == 'RANKED_FLEX_SR' && again.roles.len == 1
+	r.remove_rank_roles(1)!
+	_, kept := r.rank_roles(1)!
+	assert !kept
+}
+
+fn test_memory_rank_roles() ! {
+	mut r := RankRoleStore(new_memory_rank_roles())
+	rank_roles_contract(mut r)!
+}
+
+fn test_pg_rank_roles() ! {
+	mut p := pg_for_tests() or { return }
+	defer {
+		p.close()
+	}
+	migrate_up(mut p)!
+	p.exec('DELETE FROM rank_roles')!
+	mut r := RankRoleStore(new_pg_rank_roles(p))
+	rank_roles_contract(mut r)!
 }

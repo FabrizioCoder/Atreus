@@ -34,6 +34,7 @@ pub:
 	compare         veyfert.CommandText
 	track           veyfert.CommandText
 	leaderboard     veyfert.CommandText
+	rankroles       veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -189,6 +190,16 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name: 'user'
 		}, OptionSpec{
 			name: 'region'
+		}])
+		rankroles:       command_text(tr, 'rankroles', [OptionSpec{
+			name:    'queue'
+			choices: ['solo', 'flex']
+		}, OptionSpec{
+			name:    'from'
+			choices: ['iron', 'bronze', 'silver', 'gold', 'platinum', 'emerald', 'diamond', 'master',
+				'grandmaster', 'challenger']
+		}, OptionSpec{
+			name: 'off'
 		}])
 		leaderboard:     command_text(tr, 'leaderboard', [OptionSpec{
 			name:    'queue'

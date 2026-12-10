@@ -93,6 +93,8 @@ fn run() ! {
 		guild_name:     fn [mut names] (id u64) string {
 			return names.guild_name(id)
 		}
+		rank_roles:     store.new_pg_rank_roles(db)
+		role_api:       commands.RoleApi(names)
 	}
 
 	// Intents: only `guilds` (channels, roles and guild join/leave for feed channels and rank

@@ -17,8 +17,9 @@ pub const feed_rank = 'rank' // the feed_posts kind of rank announcements
 
 const rank_history = 60 * 24 * time.hour // how far back the climb ladder looks
 
-// rank_alert posts the rank change a notice carries, if any.
-pub fn (a &App) rank_alert(n tracking.Notice, mut out Outbox) ! {
+// rank_alert posts the rank change a notice carries, if any. `role` is the name of the rank
+// role the player was just given, for the footer; '' when none.
+pub fn (a &App) rank_alert(n tracking.Notice, role string, mut out Outbox) ! {
 	if n.queue == '' {
 		return
 	}
@@ -29,8 +30,8 @@ pub fn (a &App) rank_alert(n tracking.Notice, mut out Outbox) ! {
 	if move == .none {
 		return
 	}
-	a.post_once(n, feed_rank, '${n.puuid}:${n.queue}:${n.match_id}', mut out, fn [a, n, move, past] () !FeedMessage {
-		return a.rank_message(n, move, past)
+	a.post_once(n, feed_rank, '${n.puuid}:${n.queue}:${n.match_id}', mut out, fn [a, n, move, past, role] () !FeedMessage {
+		return a.rank_message(n, move, past, role)
 	})!
 }
 
@@ -55,7 +56,7 @@ fn rank_queue_key(queue string) string {
 }
 
 // rank_message draws the announcement in the guild's language.
-fn (a &App) rank_message(n tracking.Notice, move stats.RankMove, past []store.LpSnapshot) !FeedMessage {
+fn (a &App) rank_message(n tracking.Notice, move stats.RankMove, past []store.LpSnapshot, role string) !FeedMessage {
 	tr := a.guild_translator(n.guild_id)
 	mut t := a.tracking
 	acc, _ := t.account(n.puuid)!
@@ -108,11 +109,18 @@ fn (a &App) rank_message(n tracking.Notice, move stats.RankMove, past []store.Lp
 		glow:    render.tier_color(n.after.tier)
 		ladder:  climb(past, n.after, now, tr)
 		week:    a.rank_week(n, now, tr)
-		trace:   tr.t('rankup.trace', {
-			'riot_id': '${acc.game_name}#${acc.tag_line}'
-			'queue':   queue
-			'region':  region
-		})
+		trace:   if role != '' {
+			tr.t('rankup.trace_role', {
+				'riot_id': '${acc.game_name}#${acc.tag_line}'
+				'role':    role
+			})
+		} else {
+			tr.t('rankup.trace', {
+				'riot_id': '${acc.game_name}#${acc.tag_line}'
+				'queue':   queue
+				'region':  region
+			})
+		}
 	}
 	return FeedMessage{
 		content: tr.t('rankup.summary.${key}', {

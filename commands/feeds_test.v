@@ -611,8 +611,8 @@ fn test_rank_alerts() ! {
 		before:     tracking.Standing{'EMERALD', 'I', 100, 16, 9}
 		after:      tracking.Standing{'DIAMOND', 'IV', 0, 17, 9}
 	}
-	s.app.rank_alert(n, mut out)!
-	s.app.rank_alert(n, mut out)! // the job ran again
+	s.app.rank_alert(n, '', mut out)!
+	s.app.rank_alert(n, '', mut out)! // the job ran again
 	assert out.sent.len == 1
 	assert out.sent[0].content == '**Sombra\\#KR1** reached **Diamond IV** in Solo/Duo.', out.sent[0].content
 	mut feeds := s.app.feeds
@@ -630,7 +630,7 @@ fn test_rank_alerts() ! {
 		match_id: 'KR_2'
 		before:   tracking.Standing{'DIAMOND', 'IV', 0, 17, 9}
 		after:    tracking.Standing{'DIAMOND', 'IV', 21, 18, 9}
-	}, mut out)!
+	}, '', mut out)!
 	assert out.sent.len == 1
 	// Placed after placements, and dropped back.
 	s.app.rank_alert(tracking.Notice{
@@ -639,17 +639,17 @@ fn test_rank_alerts() ! {
 		queue:    'RANKED_FLEX_SR'
 		before:   tracking.Standing{}
 		after:    tracking.Standing{'GOLD', 'II', 0, 6, 4}
-	}, mut out)!
+	}, '', mut out)!
 	assert out.sent[1].content.contains('placed in **Gold II** in Flex'), out.sent[1].content
 	s.app.rank_alert(tracking.Notice{
 		...n
 		match_id: 'KR_4'
 		before:   tracking.Standing{'DIAMOND', 'IV', 0, 17, 9}
 		after:    tracking.Standing{'EMERALD', 'I', 75, 17, 10}
-	}, mut out)!
+	}, '', mut out)!
 	assert out.sent[2].content.contains('dropped to **Emerald I**'), out.sent[2].content
 	// Unranked games announce nothing.
-	s.app.rank_alert(tracking.Notice{ ...n, match_id: 'KR_5', queue: '' }, mut out)!
+	s.app.rank_alert(tracking.Notice{ ...n, match_id: 'KR_5', queue: '' }, '', mut out)!
 	assert out.sent.len == 3
 }
 
@@ -752,4 +752,152 @@ fn test_iso_weeks() {
 	}
 	assert board_pages(0) == 1 && board_pages(8) == 1 && board_pages(9) == 2 && board_pages(19) == 2
 		&& board_pages(20) == 3
+}
+
+// FakeRoles is a server's roles and members' roles; `left` members are gone from the server.
+@[heap]
+struct FakeRoles {
+mut:
+	next    u64 = 500
+	roles   []u64
+	names   map[u64]string
+	members map[u64][]u64
+	left    []u64
+	calls   int
+}
+
+fn (mut f FakeRoles) role_ids(guild u64) ![]u64 {
+	return f.roles.clone()
+}
+
+fn (mut f FakeRoles) create_role(guild u64, name string, color int) !u64 {
+	f.next++
+	f.roles << f.next
+	f.names[f.next] = name
+	return f.next
+}
+
+fn (mut f FakeRoles) delete_role(guild u64, role u64) ! {
+	f.roles = f.roles.filter(it != role)
+}
+
+fn (mut f FakeRoles) member_roles(guild u64, user u64) ![]u64 {
+	if user in f.left {
+		return Unreachable{
+			reason: 'Unknown Member'
+		}
+	}
+	return f.members[user] or { []u64{} }
+}
+
+fn (mut f FakeRoles) add_member_role(guild u64, user u64, role u64) ! {
+	f.calls++
+	mut has := f.members[user] or { []u64{} }
+	has << role
+	f.members[user] = has
+}
+
+fn (mut f FakeRoles) remove_member_role(guild u64, user u64, role u64) ! {
+	f.calls++
+	f.members[user] = (f.members[user] or { []u64{} }).filter(it != role)
+}
+
+fn (f &FakeRoles) role_names(user u64) []string {
+	return (f.members[user] or { []u64{} }).map(f.names[it] or { '?' })
+}
+
+// Rank roles (#46): set up from a tier, given to tracked and linked members, moved after a rank
+// change, kept within Discord's role limit, and deleted when turned off.
+fn test_rank_roles() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut api := &FakeRoles{}
+	s.app.role_api = api
+	en := i18n.new(i18n.english)
+	mut t := s.app.tracking
+	mut snaps := s.app.snapshots
+	mut accounts := s.app.accounts
+	for i, p in [['ana', 'GOLD'], ['beto', 'SILVER'], ['caro', 'DIAMOND']] {
+		t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: p[0], created_by: 1 },
+			store.TrackedAccount{ puuid: p[0], platform: 'kr', game_name: p[0], tag_line: 'KR1' })!
+		snaps.record(store.LpSnapshot{
+			puuid:    p[0]
+			queue:    riot.queue_solo
+			taken_at: time.now().add(-time.hour)
+			tier:     p[1]
+			division: 'II'
+			lp:       10
+			wins:     10
+			losses:   10
+		})!
+		accounts.link(store.LinkedAccount{
+			discord_id: u64(100 + i)
+			puuid:      p[0]
+			platform:   'kr'
+			game_name:  p[0]
+			tag_line:   'KR1'
+		})!
+	}
+	// Caro's tracked account is not her primary one: it gives no role.
+	accounts.link(store.LinkedAccount{
+		discord_id: 102
+		puuid:      'caro-main'
+		platform:   'kr'
+		game_name:  'caro2'
+		tag_line:   'KR1'
+	})!
+	_ := accounts.set_primary(102, 'caro-main')!
+
+	text := s.app.rank_roles_setup(1, 7, BoardQueue.solo, RoleTier.gold, en)!
+	assert text.contains('Roles created: 7. Members with a role: 1.'), text
+	assert api.names.values() == ['Challenger', 'Grandmaster', 'Master', 'Diamond', 'Emerald',
+		'Platinum', 'Gold'], 'highest first, so Iron… Gold end lowest'
+	assert api.role_names(100) == ['Gold'], 'Ana: Gold'
+	assert api.role_names(101) == [], 'Beto: Silver is below Gold'
+	assert api.role_names(102) == [], 'Caro: not her primary account'
+
+	// A game moves Ana to Platinum: the Gold role goes, the Platinum one comes.
+	n := tracking.Notice{
+		kind:       'match'
+		guild_id:   1
+		channel_id: 10
+		puuid:      'ana'
+		platform:   'kr'
+		match_id:   'KR_9'
+		queue:      riot.queue_solo
+		before:     tracking.Standing{'GOLD', 'I', 90, 10, 10}
+		after:      tracking.Standing{'PLATINUM', 'IV', 5, 11, 10}
+	}
+	assert s.app.sync_rank_role(n)! == 'Platinum'
+	assert api.role_names(100) == ['Platinum']
+	before := api.calls
+	assert s.app.sync_rank_role(n)! == 'Platinum'
+	assert api.calls == before, 'nothing to change, nothing sent'
+	// Flex games and members who left change nothing.
+	assert s.app.sync_rank_role(tracking.Notice{ ...n, queue: riot.queue_flex })! == ''
+	api.left << 100
+	assert s.app.sync_rank_role(n)! == ''
+
+	// Running it again keeps the roles; a higher lowest tier deletes the ones below.
+	again := s.app.rank_roles_setup(1, 7, none, RoleTier.emerald, en)!
+	assert again.contains('Roles created: 0.'), again
+	assert api.roles.len == 5
+
+	// Discord's limit: 248 roles leave room for 2, and Iron and up needs 5 more.
+	for _ in 0 .. 243 {
+		api.roles << 1
+	}
+	if _ := s.app.rank_roles_setup(1, 7, none, RoleTier.iron, en) {
+		assert false, 'over the limit'
+	} else {
+		assert err is UserError && (err as UserError).key == 'rankroles.limit'
+	}
+	api.roles = api.roles.filter(it != 1)
+
+	// Off deletes them.
+	assert s.app.rank_roles_off(1, en)!.contains('deleted')
+	assert api.roles.len == 0
+	assert s.app.sync_rank_role(tracking.Notice{ ...n, puuid: 'caro' })! == ''
 }
