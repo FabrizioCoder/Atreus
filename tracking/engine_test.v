@@ -45,7 +45,7 @@ fn (mut r Rig) follow(puuid string, guilds ...u64) {
 			channel_id: g * 10
 			puuid:      puuid
 			created_by: 1
-		}, 'la1') or { panic(err) }
+		}, store.TrackedAccount{ platform: 'la1' }) or { panic(err) }
 	}
 	mut a, _ := r.registry.account(puuid) or { panic(err) }
 	a.next_check = r.clock.t
@@ -146,7 +146,7 @@ fn test_one_account_in_many_guilds_costs_one_set_of_calls() {
 	alone.follow('a', 1)
 	alone.run(t0.add(time.hour), 15 * time.second)
 	assert solo == alone.world.calls, 'three guilds cost what one does'
-	assert solo['match'] == 1 && solo['league'] == 1
+	assert solo['match'] == 1 && solo['league'] == 2, 'the baseline and the game'
 	assert r.queue.pending(notice_match)! == 3
 	assert alone.queue.pending(notice_match)! == 1
 }
@@ -169,8 +169,9 @@ fn test_shared_match_is_fetched_once() {
 	assert r.world.fetched == {
 		'LA1_9': 1
 	}
-	// Each player's rank is read once, and each guild hears about its player.
-	assert r.world.calls['league'] == 4
+	// Each player's rank is read twice (when tracking starts and after the game), and each guild
+	// hears about its player.
+	assert r.world.calls['league'] == 8, 'a baseline and the game for each'
 	assert r.queue.pending(notice_match)! == 4
 }
 

@@ -20,6 +20,8 @@ pub struct TrackedAccount {
 pub mut:
 	puuid         string
 	platform      string
+	game_name     string // the Riot ID when it was tracked
+	tag_line      string
 	tier          string = tier_active
 	last_match_id string    // the newest match seen; '' until the first check
 	last_checked  time.Time // zero: never
@@ -38,9 +40,10 @@ pub:
 
 pub interface Tracking {
 	// track subscribes a guild channel to an account, adding the account to the registry when
-	// nobody followed it yet. False when that subscription existed.
+	// nobody followed it yet (its PUUID, platform and Riot ID). False when that subscription
+	// existed.
 mut:
-	track(s Subscription, platform string) !bool
+	track(s Subscription, account TrackedAccount) !bool
 	// untrack removes a subscription, and the account once nobody follows it. False when there
 	// was no such subscription.
 	untrack(guild_id u64, channel_id u64, puuid string) !bool
@@ -71,7 +74,7 @@ pub fn new_memory_tracking() &MemoryTracking {
 	return &MemoryTracking{}
 }
 
-pub fn (mut m MemoryTracking) track(s Subscription, platform string) !bool {
+pub fn (mut m MemoryTracking) track(s Subscription, account TrackedAccount) !bool {
 	m.mu.lock()
 	defer {
 		m.mu.unlock()
@@ -79,7 +82,9 @@ pub fn (mut m MemoryTracking) track(s Subscription, platform string) !bool {
 	if s.puuid !in m.accounts {
 		m.accounts[s.puuid] = TrackedAccount{
 			puuid:      s.puuid
-			platform:   platform
+			platform:   account.platform
+			game_name:  account.game_name
+			tag_line:   account.tag_line
 			next_check: time.now()
 		}
 	}
@@ -233,11 +238,11 @@ mut:
 	added bool
 }
 
-pub fn (mut p PgTracking) track(s Subscription, platform string) !bool {
+pub fn (mut p PgTracking) track(s Subscription, account TrackedAccount) !bool {
 	mut out := &TrackOut{}
-	p.db.tx(fn [s, platform, mut out] (mut t PgTx) ! {
-		t.exec('INSERT INTO tracked_accounts (puuid, platform) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-			s.puuid, platform)!
+	p.db.tx(fn [s, account, mut out] (mut t PgTx) ! {
+		t.exec('INSERT INTO tracked_accounts (puuid, platform, game_name, tag_line) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+			s.puuid, account.platform, account.game_name, account.tag_line)!
 		out.added = t.query('INSERT INTO subscriptions (guild_id, channel_id, puuid, created_by) VALUES ($1, $2, $3, $4) ON CONFLICT ON CONSTRAINT subscriptions_unique DO NOTHING RETURNING 1',
 			s.guild_id.str(), s.channel_id.str(), s.puuid, s.created_by.str())!.len == 1
 	})!
@@ -293,12 +298,14 @@ fn tracked_of(row pg.Row) TrackedAccount {
 	return TrackedAccount{
 		puuid:         col(row, 0)
 		platform:      col(row, 1)
-		tier:          col(row, 2)
-		last_match_id: col(row, 3)
-		last_checked:  epoch_or_zero(col(row, 4))
-		next_check:    from_epoch(col(row, 5))
-		active_at:     epoch_or_zero(col(row, 6))
-		game_id:       col(row, 7).i64()
+		game_name:     col(row, 2)
+		tag_line:      col(row, 3)
+		tier:          col(row, 4)
+		last_match_id: col(row, 5)
+		last_checked:  epoch_or_zero(col(row, 6))
+		next_check:    from_epoch(col(row, 7))
+		active_at:     epoch_or_zero(col(row, 8))
+		game_id:       col(row, 9).i64()
 	}
 }
 
@@ -312,7 +319,7 @@ fn epoch_or_null(t time.Time) string {
 }
 
 pub fn (mut p PgTracking) account(puuid string) !(TrackedAccount, bool) {
-	rows := p.db.query('SELECT puuid, platform, tier, last_match_id, coalesce(extract(epoch FROM last_checked_at)::bigint, 0), extract(epoch FROM next_check_at)::bigint, coalesce(extract(epoch FROM active_at)::bigint, 0), game_id FROM tracked_accounts WHERE puuid = $1',
+	rows := p.db.query('SELECT puuid, platform, game_name, tag_line, tier, last_match_id, coalesce(extract(epoch FROM last_checked_at)::bigint, 0), extract(epoch FROM next_check_at)::bigint, coalesce(extract(epoch FROM active_at)::bigint, 0), game_id FROM tracked_accounts WHERE puuid = $1',
 		puuid)!
 	if rows.len == 0 {
 		return TrackedAccount{}, false
@@ -323,7 +330,7 @@ pub fn (mut p PgTracking) account(puuid string) !(TrackedAccount, bool) {
 pub fn (mut p PgTracking) claim_due(now time.Time, limit int, lease time.Duration) ![]TrackedAccount {
 	// The lease moves next_check_at; RETURNING reads the old value from `due`, so the caller
 	// sees when the account was due.
-	return p.db.query('WITH due AS (SELECT puuid, next_check_at FROM tracked_accounts WHERE next_check_at <= to_timestamp($1) ORDER BY next_check_at, puuid LIMIT $2 FOR UPDATE SKIP LOCKED) UPDATE tracked_accounts t SET next_check_at = to_timestamp($1) + make_interval(secs => $3::double precision / 1000) FROM due WHERE t.puuid = due.puuid RETURNING t.puuid, t.platform, t.tier, t.last_match_id, coalesce(extract(epoch FROM t.last_checked_at)::bigint, 0), extract(epoch FROM due.next_check_at)::bigint, coalesce(extract(epoch FROM t.active_at)::bigint, 0), t.game_id',
+	return p.db.query('WITH due AS (SELECT puuid, next_check_at FROM tracked_accounts WHERE next_check_at <= to_timestamp($1) ORDER BY next_check_at, puuid LIMIT $2 FOR UPDATE SKIP LOCKED) UPDATE tracked_accounts t SET next_check_at = to_timestamp($1) + make_interval(secs => $3::double precision / 1000) FROM due WHERE t.puuid = due.puuid RETURNING t.puuid, t.platform, t.game_name, t.tag_line, t.tier, t.last_match_id, coalesce(extract(epoch FROM t.last_checked_at)::bigint, 0), extract(epoch FROM due.next_check_at)::bigint, coalesce(extract(epoch FROM t.active_at)::bigint, 0), t.game_id',
 		epoch(now), limit.str(), lease.milliseconds().str())!.map(tracked_of(it)).sorted_with_compare(fn (a &TrackedAccount, b &TrackedAccount) int {
 		if a.next_check != b.next_check {
 			return if a.next_check < b.next_check { -1 } else { 1 }

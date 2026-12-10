@@ -531,12 +531,17 @@ fn tracking_contract(mut tr Tracking) ! {
 		puuid:      'a'
 		created_by: 7
 	}
-	assert tr.track(sub, 'la1')!
-	assert !tr.track(sub, 'la1')!, 'the same subscription twice'
+	who := TrackedAccount{
+		platform:  'la1'
+		game_name: 'Ana'
+		tag_line:  'LAN'
+	}
+	assert tr.track(sub, who)!
+	assert !tr.track(sub, who)!, 'the same subscription twice'
 	// Another guild follows the same account: still one account in the registry.
-	assert tr.track(Subscription{ ...sub, guild_id: 2, channel_id: 20 }, 'la1')!
-	assert tr.track(Subscription{ ...sub, channel_id: 11 }, 'la1')!
-	assert tr.track(Subscription{ ...sub, puuid: 'b' }, 'kr')!
+	assert tr.track(Subscription{ ...sub, guild_id: 2, channel_id: 20 }, TrackedAccount{ platform: 'la1' })!
+	assert tr.track(Subscription{ ...sub, channel_id: 11 }, TrackedAccount{ platform: 'la1' })!
+	assert tr.track(Subscription{ ...sub, puuid: 'b' }, TrackedAccount{ platform: 'kr' })!
 	assert tr.subscriptions('a')!.map('${it.guild_id}/${it.channel_id}') == ['1/10', '1/11', '2/20']
 	assert tr.guild_subscriptions(1)!.len == 3
 	assert tr.guild_accounts(1)! == 2, 'two channels on one account count once'
@@ -551,6 +556,7 @@ fn tracking_contract(mut tr Tracking) ! {
 	t0 := time.unix(time.now().unix() + 60)
 	mut a, found := tr.account('a')!
 	assert found && a.platform == 'la1' && a.tier == tier_active && a.last_match_id == ''
+	assert a.game_name == 'Ana' && a.tag_line == 'LAN'
 	assert a.last_checked.unix() <= 0 && a.active_at.unix() <= 0
 	a.next_check = t0.add(-time.minute)
 	tr.save(a)!
@@ -616,7 +622,7 @@ fn test_pg_tracking_claims_skip_locked() ! {
 	mut tr := new_pg_tracking(p)
 	for i in 0 .. 40 {
 		tr.track(Subscription{ guild_id: 1, channel_id: 1, puuid: 'p${i}', created_by: 1 },
-			'la1')!
+			TrackedAccount{ platform: 'la1' })!
 	}
 	now := time.now().add(time.minute) // past every insert, whatever the clocks say
 	mut wg := sync.new_waitgroup()

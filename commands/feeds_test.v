@@ -10,6 +10,7 @@ import riot.fake
 import staticdata
 import store
 import time
+import tracking
 
 // /status and the /alerts posts, against the fake Riot server (kr has two incidents). V compiles
 // each _test.v file alone, so this file has its own setup.
@@ -51,10 +52,11 @@ fn (mut s FeedSetup) close() {
 }
 
 struct Sent {
-	channel u64
-	message u64
-	content string
-	edit    bool
+	channel    u64
+	message    u64
+	content    string
+	edit       bool
+	components string
 }
 
 // FakeOutbox records posts; `fail` refuses the next sends for a while, `gone` for good.
@@ -80,9 +82,10 @@ fn (mut o FakeOutbox) send(channel u64, m FeedMessage) !u64 {
 	assert m.card.png.len > 0
 	o.next++
 	o.sent << Sent{
-		channel: channel
-		message: o.next
-		content: m.content
+		channel:    channel
+		message:    o.next
+		content:    m.content
+		components: json2.encode(m.components)
 	}
 	return o.next
 }
@@ -484,4 +487,57 @@ fn test_patch_feed_posts_each_patch_once() ! {
 	assert out.sent[0].content.starts_with('**Patch 16.24 is out** · [Riot’s full notes](<https://www.leagueoflegends.com/en-us/news/game-updates/>)\n**Patch 16.24**:'), out.sent[0].content
 	assert out.sent[1].content.starts_with('**Ya salió el parche 16.24**')
 	assert feeds.post_of(2, store.feed_patch, '16.24.1')!.message_id != 0
+}
+
+// Match alerts (#43): one post per guild, whatever the retries and the channels following.
+fn test_match_alerts_post_once_per_guild() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut out := &FakeOutbox{}
+	puuid := 'fake-puuid-002-${'x'.repeat(60)}'
+	n := tracking.Notice{
+		kind:       'match'
+		guild_id:   1
+		channel_id: 10
+		puuid:      puuid
+		platform:   'kr'
+		match_id:   'KR_1000000001'
+		queue:      'RANKED_SOLO_5x5'
+	}
+	s.app.match_alert(n, mut out)!
+	s.app.match_alert(n, mut out)! // the job ran again
+	s.app.match_alert(tracking.Notice{ ...n, channel_id: 11 }, mut out)! // another channel, same guild
+	assert out.sent.len == 1
+	assert out.sent[0].channel == 10
+	assert out.sent[0].content.contains('Player 3'), out.sent[0].content
+	// Scoreboard and Timeline answer privately; the alert itself never changes.
+	assert out.sent[0].components.count('al:') == 2, out.sent[0].components
+	mut feeds := s.app.feeds
+	assert feeds.post_of(1, feed_match, 'KR_1000000001:${puuid}')!.message_id == out.sent[0].message
+
+	s.app.match_alert(tracking.Notice{ ...n, guild_id: 2, channel_id: 20 }, mut out)!
+	assert out.sent.len == 2
+
+	// A failed send fails the job, which retries and posts.
+	out.fail = 1
+	g3 := tracking.Notice{
+		...n
+		guild_id:   3
+		channel_id: 30
+	}
+	if _ := s.app.match_alert(g3, mut out) {
+		assert false, 'the send failed'
+	}
+	s.app.match_alert(g3, mut out)!
+	assert out.sent.len == 3
+
+	// A channel that is gone stops following the player.
+	mut t := s.app.tracking
+	t.track(store.Subscription{ guild_id: 4, channel_id: 40, puuid: puuid, created_by: 1 },
+		store.TrackedAccount{ platform: 'kr' })!
+	out.gone = true
+	s.app.match_alert(tracking.Notice{ ...n, guild_id: 4, channel_id: 40 }, mut out)!
+	assert t.subscriptions(puuid)!.len == 0
 }

@@ -26,6 +26,7 @@ pub mut:
 	guilds    store.Guilds    = store.new_memory_guilds()
 	snapshots store.Snapshots = store.new_memory_snapshots() // LP history (#49)
 	feeds     store.Feeds     = store.new_memory_feeds()     // /alerts channels and their posts
+	tracking  store.Tracking  = store.new_memory_tracking()  // /track: who each server follows (#42)
 	riot      ?&riot.Client
 	renderer  ?&render.Renderer
 	icons     ?&staticdata.Syncer // profile icons, fetched on first use

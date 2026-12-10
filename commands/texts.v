@@ -32,6 +32,7 @@ pub:
 	lastplayed      veyfert.CommandText
 	live            veyfert.CommandText
 	compare         veyfert.CommandText
+	track           veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -187,6 +188,17 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name: 'user'
 		}, OptionSpec{
 			name: 'region'
+		}])
+		track:           command_text(tr, 'track', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}, OptionSpec{
+			name: 'channel'
+		}, OptionSpec{
+			name: 'off'
 		}])
 		live:            command_text(tr, 'live', [OptionSpec{
 			name: 'riot_id'

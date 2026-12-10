@@ -83,6 +83,7 @@ fn run() ! {
 		guilds:    store.new_cached_guilds(store.new_pg_guilds(db), store.Kv(redis))
 		snapshots: store.new_pg_snapshots(db)
 		feeds:     store.new_pg_feeds(db)
+		tracking:  store.new_pg_tracking(db)
 		riot:      riot_client
 		renderer:  renderer
 		icons:     syncer

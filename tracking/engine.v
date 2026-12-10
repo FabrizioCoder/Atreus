@@ -229,9 +229,11 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 	mut a := account
 	p := e.policy
 	if a.last_checked.unix() <= 0 {
-		// First check: the newest match is the baseline, so old games are never announced.
+		// First check: the newest match is the baseline, so old games are never announced, and
+		// the ranked standing is recorded, so the first game tracked has its LP change.
 		ids := e.source.match_ids(a.platform, a.puuid, 1)!
 		a.last_match_id = if ids.len > 0 { ids[0] } else { '' }
+		e.record_ranks(a.platform, a.puuid, '')!
 		a.tier = store.tier_active
 		a.active_at = now
 		a.last_checked = now
@@ -340,22 +342,7 @@ pub fn (mut e Engine) handle_match(job store.Job) ! {
 			if had {
 				before = standing_of(last)
 			}
-			for entry in e.source.league_entries(platform_id, puuid)! {
-				if entry.queue_type == queue {
-					snap := store.LpSnapshot{
-						puuid:    puuid
-						queue:    queue
-						taken_at: e.now()
-						tier:     entry.tier
-						division: entry.rank
-						lp:       entry.league_points
-						wins:     entry.wins
-						losses:   entry.losses
-					}
-					e.snapshots.record(snap)!
-					after = standing_of(snap)
-				}
-			}
+			after = e.record_ranks(platform_id, puuid, queue)!
 		}
 		for s in reg.subscriptions(puuid)! {
 			e.queue.enqueue(store.NewJob{
@@ -375,6 +362,32 @@ pub fn (mut e Engine) handle_match(job store.Job) ! {
 			})!
 		}
 	}
+}
+
+// record_ranks reads a player's ranked standings and records them as snapshots; it returns the
+// standing in `queue` ('' reads every queue and returns nothing).
+fn (mut e Engine) record_ranks(platform string, puuid string, queue string) !Standing {
+	mut out := Standing{}
+	for entry in e.source.league_entries(platform, puuid)! {
+		if entry.queue_type !in ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'] {
+			continue
+		}
+		snap := store.LpSnapshot{
+			puuid:    puuid
+			queue:    entry.queue_type
+			taken_at: e.now()
+			tier:     entry.tier
+			division: entry.rank
+			lp:       entry.league_points
+			wins:     entry.wins
+			losses:   entry.losses
+		}
+		e.snapshots.record(snap)!
+		if entry.queue_type == queue {
+			out = standing_of(snap)
+		}
+	}
+	return out
 }
 
 // register gives the runner the engine's job handlers.

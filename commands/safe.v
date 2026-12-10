@@ -50,6 +50,11 @@ pub fn private(mut ctx veyfert.InteractionContext, text string) ! {
 	ctx.write(opts) or { ctx.followup(opts)! }
 }
 
+// edit_reply edits the deferred answer of a click with mentions disabled.
+pub fn edit_reply(mut ctx veyfert.InteractionContext, opts veyfert.MessageOptions) ! {
+	ctx.edit_response(safe(opts))!
+}
+
 // followup sends another message after the interaction was answered, mentions disabled.
 pub fn followup(mut ctx veyfert.InteractionContext, opts veyfert.MessageOptions) ! {
 	ctx.followup(safe(opts))!

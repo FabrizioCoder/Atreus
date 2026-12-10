@@ -61,6 +61,9 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 5, time.minute)
 	})
+	bot.commands.add(TrackCommand{
+		app: app
+	})
 	bot.commands.add(ChampionCommand{
 		app: app
 	})
@@ -105,6 +108,9 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 	})
 	bot.components.add(PrivacyButtons{
+		app: app
+	})
+	bot.components.add(AlertPages{
 		app: app
 	})
 	bot.commands.localize(*langs())

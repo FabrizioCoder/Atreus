@@ -29,7 +29,8 @@ due:
 | `dormant` | No game for longer | match-v5 IDs and spectator-v5 | idle time / 48, from 15 min to 6 h |
 
 The first check of a new account reads its newest match ID as the baseline, so games played
-before tracking started are never announced.
+before tracking started are never announced. It also records the account's ranked standings,
+so the first game tracked already shows its LP change.
 
 A dormant check makes two calls:
 
@@ -69,7 +70,27 @@ tracked player in the match, it:
    `tracking.Notice`.
 
 Posting notices is the alerts channel's job
-([#43](https://github.com/FabrizioCoder/Atreus/issues/43)).
+([#43](https://github.com/FabrizioCoder/Atreus/issues/43), [commands.md](commands.md#tracking-and-match-alerts)).
+
+### Alert latency
+
+The target from a game's end to its alert in the channel:
+
+- **95% within 6 minutes for a player the engine knows is active.** That is a game in the last 3
+  hours.
+- **Within the dormant interval for a player coming back.** That is 15 minutes to 6 hours,
+  depending on how long they were idle.
+
+The time adds up from:
+
+- the last in-game check (up to 3 minutes);
+- Riot listing the match (about 1 to 2 minutes);
+- the `ended` checks every minute;
+- the 30-second delay before the match job;
+- the post.
+
+The simulation measures the part up to the match being fetched. The worker's
+`job_seconds{kind="notify.match"}` histogram measures the post.
 
 ## Budget
 

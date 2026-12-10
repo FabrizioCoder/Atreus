@@ -1,6 +1,8 @@
-DROP INDEX tracked_accounts_due_idx;
+DROP INDEX IF EXISTS tracked_accounts_due_idx;
 ALTER TABLE tracked_accounts
-	DROP COLUMN tier,
-	DROP COLUMN next_check_at,
-	DROP COLUMN active_at,
-	DROP COLUMN game_id;
+	DROP COLUMN IF EXISTS game_name,
+	DROP COLUMN IF EXISTS tag_line,
+	DROP COLUMN IF EXISTS tier,
+	DROP COLUMN IF EXISTS next_check_at,
+	DROP COLUMN IF EXISTS active_at,
+	DROP COLUMN IF EXISTS game_id;

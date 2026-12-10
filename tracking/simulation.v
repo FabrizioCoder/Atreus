@@ -249,7 +249,7 @@ pub fn simulate(o SimOptions) !SimReport {
 				channel_id: u64(100 + f)
 				puuid:      puuid
 				created_by: 1
-			}, world.platform)!
+			}, store.TrackedAccount{ platform: world.platform })!
 		}
 		mut a, _ := registry.account(puuid)!
 		a.next_check = start.add(time.Duration(i64(rng.next() * f64(time.minute))))

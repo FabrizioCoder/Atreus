@@ -119,6 +119,25 @@ and maintenance of a region), `patchnotes` (patch day) and `rotation` (every Tue
 channel is proven with a short notice, as `/settings` does. The worker posts them
 ([architecture.md](architecture.md)); the bot only stores the choice in `channel_feeds`.
 
+## Tracking and match alerts
+
+`/track` (Manage Server) follows a player by Riot ID or linked member. The worker posts each of
+their games in the chosen channel, or in the channel where the command ran
+([#43](https://github.com/FabrizioCoder/Atreus/issues/43)). The channel is proven with a short
+notice. `/track` alone lists who the server follows; `off` stops following a player. How
+accounts are polled is in [tracking.md](tracking.md).
+
+The alert is the `/match` summary card, with the LP change from the snapshots tracking
+records:
+
+- **Scoreboard and Timeline buttons** answer privately, so the shared post never changes. They
+  work for 7 days.
+- **One alert per player:** two tracked players in the same game get one card each, each drawn
+  from that player's side.
+- **Once per guild:** a guild gets each game once, even when it follows the player in several
+  channels or the job runs twice. `feed_posts` claims it first.
+- **A channel that is gone** (deleted, or access lost) stops following the player.
+
 ## Language
 
 The reply language is the user's choice (`/language`), then the server's (`/settings`), then

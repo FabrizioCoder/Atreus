@@ -16,6 +16,7 @@ users the same summary.
 | Match statistics | `matches`, `match_participants` | 365 days after the game |
 | Background jobs | `jobs` | 7 days after they finish |
 | Server alert feeds (`/alerts`): channel, region, language, who set it up | `channel_feeds` | Until turned off or the server removes Atreus |
+| Tracked accounts (`/track`): PUUID, region, Riot ID, polling state; which channels follow them and who set it up | `tracked_accounts`, `subscriptions` | Until no channel follows the account, or its linked owner deletes their data |
 | What each feed posted: item and message ID | `feed_posts` | 90 days |
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
 | A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |

@@ -71,15 +71,17 @@ fn run() ! {
 	// Channel feeds (/alerts): Riot status, patch notes and the free rotation, posted over
 	// Discord's REST API with the cards the bot draws (#37, #38, #41).
 	app := &commands.App{
-		version:  manifest.version
-		log:      log
-		metrics:  metrics
-		kv:       store.Kv(redis)
-		guilds:   store.new_pg_guilds(db)
-		feeds:    store.new_pg_feeds(db)
-		riot:     riot.client_from_env(mut redis, log, metrics)!
-		renderer: r
-		icons:    syncer
+		version:   manifest.version
+		log:       log
+		metrics:   metrics
+		kv:        store.Kv(redis)
+		guilds:    store.new_pg_guilds(db)
+		feeds:     store.new_pg_feeds(db)
+		snapshots: store.new_pg_snapshots(db) // the LP change on match alerts
+		tracking:  store.new_pg_tracking(db)
+		riot:      riot.client_from_env(mut redis, log, metrics)!
+		renderer:  r
+		icons:     syncer
 	}
 	mut poster := commands.new_feed_poster(app, commands.new_discord_outbox(token.reveal()))
 	stop_feeds := chan bool{}
@@ -102,6 +104,11 @@ fn run() ! {
 		batch:   config.int_or('TRACKING_BATCH', 200)!
 	)
 	engine.register(mut runner)
+	// Match alerts (#43): one notice job per guild channel, posted with the /match card.
+	mut alerts := commands.new_match_alerts(app, commands.new_discord_outbox(token.reveal()))
+	runner.handle(tracking.notice_match, fn [mut alerts] (j store.Job) ! {
+		alerts.handle(j)!
+	})
 	stop_tracking := chan bool{}
 	spawn engine.keep_polling(time.second * config.int_or('TRACKING_EVERY_SECONDS', 15)!,
 		stop_tracking)

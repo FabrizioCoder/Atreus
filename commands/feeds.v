@@ -21,9 +21,10 @@ import veyfert.rest
 // FeedMessage is one post: a line of text and the card under it.
 pub struct FeedMessage {
 pub:
-	content string
-	card    render.Image
-	alt     string
+	content    string
+	card       render.Image
+	alt        string
+	components []discord.Component // buttons under the card (match alerts)
 }
 
 // Outbox sends and edits channel messages; DiscordOutbox in production, a fake in tests.
@@ -70,8 +71,9 @@ pub fn new_discord_outbox(token string) &DiscordOutbox {
 
 pub fn (mut o DiscordOutbox) send(channel u64, m FeedMessage) !u64 {
 	sent := post(mut o.client, discord.Snowflake.parse(channel.str())!, veyfert.MessageOptions{
-		content: m.content
-		files:   [card_file(page_file, m.card)]
+		content:    m.content
+		files:      [card_file(page_file, m.card)]
+		components: m.components
 	}) or { return outbox_error(err) }
 	return sent.id.str().u64()
 }
