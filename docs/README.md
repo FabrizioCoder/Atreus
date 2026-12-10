@@ -20,6 +20,7 @@ Start with the [architecture overview](architecture.md); every other page links 
 | [performance.md](performance.md) | SLOs, the load test and its latest numbers, capacity notes |
 | [riot-policy.md](riot-policy.md) | Riot's policies against every feature, with a decision for each (draft for the owner) |
 | [launch.md](launch.md) | The Riot registration update and the checklist before the public invite |
+| [design-notes.md](design-notes.md) | M8 ideas: what each would change, its data, its policy outcome and open questions |
 | [style.md](style.md) | How to write docs, code comments and user-facing text |
 | [adr/](adr/README.md) | Architecture decision records |
 | [adr/0001-gateway-with-sharding.md](adr/0001-gateway-with-sharding.md) | ADR-001: the sharded gateway and the HTTP fallback trigger |
