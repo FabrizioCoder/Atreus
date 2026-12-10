@@ -242,3 +242,76 @@ fn test_leaderboards() {
 	moved, _ := rank_board(swap, .rank)
 	assert moved[0].player.name == 'X' && moved[0].moved? == 1 && moved[1].moved? == -1
 }
+
+fn rg(minute int, win bool, k int, d int, a int, champion int) RecapGame {
+	return RecapGame{
+		ended:    time.unix(1_765_000_000 + minute * 60)
+		win:      win
+		kills:    k
+		deaths:   d
+		assists:  a
+		champion: champion
+	}
+}
+
+fn test_recaps() {
+	players := [
+		RecapPlayer{
+			key:   'a'
+			name:  'Sombra'
+			games: [rg(1, true, 10, 2, 5, 103), rg(40, true, 3, 3, 3, 103), rg(80, true, 5, 1, 0, 1)]
+			lp:    142
+		},
+		RecapPlayer{
+			key:   'b'
+			name:  'Hachazo'
+			// Four losses in a row out of order, then a win: the streak is four.
+			games: [rg(30, false, 1, 5, 1, 122), rg(10, false, 0, 4, 2, 122),
+				rg(20, false, 2, 6, 0, 122), rg(5, false, 1, 1, 1, 122), rg(50, true, 9, 0, 9, 122)]
+			lp:    -64
+		},
+		RecapPlayer{
+			key:   'c'
+			name:  'Pólvora'
+			games: [rg(3, true, 30, 0, 30, 222)] // a great KDA, but one game
+			lp:    0
+		},
+		RecapPlayer{
+			key:  'd'
+			name: 'Sin rango'
+			// No snapshot in the period: not in the race.
+		},
+		RecapPlayer{
+			key:   'e'
+			name:  'Farol'
+			games: [rg(7, true, 1, 1, 1, 412), rg(8, false, 1, 1, 1, 412), rg(9, true, 1, 1, 1, 412)]
+			lp:    96
+		},
+	]
+	r := recap(players)
+	assert r.games == 12
+	climber := r.climber or { panic('a climber') }
+	assert climber.name == 'Sombra' && climber.value == 142 && climber.champion == 103
+	most := r.most_games or { panic('most games') }
+	assert most.name == 'Hachazo' && most.value == 5 && most.champion == 122
+	kda := r.best_kda or { panic('best kda') }
+	assert kda.name == 'Sombra' && kda.value == (18.0 + 8) / 6, 'Pólvora played one game'
+	tilter := r.tilter or { panic('a tilter') }
+	assert tilter.name == 'Hachazo' && tilter.value == 4
+	assert r.race.map('${it.name}:${it.lp}') == ['Sombra:142', 'Farol:96', 'Pólvora:0', 'Hachazo:-64']
+	// Nobody climbed or tilted: no award.
+	calm := recap([RecapPlayer{
+		key:   'x'
+		name:  'X'
+		games: [rg(1, true, 1, 1, 1, 1)]
+		lp:    -3
+	}])
+	assert calm.climber == none && calm.tilter == none && calm.best_kda == none
+	assert main_champion([rg(1, true, 0, 0, 0, 5), rg(2, true, 0, 0, 0, 7)]) == 7, 'ties: the latest'
+	rows := [RaceRow{'a', 9, 0}, RaceRow{'b', 8, 0}, RaceRow{'c', 7, 0}, RaceRow{'d', 6, 0},
+		RaceRow{'e', -1, 0}, RaceRow{'f', -2, 0}, RaceRow{'g', -3, 0}]
+	assert race_rows(rows, 5).map(it.name) == ['a', 'b', 'c', 'f', 'g'], 'the biggest losses stay'
+	assert race_rows(rows, 9).len == 7
+	assert lp_moved('EMERALD', 'II', 80, 'EMERALD', 'I', 10) or { 0 } == 30
+	assert lp_moved('', '', 0, 'EMERALD', 'I', 10) == none
+}

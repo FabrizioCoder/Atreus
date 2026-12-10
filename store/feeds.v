@@ -11,7 +11,9 @@ pub const feed_patch = 'patch'
 pub const feed_rotation = 'rotation'
 pub const feed_leaderboard = 'leaderboard'
 pub const feed_live = 'live'
-pub const feed_kinds = [feed_status, feed_patch, feed_rotation, feed_leaderboard, feed_live]
+pub const feed_recap = 'recap'
+pub const feed_kinds = [feed_status, feed_patch, feed_rotation, feed_leaderboard, feed_live,
+	feed_recap]
 
 pub struct ChannelFeed {
 pub:

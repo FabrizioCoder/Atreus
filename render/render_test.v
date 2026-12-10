@@ -468,3 +468,61 @@ fn test_live_panel_card() ! {
 	assert q.count(coral) == 1, 'only the logo'
 	save('live-panel-quiet.png', quiet.render(r)!)
 }
+
+fn recap_card() RecapCard {
+	st := os.getenv('ATREUS_STATIC')
+	sq := fn [st] (c string) string {
+		return if st == '' { '' } else { os.join_path(st, '16.24.1/img/champion/${c}.png') }
+	}
+	return RecapCard{
+		command:    'La Grieta de los Panas'
+		meta:       'Semana 48 · 23 – 29 nov'
+		title:      'La semana en la Grieta'
+		tiles:      [
+			RecapTile{'Más subió', '+142 LP', 'Sombra Arcana', sq('Ahri'), .climb},
+			RecapTile{'Más partidas', '61', 'Pólvora', sq('Jinx'), .plain},
+			RecapTile{'Mejor KDA', '5.8', 'Farol Verde', sq('Thresh'), .plain},
+			RecapTile{'Racha trágica', '7 D seguidas', 'Hachazo', sq('Darius'), .tilt},
+		]
+		race_label: 'Carrera de LP · ganados esta semana'
+		race:       [
+			RaceBar{'Sombra Arcana', 142, sq('Ahri')},
+			RaceBar{'Cadenas Rotas', 96, sq('Yasuo')},
+			RaceBar{'Farol Verde', 71, sq('Thresh')},
+			RaceBar{'Puño Ciego', 38, sq('LeeSin')},
+			RaceBar{'Pólvora', -12, sq('Jinx')},
+			RaceBar{'Hachazo', -64, sq('Darius')},
+		]
+		empty:      'Nadie jugó clasificatorias esta semana'
+		trace:      'Cada lunes 09:00 UTC · resumen diario a las 23:00 UTC'
+	}
+}
+
+fn test_recap_card() ! {
+	r := renderer()
+	c := recap_card()
+	assert recap_height(recap_week_rows) == 800
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('+142') && text.contains('-64') && text.contains('7 D seguidas')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == 800
+	save('recap-week.png', img)
+	// The daily recap: fewer rows, a shorter card.
+	day := RecapCard{
+		...c
+		meta:       'Martes 9 dic'
+		title:      'El día en la Grieta'
+		race_label: 'Carrera de LP · ganados hoy'
+		race:       c.race[..3]
+	}
+	dimg := day.render(r)!
+	assert dimg.height == recap_height(3) && dimg.height < 800
+	save('recap-day.png', dimg)
+	empty := RecapCard{
+		...c
+		race: []
+	}.svg(r).str()
+	assert empty.contains('Nadie jugó')
+}

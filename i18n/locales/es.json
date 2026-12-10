@@ -493,7 +493,7 @@
 	"status.tab": "Estado",
 	"status.refresh": "Actualizar",
 	"cmd.alerts.name": "alertas",
-	"cmd.alerts.description": "Publicaciones automáticas: estado de Riot, notas del parche, rotación, clasificación, panel en vivo",
+	"cmd.alerts.description": "Publicaciones automáticas: estado de Riot, notas del parche, rotación, clasificación, panel en vivo, resúmenes",
 	"cmd.alerts.opt.feed.name": "tipo",
 	"cmd.alerts.opt.feed.description": "Qué publicaciones; si lo dejas vacío, las ves todas",
 	"cmd.alerts.opt.feed.choice.status": "Estado de Riot",
@@ -887,5 +887,34 @@
 	"panel.alt": {
 		"one": "Panel en vivo: {count} jugador en partida y los últimos resultados",
 		"other": "Panel en vivo: {count} jugadores en partida y los últimos resultados"
-	}
+	},
+	"cmd.alerts.opt.feed.choice.recap": "Resúmenes diarios y semanales",
+	"alerts.kind.recap": "Resúmenes",
+	"alerts.hello.recap": "Atreus publicará el resumen del servidor en este canal: la semana cada lunes a las 09:00 UTC y el día a las 23:00 UTC.",
+	"recap.meta.week": "Semana {week} · {from} – {to}",
+	"recap.meta.day": "Resumen diario · {date}",
+	"recap.title.week": "La semana en la Grieta",
+	"recap.title.day": "El día en la Grieta",
+	"recap.award.climber": "Más subió",
+	"recap.award.games": "Más partidas",
+	"recap.award.kda": "Mejor KDA",
+	"recap.award.tilt": "Racha trágica",
+	"recap.streak": {
+		"one": "{count} D seguida",
+		"other": "{count} D seguidas"
+	},
+	"recap.nobody": "Nadie esta vez",
+	"recap.race.week": "Carrera de LP · Solo/Dúo esta semana",
+	"recap.race.day": "Carrera de LP · Solo/Dúo hoy",
+	"recap.race.empty": "Nadie se movió en Solo/Dúo.",
+	"recap.trace": "Cada lunes 09:00 UTC · resumen diario a las 23:00 UTC",
+	"recap.summary.week": {
+		"one": "**{server}** jugó {count} partida esta semana.",
+		"other": "**{server}** jugó {count} partidas esta semana."
+	},
+	"recap.summary.day": {
+		"one": "**{server}** jugó {count} partida hoy.",
+		"other": "**{server}** jugó {count} partidas hoy."
+	},
+	"recap.summary.climber": "Más subió: **{name}**, +{lp} LP."
 }

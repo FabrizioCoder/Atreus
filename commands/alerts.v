@@ -17,6 +17,7 @@ pub enum FeedChoice {
 	rotation     @[veyfert.Label: 'Free rotation']
 	leaderboard  @[veyfert.Label: 'Weekly leaderboard']
 	live         @[veyfert.Label: 'Live panel']
+	recap        @[veyfert.Label: 'Daily and weekly recaps']
 }
 
 fn (f FeedChoice) kind() string {
@@ -26,11 +27,12 @@ fn (f FeedChoice) kind() string {
 		.rotation { store.feed_rotation }
 		.leaderboard { store.feed_leaderboard }
 		.live { store.feed_live }
+		.recap { store.feed_recap }
 	}
 }
 
 @[veyfert.Contexts('guild')]
-@[veyfert.Declare(name: 'alerts', description: 'Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel')]
+@[veyfert.Declare(name: 'alerts', description: 'Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel, recaps')]
 @[veyfert.Locale('alerts')]
 @[veyfert.Perms('manage_guild')]
 pub struct Alerts {

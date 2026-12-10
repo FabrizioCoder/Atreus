@@ -1051,3 +1051,121 @@ fn test_live_panel_crowd() ! {
 	assert c.playing.map(it.names) == ['P4', 'P3', 'P2']
 	assert c.title == '5 playing now'
 }
+
+fn test_recap_windows() ! {
+	due := fn (at string) []string {
+		return recaps_due(time.parse(at) or { panic(err) }).map(it.item)
+	}
+	assert due('2026-12-07 08:59:00') == [], 'Monday before 09:00'
+	assert due('2026-12-07 10:00:00') == ['week:2026-W49']
+	assert due('2026-12-08 08:00:00') == ['week:2026-W49'], 'all Monday, until Tuesday 09:00'
+	assert due('2026-12-08 09:30:00') == []
+	assert due('2026-12-09 23:30:00') == ['day:2026-12-09']
+	assert due('2026-12-10 00:30:00') == ['day:2026-12-09'], 'two hours to post the day'
+	assert due('2026-12-10 01:30:00') == []
+	w := recaps_due(time.parse('2026-12-07 10:00:00')!)[0]
+	assert w.start == time.parse('2026-11-30 00:00:00')! && w.end == time.parse('2026-12-07 00:00:00')!
+}
+
+fn test_recaps() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	s.app.guild_name = fn (id u64) string {
+		return 'La Grieta'
+	}
+	mut t := s.app.tracking
+	mut acc := s.app.accounts
+	mut snaps := s.app.snapshots
+	mut ms := s.app.matches
+	for p in [['ana', 'Ana'], ['smurf', 'Smurf'], ['beto', 'Beto'], ['idle', 'Idle']] {
+		t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: p[0], created_by: 1 },
+			store.TrackedAccount{ puuid: p[0], platform: 'kr', game_name: p[1], tag_line: 'KR1' })!
+	}
+	acc.link(store.LinkedAccount{ discord_id: 5, puuid: 'ana', platform: 'kr', game_name: 'Ana', tag_line: 'KR1' })!
+	acc.link(store.LinkedAccount{ discord_id: 5, puuid: 'smurf', platform: 'kr', game_name: 'Smurf', tag_line: 'KR1' })!
+	week := time.parse('2026-11-30 00:00:00')!
+	mut n := 0
+	game := fn [mut ms, mut n] (puuid string, at time.Time, win bool, k int, d int, champion int) ! {
+		n++
+		ms.save(store.StoredMatch{
+			match_id:   'KR_${n}'
+			platform:   'kr'
+			queue_id:   420
+			game_start: at
+			duration_s: 1800
+		}, [
+			store.PlayerGame{
+				match_id:    'KR_${n}'
+				puuid:       puuid
+				champion_id: champion
+				win:         win
+				kills:       k
+				deaths:      d
+			},
+		])!
+	}
+	// Ana plays on both accounts: one person with three games.
+	game('ana', week.add(24 * time.hour), true, 10, 2, 103)!
+	game('smurf', week.add(48 * time.hour), true, 4, 2, 103)!
+	game('ana', week.add(72 * time.hour), false, 6, 2, 1)!
+	game('beto', week.add(25 * time.hour), false, 1, 5, 122)!
+	game('beto', week.add(26 * time.hour), false, 2, 6, 122)!
+	// Outside the week: left out.
+	game('beto', week.add(-2 * time.hour), true, 9, 0, 122)!
+	game('beto', week.add(7 * 24 * time.hour + time.hour), true, 9, 0, 122)!
+	snap := fn [mut snaps] (puuid string, at time.Time, tier string, division string, lp int) ! {
+		snaps.record(store.LpSnapshot{
+			puuid:    puuid
+			queue:    riot.queue_solo
+			taken_at: at
+			tier:     tier
+			division: division
+			lp:       lp
+			wins:     lp
+			losses:   1
+		})!
+	}
+	snap('ana', week.add(-time.hour), 'EMERALD', 'II', 40)!
+	snap('ana', week.add(80 * time.hour), 'EMERALD', 'I', 10)! // +70 across a division
+	snap('beto', week.add(-time.hour), 'GOLD', 'I', 50)!
+	snap('beto', week.add(30 * time.hour), 'GOLD', 'I', 20)!
+	snap('beto', week.add(7 * 24 * time.hour + 2 * time.hour), 'GOLD', 'I', 99)! // next week
+	en := i18n.new(i18n.english)
+	monday := time.parse('2026-12-07 10:00:00')!
+	post := s.app.recap_post(1, recaps_due(monday)[0], en)!
+	c := post.card
+	assert post.games == 5
+	assert post.summary == '**La Grieta** played 5 games this week. Biggest climber: **Ana**, +70 LP.'
+	assert c.meta == 'Week 49 · 30 Nov – 6 Dec', c.meta
+	assert c.title == 'The week on the Rift'
+	assert c.tiles.map('${it.label}: ${it.value} ${it.name}') == [
+		'Biggest climber: +70 LP Ana',
+		'Most games: 3 Ana',
+		'Best KDA: 3.3 Ana',
+		'Tilt streak: 2 losses in a row Beto',
+	]
+	assert c.race.map('${it.name}:${it.lp}') == ['Ana:70', 'Beto:-30'], 'Idle has no snapshot'
+
+	// The feed posts the week once.
+	mut feeds := s.app.feeds
+	feeds.set_feed(store.ChannelFeed{
+		guild_id:   1
+		kind:       store.feed_recap
+		channel_id: 10
+		platform:   'kr'
+		locale:     'en-US'
+	})!
+	mut out := &FakeOutbox{}
+	mut p := new_feed_poster(s.app, out)
+	assert p.round(monday).posted == 1
+	assert p.round(monday.add(2 * time.minute)) == FeedReport{}
+	assert out.sent.len == 1 && out.sent[0].content.starts_with('**La Grieta** played 5 games')
+	// A day without games posts nothing, and is not looked at again.
+	quiet := time.parse('2026-12-09 23:30:00')!
+	assert p.round(quiet) == FeedReport{}
+	old := feeds.post_of(1, store.feed_recap, 'day:2026-12-09')!
+	assert old.version == recap_nothing
+	assert out.sent.len == 1
+}

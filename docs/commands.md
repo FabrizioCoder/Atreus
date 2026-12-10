@@ -117,7 +117,8 @@ then in English, so suggestions never wait on the network.
 `/alerts` (Manage Server) picks one channel per kind of automatic post: `status` (incidents
 and maintenance of a region), `patchnotes` (patch day), `rotation` (every Tuesday) and
 `leaderboard` (posted at once, then the same message edited every Monday at 09:00 UTC) and
-`live` (the live panel, below). The channel is proven with a short notice, as `/settings` does. The worker posts them
+`live` (the live panel, below) and `recap` (daily and weekly recaps, below). The channel is
+proven with a short notice, as `/settings` does. The worker posts them
 ([architecture.md](architecture.md)); the bot only stores the choice in `channel_feeds`.
 
 ### Live panel
@@ -137,6 +138,21 @@ The `live` feed keeps one message per server
   feed round (2 minutes) and edits the message only when what it shows changed, or after
   half an hour, so the "updated" time shows it is alive.
 - A deleted panel message is posted again.
+
+### Recaps
+
+The `recap` feed posts a server's week every Monday from 09:00 UTC (Monday to Sunday, UTC) and
+its day at 23:00 UTC ([#48](https://github.com/FabrizioCoder/Atreus/issues/48)):
+
+- **Four awards:** the biggest climber (Solo/Duo LP), the most games, the best KDA (3 games or
+  more) and the worst losing streak (2 losses in a row or more). An award nobody earned says so.
+- **LP race:** the Solo/Duo LP each person moved, gains right and losses left. A week shows six
+  people, a day four; when there are more, the top ones and the two biggest losses.
+- A member's linked accounts count as one person, their LP and games added up.
+- Everything comes from what tracking stored, the games it handled and the LP snapshots; no
+  Riot call is made. A period without games or LP changes posts nothing. The week is posted
+  only on Monday and the day only until 01:00 UTC, so turning the feed on mid-week posts
+  nothing old.
 
 ## Tracking and match alerts
 

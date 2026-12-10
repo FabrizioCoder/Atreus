@@ -493,7 +493,7 @@
 	"status.tab": "Status",
 	"status.refresh": "Refresh",
 	"cmd.alerts.name": "alerts",
-	"cmd.alerts.description": "Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel",
+	"cmd.alerts.description": "Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel, recaps",
 	"cmd.alerts.opt.feed.name": "feed",
 	"cmd.alerts.opt.feed.description": "Which posts; leave out to see them all",
 	"cmd.alerts.opt.feed.choice.status": "Riot status",
@@ -887,5 +887,34 @@
 	"panel.alt": {
 		"one": "Live panel: {count} player in game and the latest results",
 		"other": "Live panel: {count} players in game and the latest results"
-	}
+	},
+	"cmd.alerts.opt.feed.choice.recap": "Daily and weekly recaps",
+	"alerts.kind.recap": "Recaps",
+	"alerts.hello.recap": "Atreus will post this server’s recap in this channel: the week every Monday at 09:00 UTC, the day at 23:00 UTC.",
+	"recap.meta.week": "Week {week} · {from} – {to}",
+	"recap.meta.day": "Daily recap · {date}",
+	"recap.title.week": "The week on the Rift",
+	"recap.title.day": "The day on the Rift",
+	"recap.award.climber": "Biggest climber",
+	"recap.award.games": "Most games",
+	"recap.award.kda": "Best KDA",
+	"recap.award.tilt": "Tilt streak",
+	"recap.streak": {
+		"one": "{count} loss in a row",
+		"other": "{count} losses in a row"
+	},
+	"recap.nobody": "Nobody this time",
+	"recap.race.week": "LP race · Solo/Duo this week",
+	"recap.race.day": "LP race · Solo/Duo today",
+	"recap.race.empty": "Nobody moved in Solo/Duo.",
+	"recap.trace": "Every Monday 09:00 UTC · daily recap at 23:00 UTC",
+	"recap.summary.week": {
+		"one": "**{server}** played {count} game this week.",
+		"other": "**{server}** played {count} games this week."
+	},
+	"recap.summary.day": {
+		"one": "**{server}** played {count} game today.",
+		"other": "**{server}** played {count} games today."
+	},
+	"recap.summary.climber": "Biggest climber: **{name}**, +{lp} LP."
 }
