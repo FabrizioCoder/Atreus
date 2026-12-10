@@ -61,7 +61,7 @@ With ranges, resharding is not automatic: when `/health/shards` shows shards nea
 
 Each process reports its shards at `/health/shards`: state (`connecting`, `ready`,
 `disconnected`), guilds, disconnects, last close code, seconds since the last event, and a
-per-shard gateway round trip (`rtt_ms`) measured every minute. `/readyz` fails while any shard of
+per-shard heartbeat round trip (`rtt_ms`, read from veyfert every minute). `/readyz` fails while any shard of
 the process is not ready.
 
 ## Intents

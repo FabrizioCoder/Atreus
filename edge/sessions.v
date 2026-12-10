@@ -4,12 +4,11 @@ import json2
 import store
 import time
 import veyfert
-import veyfert.discord
 
 // SessionStore keeps each shard's gateway session in Redis so that a restart resumes instead of
-// identifying again (identifies are limited per day). Sessions are keyed by the shard total:
-// veyfert matches saved sessions by shard id only (veyfert#1), and resuming shard 0 of a 1-shard session
-// with a total of 2 would deliver every guild twice.
+// identifying again (identifies are limited per day). Sessions are keyed by the shard total, so
+// a process loads the ones of the total it runs; veyfert also resumes a session only under the
+// total it was opened with (`ShardSession.total`), and identifies the others again.
 @[heap]
 pub struct SessionStore {
 pub:
@@ -86,16 +85,8 @@ pub fn (mut s SessionStore) keep_saving(mut bot veyfert.Client, interval time.Du
 	}()
 }
 
-// current_total is the bot's shard total now, which changes after resharding. veyfert does not
-// expose it (veyfert#2), but shard_id_for(k << 22) is k % total, so the total is the first k > 0 that
-// maps to shard 0.
+// current_total is the bot's shard total now, which changes after resharding.
 pub fn current_total(bot &veyfert.Client) int {
-	for k in 1 .. 1 << 16 {
-		if bot.shard_id_for(discord.Snowflake{
-			value: u64(k) << 22
-		}) == 0 {
-			return k
-		}
-	}
-	return 1
+	n := bot.shard_total()
+	return if n > 0 { n } else { 1 }
 }

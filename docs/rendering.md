@@ -59,9 +59,8 @@ listing every page, and `◀`, `n / N` (disabled), `▶` and Refresh. A click:
 - from anyone but who ran the command gets a private "these controls are not yours" and edits
   nothing;
 - after 15 minutes takes the controls away and keeps the image;
-- otherwise defers the update and replaces the image. The edit lists the new file as the only
-  attachment, since veyfert's edits would keep the old ones
-  ([veyfert#4](https://github.com/MARCROCK22/veyfert/issues/4)).
+- otherwise defers the update and replaces the image. The edit keeps none of the old
+  attachments (`attachments: []`), so they do not pile up next to the new one.
 
 `custom_id` is `pg:<command>:<args hash>:<owner>:<page>:<action>`; the arguments themselves
 stay in Redis (`atreus:pages:<command>:<hash>`, 24 h).

@@ -1,6 +1,5 @@
 module commands
 
-import json2
 import render
 import veyfert
 import veyfert.discord
@@ -65,40 +64,33 @@ pub fn post(mut client veyfert.Client, channel discord.Snowflake, opts veyfert.M
 	return client.messages.write(channel, safe(opts))!
 }
 
+// edit_post edits a message Atreus sent to a channel, mentions disabled, and returns it.
+pub fn edit_post(mut client veyfert.Client, channel discord.Snowflake, message discord.Snowflake, opts veyfert.MessageOptions) !discord.Message {
+	return client.messages.edit(channel, message, safe(opts))!
+}
+
 // update edits the message of a clicked component, as the answer to the click.
 pub fn update(mut ctx veyfert.InteractionContext, opts veyfert.MessageOptions) ! {
 	ctx.update(safe(opts))!
 }
 
-struct AttachmentRef {
-	id          int
-	filename    string
-	description string
+// replace_message edits the message of a clicked component (after defer_update): its
+// components, and its image replaced by `file` or removed. `attachments: []` keeps none of the
+// old images, so they do not pile up next to the new one.
+fn replace_message(mut ctx veyfert.InteractionContext, components []discord.Component, file ?discord.File) ! {
+	edit_reply(mut ctx, veyfert.MessageOptions{
+		components:  components
+		attachments: []discord.AttachmentRef{}
+		files:       if f := file { [f] } else { []discord.File{} }
+	})!
 }
 
-// MessageEdit is an edit of an interaction's message that also says which attachments stay.
-struct MessageEdit {
-	components       []discord.Component
-	attachments      []AttachmentRef // the ones to keep; empty removes every image
-	allowed_mentions discord.AllowedMentions = no_mentions()
-}
-
-// replace_message edits the message of a clicked component, with a new image or none.
-// veyfert's edits cannot set `attachments`, and without it Discord keeps every old image next
-// to the new one (10 at most), so this sends the edit itself. veyfert#4.
-fn replace_message(mut ctx veyfert.InteractionContext, edit MessageEdit, file ?discord.File) ! {
-	i := ctx.interaction
-	ctx.client.rest.request(.patch, '/webhooks/${i.application_id}/${i.token}/messages/@original',
-		body:  json2.encode(edit)
-		files: if f := file { [f] } else { []discord.File{} }
-	)!
-}
-
-// card_file is a rendered card as an attachment.
-fn card_file(name string, img render.Image) discord.File {
+// card_file is a rendered card as an attachment, with its alt text.
+fn card_file(name string, img render.Image, alt string) discord.File {
 	return discord.File{
 		name:         name
 		data:         img.png
 		content_type: 'image/png'
+		description:  alt
 	}
 }

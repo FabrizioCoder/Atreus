@@ -85,7 +85,7 @@ fn test_next_page_replaces_the_image() ! {
 	req := api.wait(1, 2 * time.second) or { panic('no edit') }
 	assert req.method == .patch && req.url.ends_with('/webhooks/1/token/messages/@original')
 	// One attachment, the new one: old pages never pile up on the message.
-	assert req.body.contains('"attachments":[{"id":0,"filename":"card.png"')
+	assert req.body.contains('"attachments":[{"id":"0","filename":"card.png"')
 	assert req.body.contains('2 / 3')
 	assert req.body.contains('"parse":[]')
 	assert req.body.contains('\x89PNG')

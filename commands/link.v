@@ -219,7 +219,7 @@ fn (a &App) link_message(s LinkStart, tr i18n.Translator) !veyfert.MessageOption
 	img := a.link_card(s, tr)!
 	return veyfert.MessageOptions{
 		components: link_components(s, tr)
-		files:      [card_file(link_file, img)]
+		files:      [card_file(link_file, img, tr.t('link.alt', link_args(s.challenge)))]
 	}
 }
 
@@ -329,7 +329,6 @@ fn (a &App) verify_link(mut ctx veyfert.ComponentContext, user u64, tr i18n.Tran
 	// The new account's /profile summary replaces the challenge; text alone if it fails.
 	mut components := [discord.text_display(tr.t('link.done', args))]
 	mut card := ?discord.File(none)
-	mut keep := []AttachmentRef{} // the challenge image goes; the card, when there is one, stays
 	if page := a.profile_page(json2.encode(ProfileArgs{
 		platform:  c.platform
 		game_name: c.game_name
@@ -343,28 +342,20 @@ fn (a &App) verify_link(mut ctx veyfert.ComponentContext, user u64, tr i18n.Tran
 			}
 			description: page.alt
 		})
-		card = card_file(page_file, page.image)
-		keep << AttachmentRef{
-			id:          0
-			filename:    page_file
-			description: page.alt
-		}
+		card = page_png(page)
 	} else {
 		a.log.warn('profile after link failed', obs.err_fields(err))
 	}
-	replace_message(mut ctx.InteractionContext, MessageEdit{
-		components:  components
-		attachments: keep
-	}, card)!
+	replace_message(mut ctx.InteractionContext, components, card)!
 }
 
 fn (a &App) cancel_link(mut ctx veyfert.ComponentContext, user u64, tr i18n.Translator) ! {
 	ctx.defer_update()!
 	mut accounts := a.accounts
 	accounts.close_challenge(user)!
-	replace_message(mut ctx.InteractionContext, MessageEdit{
-		components: [discord.text_display(tr.t('link.cancelled', {}))]
-	}, none)!
+	replace_message(mut ctx.InteractionContext, [
+		discord.text_display(tr.t('link.cancelled', {})),
+	], none)!
 }
 
 // restart_link turns the message with the error into a new challenge for the same account.
@@ -383,14 +374,6 @@ fn (a &App) restart_link(mut ctx veyfert.ComponentContext, user u64, tr i18n.Tra
 		return
 	}
 	img := a.link_card(started, tr)!
-	replace_message(mut ctx.InteractionContext, MessageEdit{
-		components:  link_components(started, tr)
-		attachments: [
-			AttachmentRef{
-				id:          0
-				filename:    link_file
-				description: tr.t('link.alt', link_args(started.challenge))
-			},
-		]
-	}, card_file(link_file, img))!
+	replace_message(mut ctx.InteractionContext, link_components(started, tr), card_file(link_file,
+		img, tr.t('link.alt', link_args(started.challenge))))!
 }

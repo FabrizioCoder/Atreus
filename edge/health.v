@@ -5,7 +5,6 @@ import obs
 import sync
 import time
 import veyfert
-import veyfert.discord
 
 pub enum ShardState {
 	connecting
@@ -20,24 +19,20 @@ pub mut:
 	state           ShardState
 	since           time.Time
 	guilds          int
-	rtt_ms          int = -1 // gateway round trip of the last probe; -1 before the first answer
+	rtt_ms          int = -1 // heartbeat round trip; -1 before the first acknowledgement
 	last_event      time.Time
 	disconnects     int
 	last_close_code int
 }
 
 // ShardHealth follows every shard of this process through veyfert's lifecycle events and
-// measures a per-shard gateway round trip: it asks for one guild's soundboard sounds (op 31),
-// which Discord answers on the same shard. veyfert only exposes the heartbeat latency averaged
-// over the process (veyfert#2), so this probe is the per-shard latency.
+// reads each shard's heartbeat round trip from veyfert (`shard_latency`).
 @[heap]
 pub struct ShardHealth {
 mut:
-	mu         &sync.Mutex = sync.new_mutex()
-	shards     map[int]ShardStatus
-	probe_from map[int]u64 // a guild on each shard
-	probe_sent map[int]time.Time
-	metrics    &obs.Metrics
+	mu      &sync.Mutex = sync.new_mutex()
+	shards  map[int]ShardStatus
+	metrics &obs.Metrics
 }
 
 pub fn new_shard_health(ids []int, metrics &obs.Metrics) &ShardHealth {
@@ -65,39 +60,46 @@ pub fn (mut h ShardHealth) attach(mut bot veyfert.Client) {
 	bot.on[veyfert.ShardReconnect](fn [mut h] (e veyfert.ShardReconnect, mut c veyfert.Client) ! {
 		h.set_state(e.shard, .ready, 0)
 	})
-	bot.on[veyfert.RawGuildCreate](fn [mut h] (e veyfert.RawGuildCreate, mut c veyfert.Client) ! {
-		h.remember_guild(c.shard_id_for(e.id), e.id.value)
-	})
-	bot.on[discord.GuildCreate](fn [mut h] (e discord.GuildCreate, mut c veyfert.Client) ! {
-		h.remember_guild(c.shard_id_for(e.id), e.id.value)
-	})
 	bot.on_raw(fn [mut h] (e veyfert.RawEvent, mut c veyfert.Client) ! {
-		h.saw_event(e.shard, e.name)
+		h.saw_event(e.shard)
 	})
 }
 
-// probe sends one soundboard request per shard that has a guild, from a thread, every
-// `interval`, and publishes the gateway latency gauge.
+// probe reads every shard's heartbeat round trip from a thread, every `interval`, and
+// publishes the latency gauges.
 pub fn (mut h ShardHealth) probe(mut bot veyfert.Client, interval time.Duration) {
 	spawn fn [mut h, mut bot, interval] () {
 		for {
 			time.sleep(interval)
-			h.mu.lock()
-			targets := h.probe_from.clone()
-			h.mu.unlock()
-			for shard, gid in targets {
-				h.mu.lock()
-				h.probe_sent[shard] = time.now()
-				h.mu.unlock()
-				bot.request_soundboard_sounds([discord.Snowflake{
-					value: gid
-				}]) or {}
-			}
-			mut m := h.metrics
-			m.set('gateway_heartbeat_latency_seconds', 'Mean heartbeat round trip of this process',
-				{}, f64(bot.latency().microseconds()) / 1e6)
+			h.read_latency(bot)
 		}
 	}()
+}
+
+// read_latency stores each shard's last heartbeat round trip; a shard with no acknowledgement
+// yet keeps -1.
+fn (mut h ShardHealth) read_latency(bot &veyfert.Client) {
+	h.mu.lock()
+	ids := h.shards.keys()
+	h.mu.unlock()
+	mut m := h.metrics
+	for id in ids {
+		lat := bot.shard_latency(id) or { continue }
+		if lat <= 0 {
+			continue
+		}
+		h.mu.lock()
+		if mut s := h.shards[id] {
+			s.rtt_ms = int(lat.milliseconds())
+			h.shards[id] = s
+		}
+		h.mu.unlock()
+		m.set('shard_gateway_rtt_seconds', 'Heartbeat round trip of the shard', {
+			'shard': id.str()
+		}, f64(lat.microseconds()) / 1e6)
+	}
+	m.set('gateway_heartbeat_latency_seconds', 'Mean heartbeat round trip of this process',
+		{}, f64(bot.latency().microseconds()) / 1e6)
 }
 
 fn (mut h ShardHealth) set_state(id int, state ShardState, code int) {
@@ -142,20 +144,11 @@ fn (mut h ShardHealth) set_guilds(id int, guilds int) {
 	}, guilds)
 }
 
-fn (mut h ShardHealth) remember_guild(shard int, gid u64) {
-	h.mu.lock()
-	if shard !in h.probe_from {
-		h.probe_from[shard] = gid
-	}
-	h.mu.unlock()
-}
-
-fn (mut h ShardHealth) saw_event(shard int, name string) {
+fn (mut h ShardHealth) saw_event(shard int) {
 	if shard < 0 {
 		return // veyfert's own events (BOT_READY…) carry no shard
 	}
 	now := time.now()
-	mut rtt := -1
 	h.mu.lock()
 	mut s := h.shards[shard] or {
 		ShardStatus{
@@ -164,21 +157,8 @@ fn (mut h ShardHealth) saw_event(shard int, name string) {
 		}
 	}
 	s.last_event = now
-	if name == 'SOUNDBOARD_SOUNDS' {
-		if sent := h.probe_sent[shard] {
-			rtt = int((now - sent).milliseconds())
-			s.rtt_ms = rtt
-			h.probe_sent.delete(shard)
-		}
-	}
 	h.shards[shard] = s
 	h.mu.unlock()
-	if rtt >= 0 {
-		mut m := h.metrics
-		m.set('shard_gateway_rtt_seconds', 'Gateway round trip of the last probe', {
-			'shard': shard.str()
-		}, f64(rtt) / 1000)
-	}
 }
 
 // snapshot returns every shard's status, ordered by id.

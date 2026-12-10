@@ -107,8 +107,28 @@ fn test_permission_names_are_translated() {
 
 fn test_guard_text_reads_keys_and_args() {
 	en := i18n.new(i18n.english)
-	assert guard_text(en, 'i18n:error.cooldown:seconds=12').contains('12 s')
-	assert guard_text(en, 'plain reason') == 'plain reason'
+	es := i18n.new(i18n.spanish)
+	stop := deny_key('error.cooldown', {
+		'seconds': '12'
+	})
+	if stop is veyfert.GuardStop {
+		assert guard_text(en, stop).contains('12 s')
+	} else {
+		assert false, 'deny_key is a GuardStop'
+	}
+	// veyfert's own guards name their denials with their keys, which map to the catalog.
+	builtin := veyfert.deny_key('cooldown', {
+		'seconds': '3'
+	}, 'Slow down: try again in 3 s.')
+	if builtin is veyfert.GuardStop {
+		assert guard_text(es, builtin).contains('3 s')
+		assert guard_text(es, builtin).starts_with('Más despacio')
+	} else {
+		assert false
+	}
+	assert guard_text(en, veyfert.GuardStop{
+		reason: 'plain reason'
+	}) == 'plain reason'
 }
 
 // guarded_bot is defaults_bot behind the abuse guard that add_all installs (#64).

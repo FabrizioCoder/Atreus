@@ -92,12 +92,12 @@ pub fn (a &App) page_message(command string, args string, owner string, page int
 	}), 24 * time.hour)!
 	return veyfert.MessageOptions{
 		components: page_components(command, hash, owner, page, p, tr, false)
-		files:      [page_png(p.image)]
+		files:      [page_png(p)]
 	}
 }
 
-fn page_png(img render.Image) discord.File {
-	return card_file(page_file, img)
+fn page_png(p Page) discord.File {
+	return card_file(page_file, p.image, p.alt)
 }
 
 fn page_components(command string, hash string, owner string, page int, p Page, tr i18n.Translator, expired bool) []discord.Component {
@@ -208,12 +208,6 @@ pub fn (h Pager) run(mut ctx veyfert.ComponentContext) ! {
 		private(mut ctx.InteractionContext, app.error_text(tr, err, ''))!
 		return
 	}
-	replace_message(mut ctx.InteractionContext, MessageEdit{
-		components:  page_components(pid.command, pid.hash, pid.owner, target, p, tr, false)
-		attachments: [AttachmentRef{
-			id:          0
-			filename:    page_file
-			description: p.alt
-		}]
-	}, page_png(p.image))!
+	replace_message(mut ctx.InteractionContext, page_components(pid.command, pid.hash,
+		pid.owner, target, p, tr, false), page_png(p))!
 }
