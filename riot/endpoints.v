@@ -44,6 +44,11 @@ pub fn (mut c Client) league_entries(p Platform, puuid string) ![]LeagueEntry {
 	return get[[]LeagueEntry](mut c, p.host(), '${p}', ep_league, '/lol/league/v4/entries/by-puuid/${esc(puuid)}')
 }
 
+// mastery_all is every champion the player has mastery on, most points first.
+pub fn (mut c Client) mastery_all(p Platform, puuid string) ![]Mastery {
+	return get[[]Mastery](mut c, p.host(), '${p}', ep_mastery_all, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}')
+}
+
 pub fn (mut c Client) mastery_top(p Platform, puuid string, count int) ![]Mastery {
 	return get[[]Mastery](mut c, p.host(), '${p}', ep_mastery_top, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}/top?count=${count}')
 }
@@ -74,6 +79,19 @@ pub fn (mut c Client) match_ids(p Platform, puuid string, q MatchIdsQuery) ![]st
 		query += '&endTime=${t}'
 	}
 	return get[[]string](mut c, r.host(), '${r}', ep_match_ids, '/lol/match/v5/matches/by-puuid/${esc(puuid)}/ids?${query}')
+}
+
+// cached_match_ids is a player's latest `count` match IDs when another command already asked
+// Riot for them (/profile and /lastplayed ask for 20); none otherwise.
+pub fn (mut c Client) cached_match_ids(p Platform, puuid string, count int) ?[]string {
+	r := p.region()
+	return peek[[]string](mut c, '${r}', ep_match_ids, '/lol/match/v5/matches/by-puuid/${esc(puuid)}/ids?start=0&count=${count}')
+}
+
+// cached_match is a match already in the cache; none otherwise.
+pub fn (mut c Client) cached_match(id string) ?Match {
+	r := (platform_of_match(id) or { return none }).region()
+	return peek[Match](mut c, '${r}', ep_match, '/lol/match/v5/matches/${esc(id)}')
 }
 
 // platform_of_match reads the platform from a match ID such as `LA1_1234567890`.

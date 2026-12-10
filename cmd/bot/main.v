@@ -82,6 +82,7 @@ fn run() ! {
 		accounts:  store.new_pg_accounts(db)
 		guilds:    store.new_cached_guilds(store.new_pg_guilds(db), store.Kv(redis))
 		snapshots: store.new_pg_snapshots(db)
+		feeds:     store.new_pg_feeds(db)
 		riot:      riot_client
 		renderer:  renderer
 		icons:     syncer

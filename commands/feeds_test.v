@@ -1,0 +1,487 @@
+module commands
+
+import i18n
+import json2
+import obs
+import os
+import render
+import riot
+import riot.fake
+import staticdata
+import store
+import time
+
+// /status and the /alerts posts, against the fake Riot server (kr has two incidents). V compiles
+// each _test.v file alone, so this file has its own setup.
+const fd_fixtures = os.join_path(os.dir(os.dir(@FILE)), 'riot', 'fake', 'fixtures')
+
+struct FeedSetup {
+mut:
+	app    &App
+	server &fake.Server
+}
+
+fn fd_setup() FeedSetup {
+	mut server := fake.start(fd_fixtures) or { panic(err) }
+	kv := store.new_memory_kv()
+	rc := riot.new_client(riot.HttpTransport{}, riot.new_memory_limiter([
+		riot.Limit{100, time.second},
+	]), kv, riot.ClientOptions{
+		key:      fn () string {
+			return 'RGAPI-test' // gitleaks:allow (fake)
+		}
+		base_url: server.base_url()
+	})
+	return FeedSetup{
+		app:    &App{
+			version:  'test'
+			website:  ''
+			log:      obs.memory_logger()
+			metrics:  obs.new_metrics()
+			kv:       kv
+			riot:     rc
+			renderer: render.new_renderer() or { panic(err) }
+		}
+		server: server
+	}
+}
+
+fn (mut s FeedSetup) close() {
+	s.server.close()
+}
+
+struct Sent {
+	channel u64
+	message u64
+	content string
+	edit    bool
+}
+
+// FakeOutbox records posts; `fail` refuses the next sends for a while, `gone` for good.
+@[heap]
+struct FakeOutbox {
+mut:
+	sent []Sent
+	next u64 = 1000
+	fail int
+	gone bool
+}
+
+fn (mut o FakeOutbox) send(channel u64, m FeedMessage) !u64 {
+	if o.gone {
+		return Unreachable{
+			reason: 'Unknown Channel'
+		}
+	}
+	if o.fail > 0 {
+		o.fail--
+		return error('Missing Access')
+	}
+	assert m.card.png.len > 0
+	o.next++
+	o.sent << Sent{
+		channel: channel
+		message: o.next
+		content: m.content
+	}
+	return o.next
+}
+
+fn (mut o FakeOutbox) edit(channel u64, message u64, m FeedMessage) ! {
+	if o.gone {
+		return Unreachable{
+			reason: 'Unknown Message'
+		}
+	}
+	o.sent << Sent{
+		channel: channel
+		message: message
+		content: m.content
+		edit:    true
+	}
+}
+
+fn kr_status(mut s FeedSetup) !riot.PlatformStatus {
+	mut rc := s.app.riot_client()!
+	return rc.status(.kr)!
+}
+
+fn test_status_page() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['status'] or {
+		// add_all is not run here: render the page directly.
+		fn [s] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+			return s.app.status_page(args, page, fresh, tr)
+		}
+	}
+	p := f('{"platform":"kr"}', 0, false, en)!
+	assert p.image.width == 1200 && p.image.height == render.height_status
+	assert p.summary == '**KR status**: 2 incidents', p.summary
+	assert p.alt.contains('Gameplay Issues: incident'), p.alt
+	assert p.refresh == 'Refresh'
+	es := i18n.new(i18n.latam_spanish)
+	assert f('{"platform":"kr"}', 0, false, es)!.summary == '**Estado de KR**: 2 incidentes'
+}
+
+fn test_status_rows() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	st := kr_status(mut s)!
+	now := time.parse_rfc3339('2026-12-09T18:30:00Z')!
+	rows := status_rows(st, 'en_US', now, en)
+	assert rows.len == 2
+	// Critical before warning, whatever Riot's order.
+	assert status_entries(st).map(it.incident_severity) == ['critical', 'warning']
+	assert rows[0].state == .incident && rows[0].label == 'Incident'
+	assert rows[0].name == 'Gameplay Issues'
+	assert rows[0].message == 'We’ve identified a problem impacting gameplay for some players, and are working on a fix.', rows[0].message
+	assert rows[0].since == '1 h'
+	assert status_rows(st, 'es_MX', now, i18n.new(i18n.latam_spanish))[0].name == 'Problemas de jugabilidad'
+	// Nothing going on: one operational row. Finished maintenance does not count.
+	calm := riot.PlatformStatus{
+		id:           'KR'
+		maintenances: [riot.StatusEntry{
+			id:                 1
+			maintenance_status: 'complete'
+		}]
+	}
+	ok := status_rows(calm, 'en_US', now, en)
+	assert ok.len == 1 && ok[0].state == .operational && ok[0].message == 'No problems reported.'
+	assert status_headline(calm, en) == 'all services operational'
+	assert status_state(calm) == .operational && status_state(st) == .incident
+	work := riot.PlatformStatus{
+		maintenances: [riot.StatusEntry{
+			id:                 2
+			maintenance_status: 'in_progress'
+		}]
+	}
+	assert status_state(work) == .maintenance
+	assert status_rows(work, 'en_US', now, en)[0].label == 'Maintenance'
+	assert status_headline(work, en) == '1 maintenance'
+}
+
+fn status_feed_of(guild u64, channel u64) store.ChannelFeed {
+	return store.ChannelFeed{
+		guild_id:   guild
+		kind:       store.feed_status
+		channel_id: channel
+		platform:   'kr'
+		locale:     'en-US'
+	}
+}
+
+// Alerts post once per incident, are edited when Riot updates it, and once more when resolved.
+fn test_status_alerts_post_once_and_follow_the_incident() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut feeds := s.app.feeds
+	feeds.set_feed(status_feed_of(1, 10))!
+	feeds.set_feed(status_feed_of(2, 20))!
+	mut out := &FakeOutbox{}
+	mut p := new_feed_poster(s.app, out)
+	now := time.utc()
+	r := p.round(now)
+	assert r.posted == 4 && r.edited == 0 && r.failed == 0, '${r}'
+	assert out.sent.filter(it.channel == 10).map(it.content) == [
+		'**KR** · incident: Gameplay Issues',
+		'**KR** · incident: Gameplay Issues',
+	]
+	assert p.round(now) == FeedReport{}, 'nothing new'
+	// Riot publishes an update to one incident: its post is edited, in its own channel.
+	st := kr_status(mut s)!
+	first := st.incidents[0]
+	updated := riot.PlatformStatus{
+		...st
+		incidents: [
+			riot.StatusEntry{
+				...first
+				updates: [
+					riot.StatusUpdate{
+						id:           first.updates[0].id + 1
+						publish:      true
+						created_at:   '2026-12-09T19:00:00+00:00'
+						translations: [riot.Translation{'en_US', 'A fix is rolling out.'}]
+					},
+				]
+			},
+			st.incidents[1],
+		]
+	}
+	mut cards := StatusCards{}
+	mut report := FeedReport{}
+	f1 := status_feed_of(1, 10)
+	p.status_feed(f1, .kr, updated, now, mut cards, mut report)!
+	assert report.edited == 1 && report.posted == 0
+	assert out.sent.last().edit && out.sent.last().channel == 10
+	assert out.sent.last().content == '**KR** · incident, updated: Gameplay Issues'
+	p.status_feed(f1, .kr, updated, now, mut cards, mut report)!
+	assert report.edited == 1, 'the same version is not edited again'
+	// The second incident is gone: its post says resolved, and is never touched again.
+	gone := riot.PlatformStatus{
+		...updated
+		incidents: [updated.incidents[0]]
+	}
+	p.status_feed(f1, .kr, gone, now, mut cards, mut report)!
+	assert report.edited == 2
+	assert out.sent.last().content == '**KR** · resolved. The current status:'
+	p.status_feed(f1, .kr, gone, now, mut cards, mut report)!
+	assert report.edited == 2
+	assert feeds.open_posts(1, store.feed_status)!.len == 1
+}
+
+// A post Discord refuses is not lost: the next round tries again.
+fn test_status_alert_retries_after_a_failed_post() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut feeds := s.app.feeds
+	feeds.set_feed(status_feed_of(1, 10))!
+	mut out := &FakeOutbox{
+		fail: 1
+	}
+	mut p := new_feed_poster(s.app, out)
+	r := p.round(time.utc())
+	assert r.posted == 1 && r.failed == 1, '${r}'
+	assert p.round(time.utc()).posted == 1
+	assert p.round(time.utc()).posted == 0
+	assert out.sent.len == 2
+}
+
+// A channel or message that is gone is not retried every round.
+fn test_status_alerts_stop_on_a_gone_channel_or_message() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut feeds := s.app.feeds
+	feeds.set_feed(status_feed_of(1, 10))!
+	mut out := &FakeOutbox{
+		gone: true
+	}
+	mut p := new_feed_poster(s.app, out)
+	assert p.round(time.utc()).failed == 2
+	assert p.round(time.utc()) == FeedReport{}, 'not retried'
+	// A message deleted by a moderator: the resolve edit fails once, then it is left alone.
+	feeds.set_feed(status_feed_of(2, 20))!
+	out.gone = false
+	assert p.round(time.utc()).posted == 2
+	out.gone = true
+	mut cards := StatusCards{}
+	mut report := FeedReport{}
+	calm := riot.PlatformStatus{
+		id: 'KR'
+	}
+	p.status_feed(status_feed_of(2, 20), .kr, calm, time.utc(), mut cards, mut report)!
+	assert report.failed == 2
+	p.status_feed(status_feed_of(2, 20), .kr, calm, time.utc(), mut cards, mut report)!
+	assert report.failed == 2
+	assert feeds.open_posts(2, store.feed_status)!.len == 0
+}
+
+// A feed moved to another region leaves the old region's posts alone.
+fn test_status_alerts_of_another_region_are_not_resolved() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut feeds := s.app.feeds
+	feeds.set_feed(status_feed_of(1, 10))!
+	mut out := &FakeOutbox{}
+	mut p := new_feed_poster(s.app, out)
+	assert p.round(time.utc()).posted == 2
+	mut cards := StatusCards{}
+	mut report := FeedReport{}
+	p.status_feed(store.ChannelFeed{ ...status_feed_of(1, 10), platform: 'euw1' }, .euw1,
+		riot.PlatformStatus{}, time.utc(), mut cards, mut report)!
+	assert report == FeedReport{}
+	assert feeds.open_posts(1, store.feed_status)!.len == 2
+}
+
+fn test_rotation_feed_posts_each_rotation_once() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut feeds := s.app.feeds
+	feeds.set_feed(store.ChannelFeed{
+		guild_id:   1
+		kind:       store.feed_rotation
+		channel_id: 10
+		platform:   'kr'
+		locale:     'es-419'
+	})!
+	mut out := &FakeOutbox{}
+	mut p := new_feed_poster(s.app, out)
+	assert p.round(time.utc()).posted == 1
+	assert p.round(time.utc()).posted == 0
+	assert out.sent[0].content.starts_with('**KR** · nueva rotación gratuita\n**20 campeones gratis**'), out.sent[0].content
+}
+
+// with_notes gives the app a static store holding patch notes for 16.24.1 and 16.23.1.
+fn with_notes(mut s FeedSetup) !string {
+	dir := os.join_path(os.vtmp_dir(), 'atreus-notes-${os.getpid()}')
+	os.rmdir_all(dir) or {}
+	mut st := staticdata.new_store(dir)
+	for patch in ['16.24.1', '16.23.1'] {
+		for locale in staticdata.locales {
+			n := staticdata.PatchNotes{
+				patch:     patch
+				previous:  '16.22.1'
+				locale:    locale
+				seen:      if patch == '16.24.1' { '2026-12-02' } else { '' }
+				champions: [
+					staticdata.Subject{
+						kind:    'champion'
+						id:      'Ahri'
+						name:    'Ahri'
+						changes: [staticdata.Change{
+							field:  'cooldown'
+							slot:   'Q'
+							before: '7–5'
+							after:  '6–4'
+							sign:   1
+						}]
+					},
+					staticdata.Subject{
+						kind:    'champion'
+						id:      'Leona'
+						name:    'Leona'
+						changes: [staticdata.Change{
+							field:  'stat.armor'
+							before: '43'
+							after:  '38'
+							sign:   -1
+						}, staticdata.Change{
+							field:  'stat.hp'
+							before: '646'
+							after:  '640'
+							sign:   -1
+						}]
+					},
+				]
+				items:     [
+					staticdata.Subject{
+						kind:    'item'
+						id:      '3031'
+						name:    'Infinity Edge'
+						changes: [staticdata.Change{
+							field:  'gold'
+							before: '3450'
+							after:  '3500'
+							sign:   -1
+						}, staticdata.Change{
+							field:  'item.stat'
+							label:  'Attack Damage'
+							before: '65'
+							after:  '70'
+							sign:   1
+						}]
+					},
+				]
+			}
+			file := st.notes_file(patch, locale)
+			os.mkdir_all(os.dir(file))!
+			os.write_file(file, json2.encode(n))!
+		}
+	}
+	mut app := unsafe { s.app }
+	app.icons = staticdata.new_syncer(mut st, fn (url string) ![]u8 {
+		return error('offline')
+	}, staticdata.SyncOptions{})
+	return dir
+}
+
+fn test_patchnotes_page() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	dir := with_notes(mut s)!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	assert s.app.notes_patch(none)! == '16.24.1'
+	assert s.app.notes_patch('16.23')! == '16.23.1'
+	s.app.notes_patch('15.1') or {
+		assert err.msg() == 'patch.unknown'
+		assert (err as UserError).args['list'] == '16.24, 16.23'
+	}
+	en := i18n.new(i18n.english)
+	p := s.app.patchnotes_page('{"patch":"16.24.1"}', 0, false, en)!
+	assert p.image.width == 1200 && p.image.height == render.height_build
+	assert p.summary == '**Patch 16.24**: Ahri goes up; Leona goes down.', p.summary
+	assert p.alt == 'Patch 16.24. Buffs: Ahri. Nerfs: Leona. Adjustments: Infinity Edge.', p.alt
+	assert p.link_url == 'https://www.leagueoflegends.com/en-us/news/game-updates/'
+	es := i18n.new(i18n.latam_spanish)
+	pe := s.app.patchnotes_page('{"patch":"16.24.1"}', 0, false, es)!
+	assert pe.summary == '**Parche 16.24**: Ahri sube; Leona baja.'
+	assert pe.link_url.contains('/es-mx/')
+}
+
+fn test_patch_change_texts() {
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.latam_spanish)
+	cd := staticdata.Change{
+		field:  'cooldown'
+		slot:   'R'
+		before: '130–90'
+		after:  '130–110'
+	}
+	assert change_text(cd, 'champion', en) == 'R cooldown 130–90\u00a0→\u00a0130–110 s'
+	assert change_text(cd, 'champion', es).starts_with('Enfriamiento de R 130–90')
+	armor := staticdata.Change{
+		field:  'stat.armorperlevel'
+		before: '4.2'
+		after:  '4.6'
+	}
+	assert change_text(armor, 'champion', es) == 'Armadura por nivel 4.2\u00a0→\u00a04.6'
+	assert change_text(staticdata.Change{ field: 'new' }, 'item', en) == 'New item'
+	assert change_text(staticdata.Change{ field: 'item.stat', label: 'Armor', after: '30' },
+		'item', en) == 'New: 30 Armor'
+	two := staticdata.Subject{
+		kind:    'champion'
+		changes: [armor, cd]
+	}
+	assert subject_text(two, en) == 'Armor per level 4.2\u00a0→\u00a04.6 (+1\u00a0more)'
+	assert patch_headline([], [], 0, en) == 'A light patch: no champion or item numbers changed.'
+	assert patch_headline([], [], 3, es) == '3 ajustes, sin mejoras ni debilitamientos claros.'
+	assert patch_headline(['Ahri', 'Jinx'], [], 0, es) == 'Ahri y Jinx suben.'
+}
+
+// The patch-day post goes out once per patch per channel.
+fn test_patch_feed_posts_each_patch_once() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	dir := with_notes(mut s)!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	mut feeds := s.app.feeds
+	for guild in [u64(1), 2] {
+		feeds.set_feed(store.ChannelFeed{
+			guild_id:   guild
+			kind:       store.feed_patch
+			channel_id: guild * 10
+			locale:     if guild == 1 { 'en-US' } else { 'es-419' }
+		})!
+	}
+	mut out := &FakeOutbox{}
+	mut p := new_feed_poster(s.app, out)
+	assert p.round(time.utc()).posted == 2
+	assert p.round(time.utc()).posted == 0
+	assert out.sent[0].content.starts_with('**Patch 16.24 is out** · [Riot’s full notes](<https://www.leagueoflegends.com/en-us/news/game-updates/>)\n**Patch 16.24**:'), out.sent[0].content
+	assert out.sent[1].content.starts_with('**Ya salió el parche 16.24**')
+	assert feeds.post_of(2, store.feed_patch, '16.24.1')!.message_id != 0
+}

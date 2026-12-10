@@ -60,6 +60,9 @@ pub:
 	champion_points i64 @[json: 'championPoints']
 	last_play_time  i64 @[json: 'lastPlayTime'] // unix ms
 	tokens_earned   int @[json: 'tokensEarned']
+	// Progress toward the next level: points since the current one and still to go.
+	points_since_last_level i64 @[json: 'championPointsSinceLastLevel']
+	points_until_next_level i64 @[json: 'championPointsUntilNextLevel']
 }
 
 // MatchIdsQuery filters match-v5's list of match IDs.

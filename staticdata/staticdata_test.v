@@ -185,3 +185,148 @@ mut:
 	mu    &sync.Mutex = sync.new_mutex()
 	kinds []string
 }
+
+// Champion details come with the sync, with the ability icons, and are read on first use.
+fn test_champion_details_and_ability_icons() ! {
+	mut cdn := &Cdn{}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	res := s.sync()!
+	assert res.failed.len == 0, res.failed.str()
+	mut store := new_store(dir)
+	es := store.details('', 'es_MX')!
+	ahri := es.champions[103] or { return error('no Ahri') }
+	assert ahri.title == 'la Vastaya de Nueve Colas' && ahri.partype == 'Maná'
+	assert ahri.info.difficulty == 5 && ahri.stats.hp == 590 && ahri.stats.attackrange == 550
+	assert ahri.spells.len == 4 && ahri.spells[0].cost_burn == '55/65/75/85/95'
+	assert ahri.spells[3].cooldown_burn == '140/120/100'
+	assert ahri.skins[0].name == 'default' && ahri.skins.len == 4
+	assert !ahri.skins[1].is_chroma() && ahri.skins[3].is_chroma()
+	assert os.exists(store.ability_icon('16.24.1', ahri.spells[0]))
+	assert os.exists(store.passive_icon('16.24.1', ahri.passive))
+	// The next sync fetches nothing.
+	before := cdn.calls.len
+	s.sync()!
+	assert cdn.calls.len == before + 1
+	// Patches synced before the details existed get them on the next sync.
+	os.rm(store.details_file('16.24.1', 'en_US'))!
+	s.sync()!
+	assert os.exists(store.details_file('16.24.1', 'en_US'))
+	// Skins other than the base one are fetched when first shown.
+	file := s.skin_splash('Ahri', 1)!
+	assert os.exists(file) && s.skin_splash('Ahri', 1)! == file
+	assert cdn.count('Ahri_1.jpg') == 1
+}
+
+fn test_plain_text() {
+	assert plain_text('Heals.<br>Heals <b>more</b> .') == 'Heals. Heals more.'
+}
+
+// Items carry their recipe, gold and stat lines; runes know their tree and row.
+fn test_items_and_runes() ! {
+	es := parse('16.24.1', 'es_MX', os.read_file(os.join_path(testdata, 'es_MX', 'champion.json'))!,
+		os.read_file(os.join_path(testdata, 'es_MX', 'item.json'))!, os.read_file(os.join_path(testdata,
+			'es_MX', 'runesReforged.json'))!, os.read_file(os.join_path(testdata, 'es_MX', 'summoner.json'))!,
+		'[]')!
+	ie := es.items[3031] or { return error('no Infinity Edge') }
+	assert ie.name == 'Filo del Infinito' && ie.gold.total == 3500 && ie.gold.base == 725
+	assert ie.builds_from == ['1038', '1037', '1018'] && ie.on_rift()
+	parts := ie.builds_from.map(es.items[it.int()] or { Item{} }.gold.total)
+	mut sum := ie.gold.base
+	for g in parts {
+		sum += g
+	}
+	assert sum == ie.gold.total, 'the recipe adds up'
+	stats := ie.stats()
+	assert stats.len == 3 && stats[0].value == '75' && stats[0].label == 'Daño de Ataque'
+	assert stats[1].value == '25%'
+	name, text := (es.items[2003] or { Item{} }).effect()
+	assert name == 'Voracidad' && text.contains('120 de Vida'), '${name}: ${text}'
+	assert es.search_items('filo', 5) == [3031]
+	assert es.search_items('', 50).len == es.items.values().filter(it.on_rift()).len
+	tree, row := es.rune_place(8112)?
+	assert tree.name == 'Dominación' && row == 0
+	assert es.search_runes('electro', 5).map(it.id) == [8112]
+}
+
+fn note_champ(cd string, armor f64, as_ f64) string {
+	return '{"data":{"Ahri":{"id":"Ahri","name":"Ahri","stats":{"hp":590,"armor":${armor},"attackspeed":${as_}},"spells":[{"cooldownBurn":"${cd}","costBurn":"55/65/75/85/95","rangeBurn":"880"},{"cooldownBurn":"9","costBurn":"40","rangeBurn":"725"}]},"Jinx":{"id":"Jinx","name":"Jinx","stats":{"hp":630},"spells":[]}}}'
+}
+
+fn note_item(id string, name string, gold int, ad string, extra string) string {
+	return '"${id}":{"name":"${name}","gold":{"total":${gold},"purchasable":true},"maps":{"11":true},"description":"<mainText><stats><attention>${ad}</attention> Attack Damage${extra}</stats></mainText>"}'
+}
+
+// Patch notes (#41): numbers that changed, each with the side it helps.
+fn test_patch_notes_diff() ! {
+	old := PatchFiles{
+		champion_full: note_champ('7/6.5/6/5.5/5', 21, 0.668)
+		items:         '{"data":{' + note_item('3031', 'Infinity Edge', 3450, '65', '') + ',' +
+			note_item('1038', 'B. F. Sword', 1300, '40', '') + ',' +
+			note_item('9999', 'Old Blade', 1000, '10', '') + '}}'
+	}
+	new := PatchFiles{
+		champion_full: note_champ('8/7.5/7/6.5/6', 24, 0.668)
+		items:         '{"data":{' + note_item('3031', 'Infinity Edge', 3500, '70', '<br><attention>25%</attention> Critical Strike Chance') +
+			',' + note_item('1038', 'B. F. Sword', 1300, '40', '') + ',' +
+			note_item('6000', 'New Blade', 900, '15', '') + '}}'
+		names:         '{"data":{"Ahri":{"name":"Ahri"},"Jinx":{"name":"Jinx"}}}'
+	}
+	n := diff_patch('16.24.1', '16.23.1', 'en_US', old, new)!
+	assert n.champions.len == 1, 'Jinx did not change'
+	ahri := n.champions[0]
+	assert ahri.changes.len == 2
+	assert ahri.changes[0] == Change{
+		field:  'cooldown'
+		slot:   'Q'
+		before: '7–5'
+		after:  '8–6'
+		sign:   -1
+	}
+	assert ahri.changes[1] == Change{
+		field:  'stat.armor'
+		before: '21'
+		after:  '24'
+		sign:   1
+	}
+	assert ahri.verdict() == 0, 'mixed'
+	assert n.items.map(it.name) == ['Infinity Edge', 'New Blade', 'Old Blade']
+	ie := n.items[0]
+	assert ie.changes.map(it.field) == ['gold', 'item.stat', 'item.stat']
+	assert ie.changes[0].sign == -1 && ie.changes[1].after == '70' && ie.changes[1].sign == 1
+	assert ie.changes[2].label == 'Critical Strike Chance' && ie.changes[2].before == ''
+	assert n.items[1].changes[0].field == 'new' && n.items[2].changes[0].field == 'removed'
+	assert short_patch('16.24.1') == '16.24' && burn_range('9') == '9'
+	assert compare_burns('5', '5') == none
+	// Flat and percent versions of a stat are two stats.
+	pen := '<attention>18</attention> Magic Penetration<br><attention>8%</attention> Magic Penetration'
+	shoes := Item{
+		description: '<stats>${pen}</stats>'
+	}
+	assert item_changes(shoes, shoes).len == 0
+	assert item_changes(shoes, Item{
+		description: '<stats>${pen.replace('18<', '20<')}</stats>'
+	})[0].before == '18'
+}
+
+// The sync keeps notes for the newest patches; they stay after the patch data is pruned.
+fn test_the_sync_writes_patch_notes() ! {
+	mut cdn := &Cdn{
+		versions: ['16.24.1', '16.23.1', '16.22.1', '16.21.1']
+	}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	res := s.sync()!
+	assert res.notes == 6, '3 patches × 2 locales: ${res.failed}'
+	assert s.store.notes_patches() == ['16.24.1', '16.23.1', '16.22.1']
+	n := s.store.notes('16.24.1', 'es_MX')!
+	assert n.previous == '16.23.1' && n.seen != '' && n.champions.len == 0
+	assert s.store.notes('16.22.1', 'en_US')!.seen == '', 'backfilled'
+	calls := cdn.calls.len
+	assert s.sync()!.notes == 0
+	assert cdn.calls.len == calls + 1
+}

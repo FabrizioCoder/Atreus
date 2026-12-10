@@ -17,6 +17,18 @@ pub const migrations = [
 		up:      $embed_file('migrations/0001_init.up.sql').to_string()
 		down:    $embed_file('migrations/0001_init.down.sql').to_string()
 	},
+	Migration{
+		version: 2
+		name:    'feeds'
+		up:      $embed_file('migrations/0002_feeds.up.sql').to_string()
+		down:    $embed_file('migrations/0002_feeds.down.sql').to_string()
+	},
+	Migration{
+		version: 3
+		name:    'head_to_head'
+		up:      $embed_file('migrations/0003_head_to_head.up.sql').to_string()
+		down:    $embed_file('migrations/0003_head_to_head.down.sql').to_string()
+	},
 ]
 
 // Every process may run migrations at start. Each migration takes a transaction-scoped advisory

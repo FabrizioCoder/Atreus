@@ -6,9 +6,9 @@ import sync
 // Store is the synced data on disk:
 //
 //   <dir>/current                     the patch in use, such as 16.24.1
-//   <dir>/<patch>/<locale>/*.json      champion, item, runesReforged, summoner
+//   <dir>/<patch>/<locale>/*.json      champion, item, runesReforged, summoner, championFull
 //   <dir>/<patch>/queues.json
-//   <dir>/<patch>/img/{champion,item,spell}/*.png, img/perk-images/…
+//   <dir>/<patch>/img/{champion,item,spell,passive}/*.png, img/perk-images/…
 //   <dir>/splash/<Champion>_<skin>.jpg  splash art as downloaded (not versioned by Riot)
 //   <dir>/emblems/<tier>.png           rank emblems, cropped to the emblem, 600 px square
 //   <dir>/profileicon/<id>.png
@@ -19,8 +19,9 @@ pub struct Store {
 pub:
 	dir string
 mut:
-	mu    &sync.RwMutex = sync.new_rwmutex()
-	cache map[string]&Data // '<patch>/<locale>'
+	mu            &sync.RwMutex = sync.new_rwmutex()
+	cache         map[string]&Data    // '<patch>/<locale>'
+	details_cache map[string]&Details // '<patch>/<locale>', read on first use
 }
 
 pub fn new_store(dir string) &Store {

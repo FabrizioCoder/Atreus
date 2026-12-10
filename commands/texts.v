@@ -8,17 +8,30 @@ import veyfert
 // catalogs like every other user-facing string.
 pub struct CommandTexts {
 pub:
-	about    veyfert.CommandText
-	link     veyfert.CommandText
-	accounts veyfert.CommandText
-	unlink   veyfert.CommandText
-	language veyfert.CommandText
-	settings veyfert.CommandText
-	privacy  veyfert.CommandText
-	profile  veyfert.CommandText
-	rank     veyfert.CommandText
-	history  veyfert.CommandText
-	match_   veyfert.CommandText // `match` is a V keyword
+	about           veyfert.CommandText
+	link            veyfert.CommandText
+	accounts        veyfert.CommandText
+	unlink          veyfert.CommandText
+	language        veyfert.CommandText
+	settings        veyfert.CommandText
+	privacy         veyfert.CommandText
+	profile         veyfert.CommandText
+	rank            veyfert.CommandText
+	history         veyfert.CommandText
+	match_          veyfert.CommandText // `match` is a V keyword
+	champion        veyfert.CommandText
+	abilities       veyfert.CommandText
+	item            veyfert.CommandText
+	rune            veyfert.CommandText
+	ultimatebravery veyfert.CommandText
+	rotation        veyfert.CommandText
+	status          veyfert.CommandText
+	alerts          veyfert.CommandText
+	patchnotes      veyfert.CommandText
+	mastery         veyfert.CommandText
+	lastplayed      veyfert.CommandText
+	live            veyfert.CommandText
+	compare         veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -60,23 +73,23 @@ fn option_texts(tr i18n.Translator, prefix string, options []OptionSpec) map[str
 
 fn texts_for(tr i18n.Translator) CommandTexts {
 	return CommandTexts{
-		about:    command_text(tr, 'about', [])
-		link:     command_text(tr, 'link', [OptionSpec{
+		about:           command_text(tr, 'about', [])
+		link:            command_text(tr, 'link', [OptionSpec{
 			name: 'riot_id'
 		}, OptionSpec{
 			name: 'region'
 		}])
-		accounts: command_text(tr, 'accounts', [])
-		unlink:   command_text(tr, 'unlink', [OptionSpec{
+		accounts:        command_text(tr, 'accounts', [])
+		unlink:          command_text(tr, 'unlink', [OptionSpec{
 			name: 'riot_id'
 		}])
-		language: command_text(tr, 'language', [
+		language:        command_text(tr, 'language', [
 			OptionSpec{
 				name:    'language'
 				choices: language_names
 			},
 		])
-		settings: command_text(tr, 'settings', [OptionSpec{
+		settings:        command_text(tr, 'settings', [OptionSpec{
 			name:    'language'
 			choices: language_names
 		}, OptionSpec{
@@ -86,15 +99,15 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 		}, OptionSpec{
 			name: 'feed_off'
 		}])
-		privacy:  command_text(tr, 'privacy', [])
-		profile:  command_text(tr, 'profile', [OptionSpec{
+		privacy:         command_text(tr, 'privacy', [])
+		profile:         command_text(tr, 'profile', [OptionSpec{
 			name: 'riot_id'
 		}, OptionSpec{
 			name: 'region'
 		}, OptionSpec{
 			name: 'user'
 		}])
-		rank:     command_text(tr, 'rank', [OptionSpec{
+		rank:            command_text(tr, 'rank', [OptionSpec{
 			name: 'riot_id'
 		}, OptionSpec{
 			name: 'region'
@@ -104,7 +117,7 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name:    'queue'
 			choices: ['solo', 'flex', 'arena']
 		}])
-		history:  command_text(tr, 'history', [OptionSpec{
+		history:         command_text(tr, 'history', [OptionSpec{
 			name: 'riot_id'
 		}, OptionSpec{
 			name: 'region'
@@ -114,7 +127,7 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name:    'queue'
 			choices: ['solo', 'flex', 'normal', 'aram', 'arena']
 		}])
-		match_:   command_text(tr, 'match', [OptionSpec{
+		match_:          command_text(tr, 'match', [OptionSpec{
 			name: 'riot_id'
 		}, OptionSpec{
 			name: 'region'
@@ -122,6 +135,74 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name: 'user'
 		}, OptionSpec{
 			name: 'number'
+		}])
+		champion:        command_text(tr, 'champion', [OptionSpec{
+			name: 'champion'
+		}])
+		abilities:       command_text(tr, 'abilities', [OptionSpec{
+			name: 'champion'
+		}, OptionSpec{
+			name: 'detail'
+		}])
+		item:            command_text(tr, 'item', [OptionSpec{
+			name: 'item'
+		}])
+		rune:            command_text(tr, 'rune', [OptionSpec{
+			name: 'rune'
+		}])
+		ultimatebravery: command_text(tr, 'ultimatebravery', [])
+		rotation:        command_text(tr, 'rotation', [OptionSpec{
+			name: 'region'
+		}])
+		status:          command_text(tr, 'status', [OptionSpec{
+			name: 'region'
+		}])
+		alerts:          command_text(tr, 'alerts', [OptionSpec{
+			name:    'feed'
+			choices: ['status', 'patchnotes', 'rotation']
+		}, OptionSpec{
+			name: 'channel'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'off'
+		}])
+		patchnotes:      command_text(tr, 'patchnotes', [OptionSpec{
+			name: 'patch'
+		}])
+		mastery:         command_text(tr, 'mastery', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}])
+		compare:         command_text(tr, 'compare', [OptionSpec{
+			name: 'other'
+		}, OptionSpec{
+			name: 'other_user'
+		}, OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'user'
+		}, OptionSpec{
+			name: 'region'
+		}])
+		live:            command_text(tr, 'live', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}])
+		lastplayed:      command_text(tr, 'lastplayed', [OptionSpec{
+			name: 'champion'
+		}, OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
 		}])
 	}
 }

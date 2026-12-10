@@ -45,21 +45,56 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 5, time.minute)
 	})
+	bot.commands.add(MasteryCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(LastPlayedCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(CompareCommand{
+		app: app
+		cd:  cooldown(app, 3, time.minute)
+	})
+	bot.commands.add(LiveCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(ChampionCommand{
+		app: app
+	})
+	bot.commands.add(AbilitiesCommand{
+		app: app
+	})
+	bot.commands.add(ItemCommand{
+		app: app
+	})
+	bot.commands.add(RuneCommand{
+		app: app
+	})
+	bot.commands.add(RotationCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(StatusCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(PatchnotesCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(Alerts{
+		app: app
+	})
+	bot.commands.add(Bravery{
+		app: app
+		cd:  cooldown(app, 10, time.minute)
+	})
 	// Setup runs once, before the bot serves anything, so registering the page renderers on
 	// the shared App here races with nothing.
-	mut pagers := unsafe { app }
-	pagers.paged('profile', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
-		return app.profile_page(args, page, fresh, tr)
-	})
-	pagers.paged('rank', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
-		return app.rank_page(args, page, fresh, tr)
-	})
-	pagers.paged('history', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
-		return app.history_page(args, page, fresh, tr)
-	})
-	pagers.paged('match', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
-		return app.match_page(args, page, fresh, tr)
-	})
+	register_pagers(app)
 	bot.components.add(Pager{
 		app: app
 	})
@@ -73,4 +108,58 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 	})
 	bot.commands.localize(*langs())
+}
+
+// register_pagers records how each paged command renders its pages, so the controls under a
+// card (and tools that render cards, like tools/card_preview) can draw any page.
+pub fn register_pagers(app &App) {
+	mut pagers := unsafe { app }
+	pagers.paged('profile', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.profile_page(args, page, fresh, tr)
+	})
+	pagers.paged('rank', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.rank_page(args, page, fresh, tr)
+	})
+	pagers.paged('history', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.history_page(args, page, fresh, tr)
+	})
+	pagers.paged('match', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.match_page(args, page, fresh, tr)
+	})
+	pagers.paged('mastery', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.mastery_page(args, page, fresh, tr)
+	})
+	pagers.paged('compare', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.compare_page(args, page, fresh, tr)
+	})
+	pagers.paged('live', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.live_page(args, page, fresh, tr)
+	})
+	pagers.paged('lastplayed', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.lastplayed_page(args, page, fresh, tr)
+	})
+	pagers.paged('champion', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.champion_page(args, page, fresh, tr)
+	})
+	pagers.paged('abilities', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.abilities_page(args, page, fresh, tr)
+	})
+	pagers.paged('item', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.item_page(args, page, fresh, tr)
+	})
+	pagers.paged('rune', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.rune_page(args, page, fresh, tr)
+	})
+	pagers.paged('rotation', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.rotation_page(args, page, fresh, tr)
+	})
+	pagers.paged('status', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.status_page(args, page, fresh, tr)
+	})
+	pagers.paged('patchnotes', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.patchnotes_page(args, page, fresh, tr)
+	})
+	pagers.paged('ultimatebravery', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.bravery_page(args, page, fresh, tr)
+	})
 }

@@ -484,3 +484,294 @@ fn test_match_formats() {
 	assert clock(162383) == '2:42' && clock(0) == '0:00'
 	assert signed_k(6800, en) == '+6.8k' && signed_k(-450, en) == '-450' && signed_k(0, en) == '0'
 }
+
+// /rotation: Riot's free champions, the card rendered once per rotation.
+fn test_rotation() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['rotation'] or { return error('rotation is not paged') }
+	args := json2.encode(RotationArgs{
+		platform: 'kr'
+	})
+	p := f(args, 0, false, en)!
+	assert p.image.width == 1200 && p.image.height == 675
+	assert p.summary.starts_with('**20 free champions**'), p.summary
+	assert f(args, 0, false, en)!.image.png == p.image.png, 'the cached card'
+}
+
+fn test_next_tuesday() {
+	wednesday := time.new(year: 2026, month: 12, day: 9, hour: 12)
+	assert next_tuesday(wednesday).day == 15
+	assert next_tuesday(wednesday.add_days(6)).day == 22, 'on a Tuesday, the next one'
+	assert next_tuesday(wednesday.add_days(5)).day == 15, 'Monday'
+}
+
+fn (s LookupSetup) player_args() string {
+	return json2.encode(ProfileArgs{
+		platform:  'kr'
+		game_name: s.name
+		tag_line:  s.tag
+		puuid:     s.puuid
+	})
+}
+
+// /mastery draws the top champions from champion-mastery-v4, most points first.
+fn test_mastery_page() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['mastery'] or { return error('mastery is not paged') }
+	p := f(s.player_args(), 0, false, en)!
+	assert p.image.width == 1200 && p.image.height == 675
+	// The Riot ID is escaped for Markdown: `#` reads `\#`.
+	assert p.summary.starts_with('**${s.name}\\#${s.tag}**: '), p.summary
+	assert p.summary.contains('mastery 60 with 633,199 points'), p.summary
+	assert p.labels == ['Mastery']
+}
+
+// /lastplayed: the time from mastery, the game from recent matches, and "never" on a 404.
+fn test_lastplayed_page() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	es := i18n.new(i18n.latam_spanish)
+	f := s.app.pagers['lastplayed'] or { return error('lastplayed is not paged') }
+	played := f('{"player":${s.player_args()},"champion":7}', 0, false, es)!
+	assert played.image.width == 1200 && played.image.height == 480
+	assert played.summary.contains('<t:') && played.summary.contains(':R>'), played.summary
+	never := f('{"player":${s.player_args()},"champion":103}', 0, false, es)!
+	assert never.image.height == 480
+	assert never.summary.contains('nunca'), never.summary
+	assert !never.summary.contains('<t:'), never.summary
+}
+
+fn test_long_ago_and_progress() {
+	en := i18n.new(i18n.english)
+	assert long_ago(3 * 24 * time.hour, en) == '3 days ago'
+	assert long_ago(65 * 24 * time.hour, en) == '2 months ago'
+	assert long_ago(800 * 24 * time.hour, en) == '2 years ago'
+	assert mastery_progress(riot.Mastery{
+		points_since_last_level: 30
+		points_until_next_level: 70
+	}) == 0.3
+	assert mastery_progress(riot.Mastery{}) == 1.0
+}
+
+fn live_args(n int, name string) string {
+	puuid := 'fake-puuid-${n:03}-'
+	return json2.encode(ProfileArgs{
+		platform:  'kr'
+		game_name: name
+		tag_line:  'FAKE'
+		puuid:     puuid + 'x'.repeat(75 - puuid.len)
+	})
+}
+
+// /live on a player who is not playing is a text answer, not a card.
+fn test_live_not_in_game() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['live'] or { return error('live is not paged') }
+	f(s.player_args(), 0, false, en) or {
+		assert s.app.error_text(en, err, '').contains('is not in a game'), err.msg()
+		return
+	}
+	assert false, 'not in a game is an error'
+}
+
+// A ranked game: both pages, and the ranks cost one league call per player, once.
+fn test_live_ranked_game() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['live'] or { return error('live is not paged') }
+	args := live_args(32, 'Sombra Arcana')
+	teams := f(args, 0, false, en)!
+	assert teams.image.width == 1200 && teams.image.height == 780
+	assert teams.labels == ['Teams', 'Runes and bans']
+	assert teams.summary.contains('Solo/Duo'), teams.summary
+	assert s.server.calls('/kr/lol/league') == 10, 'one call per player'
+	runes := f(args, 1, false, en)!
+	assert runes.image.height == 780 && runes.image.png != teams.image.png
+	assert s.server.calls('/kr/lol/league') == 10, 'the second page reads the cache'
+}
+
+// ARAM has no ranks: no league calls at all.
+fn test_live_aram_game() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	es := i18n.new(i18n.latam_spanish)
+	f := s.app.pagers['live'] or { return error('live is not paged') }
+	p := f(live_args(22, 'Player 24'), 0, false, es)!
+	assert p.image.height == 780
+	assert p.summary.contains('ARAM') && p.summary.contains('<t:'), p.summary
+	assert s.server.calls('/kr/lol/league') == 0
+}
+
+fn live_line(champion int, wins []bool, on []bool) LiveLine {
+	mut games := []stats.Game{}
+	for w in wins {
+		games << stats.Game{
+			champion: champion
+			win:      w
+		}
+	}
+	for w in on {
+		games << stats.Game{
+			champion: champion + 1
+			win:      w
+		}
+	}
+	return LiveLine{
+		part:  riot.CurrentParticipant{
+			riot_id:     'Puño Ciego#FAKE'
+			champion_id: champion
+		}
+		games: games
+	}
+}
+
+fn test_live_helpers() {
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.latam_spanish)
+	assert short_rank(riot.LeagueEntry{ tier: 'EMERALD', rank: 'II', league_points: 67 }, es) == 'E2 · 67 LP'
+	assert short_rank(riot.LeagueEntry{ tier: 'MASTER', rank: 'I', league_points: 120 }, en) == 'M · 120 LP'
+	now := time.unix(2_000_000_000)
+	g := riot.CurrentGame{
+		game_start_time: now.unix_milli() - 760_000
+		game_length:     700
+	}
+	assert live_clock(g, now) == '12:40'
+	assert live_clock(riot.CurrentGame{ game_length: 65 }, now) == '1:05'
+	assert live_clock(riot.CurrentGame{}, now) == ''
+	skewed := riot.CurrentGame{
+		game_start_time: now.unix_milli() - 6 * 3600_000
+		game_length:     422
+	}
+	assert live_clock(skewed, now) == '7:02', 'a clock that is off falls back to gameLength'
+	lines := [
+		LiveLine{
+			entry: riot.LeagueEntry{
+				tier:          'EMERALD'
+				rank:          'I'
+				league_points: 0
+			}
+		},
+		LiveLine{
+			entry: riot.LeagueEntry{
+				tier:          'EMERALD'
+				rank:          'III'
+				league_points: 0
+			}
+		},
+		LiveLine{},
+	]
+	assert live_average(lines, en) == 'Emerald II'
+	assert live_average([LiveLine{}], en) == ''
+	// 4 of 6 games on the champion, and 4 wins in a row.
+	trick := live_line(64, [true, true, true, true], [false, false])
+	got := live_insights([trick], StaticLook{}, es)
+	assert got.len == 2, got.str()
+	assert got[0].starts_with('Puño Ciego juega #64 en el 67'), got[0]
+	assert got[1] == 'Puño Ciego lleva 4 victorias seguidas', got[1]
+	assert live_insights([live_line(1, [true], [])], StaticLook{}, es).len == 0
+}
+
+fn cmp_args(s LookupSetup) string {
+	nine := 'fake-puuid-009-' + 'x'.repeat(60)
+	return json2.encode(CompareArgs{
+		a: ProfileArgs{
+			platform:  'kr'
+			game_name: s.name
+			tag_line:  s.tag
+			puuid:     s.puuid
+		}
+		b: ProfileArgs{
+			platform:  'kr'
+			game_name: 'Player 9'
+			tag_line:  'FAKE'
+			puuid:     nine
+		}
+	})
+}
+
+// /compare without someone to compare with answers at once, privately.
+fn test_compare_needs_another_player() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	first := s.bot.handle_http(testing.command_interaction('compare', '[]', user_id: '7'),
+		2 * time.second).body
+	assert first.contains('Who to compare with'), first
+	assert first.contains('"flags":64'), first
+}
+
+// Both pages render from the two players' ranked games. The fixtures' Player 1 and Player 9
+// were in two games: together once (a win), against each other once (Player 9 won).
+fn test_compare_pages_and_head_to_head_consent() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['compare'] or { return error('compare is not paged') }
+	args := cmp_args(s)
+	off := f(args, 0, false, en)!
+	assert off.image.width == 1200 && off.image.height == 675
+	assert off.labels == ['Stats', 'Champions']
+	assert off.summary.contains('50% (2 games)') && off.summary.contains('100% (2 games)'), off.summary
+	champions := f(args, 1, false, en)!
+	assert champions.image.height == 675
+	// Consent: both linked, and both must agree.
+	nine := 'fake-puuid-009-' + 'x'.repeat(60)
+	assert !s.app.h2h_allowed(s.puuid, nine)
+	mut accounts := s.app.accounts
+	for user, puuid in {
+		u64(1): s.puuid
+		u64(9): nine
+	} {
+		accounts.link(store.LinkedAccount{
+			discord_id: user
+			puuid:      puuid
+			platform:   'kr'
+			game_name:  'P'
+			tag_line:   'FAKE'
+		})!
+	}
+	accounts.set_head_to_head(1, true)!
+	assert !s.app.h2h_allowed(s.puuid, nine), 'one of the two agreed'
+	accounts.set_head_to_head(9, true)!
+	assert s.app.h2h_allowed(s.puuid, nine)
+	on := f(args, 0, false, en)!
+	assert on.image.png != off.image.png, 'the panel shows the record now'
+	// The record itself, from the same games.
+	mut rc := s.app.riot_client()!
+	x := s.app.compare_player(mut rc, ProfileArgs{ platform: 'kr', puuid: s.puuid }, false)!
+	y := s.app.compare_player(mut rc, ProfileArgs{ platform: 'kr', puuid: nine }, false)!
+	h := stats.head_to_head(stats.meetings(x.games, y.games))
+	assert h.a_wins == 0 && h.b_wins == 1
+	assert h.together.wins == 1 && h.together.losses == 0
+}
+
+fn test_compare_bars() {
+	wr := compare_stat('Win rate', 0.54, 0.61, '54%', '61%', true)
+	assert wr.lead == 1 && wr.fill_a == 0.54 && wr.fill_b == 0.61
+	kda := compare_stat('KDA', 4.2, 2.1, '4.2', '2.1', false)
+	assert kda.lead == 0 && kda.fill_a == 0.85 && kda.fill_b == 0.425
+	tie := compare_stat('CS', 0, 0, '0', '0', false)
+	assert tie.lead == -1 && tie.fill_a == 0
+}

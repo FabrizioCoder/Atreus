@@ -220,6 +220,86 @@ fn test_settings_reject_other_channel_kinds() ! {
 	assert out.contains('is not a text or announcement channel'), out
 }
 
+// alerts_edit runs /alerts with `options` and returns the edit that answers it.
+fn alerts_edit(mut bot veyfert.Client, mut api testing.Transport, options string, from testing.From) string {
+	payload := testing.command_interaction('alerts', options, from).replace('"options":${options}',
+		'"options":${options},"resolved":{"channels":{"301":{"id":"301","type":0,"name":"feeds"},"302":{"id":"302","type":2,"name":"voice"}}}')
+	patches := api.requests().filter(it.method == .patch).len
+	first := at_ask(mut bot, payload)
+	if !first.contains('"type":5') {
+		return first
+	}
+	deadline := time.now().add(5 * time.second)
+	for time.now() < deadline {
+		edits := api.requests().filter(it.method == .patch)
+		if edits.len > patches {
+			return edits.last().body
+		}
+		time.sleep(10 * time.millisecond)
+	}
+	return ''
+}
+
+// /alerts (#38, #41, #37): one channel per kind of post, set and turned off by Manage Server.
+fn test_alerts_set_change_and_turn_off() ! {
+	app := at_app()
+	mut guilds := app.guilds
+	guilds.save(store.GuildSettings{
+		guild_id:         30
+		default_platform: 'la1'
+	})!
+	mut api := testing.new_transport()
+	mut bot := at_bot(app, api)
+	denied := alerts_edit(mut bot, mut api, '[]', testing.From{})
+	assert denied.contains('Manage Server'), denied
+	list := alerts_edit(mut bot, mut api, '[]', admin)
+	assert list.contains('Riot status: off') && list.contains('Patch notes: off'), list
+	need := alerts_edit(mut bot, mut api, '[{"name":"feed","type":3,"value":"rotation"}]', admin)
+	assert need.contains('Pick a channel'), need
+	// The server's default region, then a new one with the same channel.
+	set := alerts_edit(mut bot, mut api, '[{"name":"feed","type":3,"value":"status"},{"name":"channel","type":7,"value":"301"}]',
+		admin)
+	assert set.contains('Saved.') && set.contains('Riot status: <#301> (LAN)'), set
+	hello := api.requests().filter(it.method == .post && it.url.contains('/channels/301/messages'))
+	assert hello.len == 1 && hello[0].body.contains('LAN incidents and maintenance'), '${hello.len}'
+	mut feeds := app.feeds
+	mut got := feeds.feeds_of(store.feed_status)!
+	assert got.len == 1 && got[0].channel_id == 301 && got[0].platform == 'la1'
+	assert got[0].created_by == 7 && got[0].locale == 'en-US'
+	moved := alerts_edit(mut bot, mut api, '[{"name":"feed","type":3,"value":"status"},{"name":"region","type":3,"value":"euw"}]',
+		admin)
+	assert moved.contains('<#301> (EUW)'), moved
+	got = feeds.feeds_of(store.feed_status)!
+	assert got[0].platform == 'euw1' && got[0].channel_id == 301
+	voice := alerts_edit(mut bot, mut api, '[{"name":"feed","type":3,"value":"patchnotes"},{"name":"channel","type":7,"value":"302"}]',
+		admin)
+	assert voice.contains('is not a text or announcement channel'), voice
+	assert feeds.feeds_of(store.feed_patch)!.len == 0
+	off := alerts_edit(mut bot, mut api, '[{"name":"feed","type":3,"value":"status"},{"name":"off","type":5,"value":true}]',
+		admin)
+	assert off.contains('Riot status: turned off.') && off.contains('Riot status: off'), off
+	assert feeds.feeds_of(store.feed_status)!.len == 0
+}
+
+// /privacy turns head-to-head in /compare on and off (#39); only its owner can.
+fn test_privacy_head_to_head_toggle() ! {
+	app := at_app()
+	at_link(app, 7, 'p-main', 'la1', 'Main')
+	mut accounts := app.accounts
+	mut api := testing.new_transport()
+	mut bot := at_bot(app, api)
+	shown := at_ask(mut bot, testing.command_interaction('privacy', '[]'))
+	assert shown.contains('pv:h1:7') && shown.contains('off'), shown
+	other := at_ask(mut bot, testing.component_interaction('pv:h1:7', [], user_id: '8'))
+	assert other.contains('belong to whoever ran the command')
+	assert !accounts.head_to_head(7)!
+	on := at_ask(mut bot, testing.component_interaction('pv:h1:7', []))
+	assert on.contains('pv:h0:7') && on.contains('on.'), on
+	assert accounts.head_to_head(7)!
+	at_ask(mut bot, testing.component_interaction('pv:h0:7', []))
+	assert !accounts.head_to_head(7)!
+}
+
 // Deleting removes every account, the language and the cached locale (#28).
 fn test_privacy_deletes_everything_after_confirming() ! {
 	app := at_app()

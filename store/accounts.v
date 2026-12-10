@@ -78,6 +78,10 @@ mut:
 	// set_locale saves the user's language ('' follows the server).
 	set_locale(discord_id u64, locale string) !
 	locale(discord_id u64) !string
+	// set_head_to_head records whether the user agrees to show their games with other players in
+	// /compare (#39); off until they turn it on.
+	set_head_to_head(discord_id u64, on bool) !
+	head_to_head(discord_id u64) !bool
 	// forget removes everything stored about the user (#28) and says how many accounts it removed.
 	forget(discord_id u64) !int
 	// expire_challenges removes expired challenges (retention, #28).
@@ -92,6 +96,7 @@ mut:
 	accts      []LinkedAccount
 	challenges map[u64]Challenge
 	locales    map[u64]string
+	h2h        map[u64]bool
 	now        fn () time.Time = time.now
 }
 
@@ -256,6 +261,22 @@ pub fn (mut m MemoryAccounts) locale(discord_id u64) !string {
 	return m.locales[discord_id] or { '' }
 }
 
+pub fn (mut m MemoryAccounts) set_head_to_head(discord_id u64, on bool) ! {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	m.h2h[discord_id] = on
+}
+
+pub fn (mut m MemoryAccounts) head_to_head(discord_id u64) !bool {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	return m.h2h[discord_id] or { false }
+}
+
 pub fn (mut m MemoryAccounts) forget(discord_id u64) !int {
 	m.mu.lock()
 	defer {
@@ -265,6 +286,7 @@ pub fn (mut m MemoryAccounts) forget(discord_id u64) !int {
 	m.accts = m.accts.filter(it.discord_id != discord_id)
 	m.challenges.delete(discord_id)
 	m.locales.delete(discord_id)
+	m.h2h.delete(discord_id)
 	return before - m.accts.len
 }
 

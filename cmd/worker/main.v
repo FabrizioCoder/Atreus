@@ -2,10 +2,12 @@
 // posts. Configuration comes from the environment (see .env.example).
 module main
 
+import commands
 import config
 import json2
 import obs
 import render
+import riot
 import staticdata
 import store
 import time
@@ -26,12 +28,19 @@ fn run() ! {
 	log := obs.new_logger(obs.parse_level(config.get_or('LOG_LEVEL', 'info'))).with({
 		'service': json2.Any('worker')
 	})
+	token := config.secret('DISCORD_TOKEN')!
 	mut metrics := obs.new_metrics()
+	mut redis := store.connect_redis(config.secret('REDIS_URL')!.reveal(), config.int_or('REDIS_POOL',
+		4)!)!
 	mut db := store.pg_from_env()!
 	store.migrate_on_start(mut db, log)!
 	mut server := obs.new_server(metrics)
 	server.ready('postgres', fn [mut db] () (bool, string) {
 		db.ping() or { return false, config.redact(err.msg()) }
+		return true, 'ping'
+	})
+	server.ready('redis', fn [mut redis] () (bool, string) {
+		redis.ping() or { return false, err.msg() }
 		return true, 'ping'
 	})
 	health_addr := config.get_or('HEALTH_ADDR', '127.0.0.1:9101')
@@ -56,9 +65,28 @@ fn run() ! {
 	stop_retention := chan bool{}
 	spawn keep_retention(mut db, time.hour, log, mut metrics, stop_retention)
 
+	// Channel feeds (/alerts): Riot status, patch notes and the free rotation, posted over
+	// Discord's REST API with the cards the bot draws (#37, #38, #41).
+	app := &commands.App{
+		version:  manifest.version
+		log:      log
+		metrics:  metrics
+		kv:       store.Kv(redis)
+		guilds:   store.new_pg_guilds(db)
+		feeds:    store.new_pg_feeds(db)
+		riot:     riot.client_from_env(mut redis, log, metrics)!
+		renderer: r
+		icons:    syncer
+	}
+	mut poster := commands.new_feed_poster(app, commands.new_discord_outbox(token.reveal()))
+	stop_feeds := chan bool{}
+	spawn poster.keep_posting(time.second * config.int_or('FEEDS_EVERY_SECONDS', 120)!,
+		stop_feeds)
+
 	reason := obs.wait_shutdown()
 	stop_sync.close()
 	stop_retention.close()
+	stop_feeds.close()
 	log.info('stopped', {
 		'reason': json2.Any(reason)
 	})
@@ -78,6 +106,7 @@ fn keep_retention(mut db store.Pg, every time.Duration, log &obs.Logger, mut met
 					'snapshots':  json2.Any(r.snapshots)
 					'matches':    json2.Any(r.matches)
 					'jobs':       json2.Any(r.jobs)
+					'feed_posts': json2.Any(r.feed_posts)
 					'ms':         json2.Any(time.since(start).milliseconds())
 				})
 			}

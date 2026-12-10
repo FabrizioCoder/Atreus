@@ -67,7 +67,7 @@ remove them with `/unlink`. A Riot account belongs to one Discord user; a user h
 
 ## Player cards
 
-`/profile`, `/rank`, `/history` and `/match` (#29–#32) also take a `user` option: that person's
+`/profile`, `/rank`, `/history`, `/match`, `/mastery`, `/lastplayed` and `/live` (#29–#34) also take a `user` option: that person's
 primary account, or `profile.user_none`. The target is resolved before deferring, so a missing
 account is an immediate private answer, and an unknown Riot ID is a text answer, never an
 empty card.
@@ -82,6 +82,10 @@ page again from them.
 | `/rank` | one, all queues or the one asked for | summoner, league entries |
 | `/history` | 3 pages of 7 | last 21 match IDs and the matches, filtered by queue |
 | `/match` | Summary, Scoreboard, Timeline (Arena: no timeline; remake: summary only) | match IDs, the match, its timeline |
+| `/mastery` | one: top 10 champions, the bar is progress to the next level (#34) | all champion masteries, mastery score |
+| `/compare` | Stats, Champions (#39) | for each player: the last 20 ranked match IDs and the matches, league entries; head-to-head only between two linked players who both turned it on in `/privacy` |
+| `/live` | Teams, Runes and bans (#33) | the live game, then each player's league entries (at most 10, Summoner's Rift only); win rates, form and the insight line only from matches already cached |
+| `/lastplayed` | one: when a champion was last played, and the last game with it (#34) | the champion's mastery (404 is "never played"), last 20 match IDs and the matches |
 
 LP changes and the LP graph come from the LP snapshots (`store.Snapshots`, #49): a game shows
 its LP only when snapshots before and after it exist; otherwise the LP column is hidden rather
@@ -89,6 +93,31 @@ than guessed. Riot's league-v4 has no Arena rating, so Arena shows as unranked.
 
 `match` is a V keyword, so its `CommandTexts` field is `match_`
 (`@[veyfert.Locale('match_')]`); its catalog keys are still `cmd.match.*`.
+
+## Game data cards
+
+These read Data Dragon from the local store (`staticdata`) and make no Riot calls, except
+`/rotation` and `/status`:
+
+| Command | Pages | Data |
+|---|---|---|
+| `/champion` | Summary, one page per skin, Lore (#35) | `championFull.json`; skin splash art fetched on first view |
+| `/abilities` | one; `detail` adds the full text (#35) | `championFull.json` |
+| `/item`, `/rune` | one (#36) | `item.json`, `runesReforged.json` |
+| `/ultimatebravery` | one; the button rolls again (#40) | items, spells and runes legal on Summoner's Rift |
+| `/rotation` | one (#37) | champion-v3 rotation, the card cached for the week |
+| `/status` | one; Refresh draws it again (#38) | lol-status-v4 for the region and 6 others, cached 2 minutes |
+| `/patchnotes` | one, with a button to Riot's notes (#41) | notes computed by the sync (see [riot.md](riot.md#patch-notes)) |
+
+Champion, item and rune options autocomplete from data in memory, in the user's language and
+then in English, so suggestions never wait on the network.
+
+## Channel feeds
+
+`/alerts` (Manage Server) picks one channel per kind of automatic post: `status` (incidents
+and maintenance of a region), `patchnotes` (patch day) and `rotation` (every Tuesday). The
+channel is proven with a short notice, as `/settings` does. The worker posts them
+([architecture.md](architecture.md)); the bot only stores the choice in `channel_feeds`.
 
 ## Language
 

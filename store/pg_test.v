@@ -34,11 +34,19 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert applied(mut p)! == migrations.map(it.version)
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
-	assert col(tables[0], 0).int() == 10
+	assert col(tables[0], 0).int() == 12
+	// Down one step removes the last migration only (a column), two steps the feed tables too,
+	// then the rest.
 	assert migrate_down(mut p, 1)! == 1
+	h2h := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'head_to_head'")!
+	assert col(h2h[0], 0) == '0'
+	assert migrate_down(mut p, 1)! == 1
+	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
+	assert col(left[0], 0).int() == 10
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 2
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
-	assert migrate_up(mut p)! == 1
+	assert migrate_up(mut p)! == migrations.len
 }
 
 // Several processes starting at once apply each migration once.
@@ -132,6 +140,14 @@ fn accounts_contract(mut a Accounts) ! {
 	a.set_locale(1, 'es')!
 	assert a.locale(1)! == 'es'
 	assert a.locale(42)! == ''
+	// Head-to-head consent: off until turned on, and it does not touch the language.
+	assert !a.head_to_head(1)!
+	a.set_head_to_head(1, true)!
+	assert a.head_to_head(1)! && a.locale(1)! == 'es'
+	assert !a.head_to_head(42)!
+	a.set_head_to_head(7, true)!
+	a.set_head_to_head(7, false)!
+	assert !a.head_to_head(7)!
 	// Forgetting removes everything.
 	a.open_challenge(Challenge{
 		discord_id: 1
@@ -144,6 +160,7 @@ fn accounts_contract(mut a Accounts) ! {
 	_, after := a.challenge(1)!
 	assert !after
 	assert a.locale(1)! == ''
+	assert !a.head_to_head(1)!, 'forgetting clears the consent'
 	// The freed PUUID can be linked by someone else.
 	a.link(acct(2, 'p1'))!
 }
@@ -329,4 +346,66 @@ fn test_pg_snapshots() ! {
 	}
 	mut s := new_pg_snapshots(p)
 	snapshots_contract(mut s)!
+}
+
+fn feeds_contract(mut f Feeds) ! {
+	status := ChannelFeed{
+		guild_id:   1
+		kind:       feed_status
+		channel_id: 10
+		platform:   'la1'
+		locale:     'es'
+		created_by: 7
+	}
+	f.set_feed(status)!
+	f.set_feed(ChannelFeed{ ...status, kind: feed_patch, channel_id: 11 })!
+	f.set_feed(ChannelFeed{ ...status, guild_id: 2, channel_id: 20 })!
+	assert f.feeds(1)!.map(it.kind) == [feed_patch, feed_status]
+	assert f.feeds_of(feed_status)!.map(it.channel_id) == [u64(10), 20]
+	// A new channel replaces the old one.
+	f.set_feed(ChannelFeed{ ...status, channel_id: 12 })!
+	assert f.feeds_of(feed_status)!.map(it.channel_id) == [u64(12), 20]
+	f.remove_feed(2, feed_status)!
+	assert f.feeds_of(feed_status)!.len == 1
+	// An item is claimed once; a failed post gives it back.
+	post := FeedPost{
+		guild_id:   1
+		kind:       feed_status
+		item:       'incident-5'
+		channel_id: 12
+	}
+	assert f.claim(post)!
+	assert !f.claim(post)!
+	assert f.post_of(1, feed_status, 'incident-5')!.message_id == 0
+	f.mark(FeedPost{ ...post, message_id: 99, version: 'v1' })!
+	got := f.post_of(1, feed_status, 'incident-5')!
+	assert got.message_id == 99 && got.version == 'v1' && got.channel_id == 12
+	assert f.claim(FeedPost{ ...post, guild_id: 2 })!, 'claims are per guild'
+	f.unclaim(2, feed_status, 'incident-5')!
+	assert f.claim(FeedPost{ ...post, guild_id: 2 })!
+	assert f.post_of(3, feed_patch, '16.24')!.message_id == 0
+	// Open posts: sent and not closed; a claim without a message is not one.
+	f.claim(FeedPost{ ...post, item: 'incident-6' })!
+	assert f.open_posts(1, feed_status)!.map(it.item) == ['incident-5']
+	assert f.open_posts(1, feed_status)![0].message_id == 99
+	f.mark(FeedPost{ ...post, message_id: 99, version: feed_closed })!
+	assert f.open_posts(1, feed_status)!.len == 0
+}
+
+fn test_memory_feeds() ! {
+	mut f := new_memory_feeds()
+	feeds_contract(mut f)!
+}
+
+fn test_pg_feeds() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut f := new_pg_feeds(p)
+	feeds_contract(mut f)!
+	// Forgetting a guild removes its feeds and posts.
+	mut g := new_pg_guilds(p)
+	g.forget(1)!
+	assert f.feeds(1)!.len == 0 && f.post_of(1, feed_status, 'incident-5')!.message_id == 0
 }

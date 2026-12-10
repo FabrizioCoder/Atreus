@@ -32,14 +32,137 @@ pub fn (c Champion) number() int {
 
 pub struct Item {
 pub:
-	name  string
-	image Image
-	gold  ItemGold
+	name        string
+	image       Image
+	gold        ItemGold
+	description string // markup: <stats>…</stats>, then actives and passives
+	plaintext   string
+	builds_from []string @[json: 'from'] // component IDs, repeated when needed twice
+	builds_into []string @[json: 'into']
+	tags        []string
+	maps        map[string]bool // map ID → available; 11 is Summoner's Rift
+	in_store    ?bool @[json: 'inStore']
+	// required_champion is set on items only one champion gets (Gangplank's upgrades).
+	required_champion string @[json: 'requiredChampion']
 }
 
 pub struct ItemGold {
 pub:
-	total int
+	base        int // the combine cost
+	total       int
+	sell        int
+	purchasable bool
+}
+
+// on_rift: bought on Summoner's Rift, in the store, not a mode or champion variant.
+pub fn (it Item) on_rift() bool {
+	return it.gold.purchasable && it.maps['11'] && (it.in_store or { true })
+}
+
+pub struct ItemStat {
+pub:
+	value string // '75', '25%'
+	label string // 'Daño de Ataque'
+}
+
+// stats reads the <stats> block of the description: '<attention>75</attention> de Daño de
+// Ataque<br>…'.
+pub fn (it Item) stats() []ItemStat {
+	block := it.description.find_between('<stats>', '</stats>')
+	mut out := []ItemStat{}
+	for line in block.split('<br>') {
+		value := line.find_between('<attention>', '</attention>').trim_space()
+		if value == '' {
+			continue
+		}
+		mut label := plain_text(line.all_after('</attention>'))
+		if label.starts_with('de ') {
+			label = label[3..]
+		}
+		out << ItemStat{value, label}
+	}
+	return out
+}
+
+// effect is the first active or passive after the stats: its name and plain text.
+pub fn (it Item) effect() (string, string) {
+	rest := it.description.all_after('</stats>')
+	for tag in ['passive', 'active'] {
+		if rest.contains('<${tag}>') {
+			name := plain_text(rest.find_between('<${tag}>', '</${tag}>'))
+			after := rest.all_after('</${tag}>')
+			mut text := after
+			for next in ['<passive>', '<active>'] {
+				if text.contains(next) {
+					text = text.all_before(next)
+				}
+			}
+			return name, plain_text(text.replace('</mainText>', ''))
+		}
+	}
+	return '', ''
+}
+
+// search_items finds items on the Rift by name for autocomplete, without repeated names.
+pub fn (d &Data) search_items(q string, limit int) []int {
+	needle := fold(q)
+	mut first := []int{}
+	mut rest := []int{}
+	mut seen := map[string]bool{}
+	mut ids := d.items.keys()
+	ids.sort(a < b)
+	for id in ids {
+		it := d.items[id] or { continue }
+		if !it.on_rift() || it.name in seen {
+			continue
+		}
+		name := fold(it.name)
+		if name.starts_with(needle) {
+			seen[it.name] = true
+			first << id
+		} else if name.contains(needle) {
+			seen[it.name] = true
+			rest << id
+		}
+	}
+	first.sort_with_compare(fn [d] (a &int, b &int) int {
+		return compare_strings(d.items[*a] or { Item{} }.name, d.items[*b] or { Item{} }.name)
+	})
+	rest.sort_with_compare(fn [d] (a &int, b &int) int {
+		return compare_strings(d.items[*a] or { Item{} }.name, d.items[*b] or { Item{} }.name)
+	})
+	first << rest
+	return first#[..limit]
+}
+
+// search_runes finds runes by name, keystones first.
+pub fn (d &Data) search_runes(q string, limit int) []Rune {
+	needle := fold(q)
+	mut out := []Rune{}
+	for t in d.trees {
+		for slot in t.slots {
+			for r in slot.runes {
+				if fold(r.name).contains(needle) {
+					out << r
+				}
+			}
+		}
+	}
+	return out#[..limit]
+}
+
+// rune_place is the tree of a rune and its row: 0 for keystones.
+pub fn (d &Data) rune_place(id int) ?(RuneTree, int) {
+	for t in d.trees {
+		for i, slot in t.slots {
+			for r in slot.runes {
+				if r.id == id {
+					return t, i
+				}
+			}
+		}
+	}
+	return none
 }
 
 pub struct RuneTree {
@@ -71,6 +194,7 @@ pub:
 	key   string // '4'
 	name  string
 	image Image
+	modes []string // 'CLASSIC' for Summoner's Rift
 }
 
 pub struct Queue {

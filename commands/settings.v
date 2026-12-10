@@ -106,7 +106,7 @@ fn (s Settings) run(mut ctx veyfert.CommandContext) ! {
 				feed_channel_id: 0
 			}
 		} else if ch := feed {
-			check_feed_channel(mut client, ch, guild_id, tr)!
+			check_feed_channel(mut client, ch, guild_id, tr.t('settings.feed_hello', {}))!
 			next = store.GuildSettings{
 				...next
 				feed_channel_id: ch.id.str().u64()
@@ -129,9 +129,9 @@ fn (s Settings) run(mut ctx veyfert.CommandContext) ! {
 }
 
 // check_feed_channel refuses a channel that is not a text or announcement channel of this
-// server, or where the bot cannot post: it posts a short notice there, so a working channel is
-// proven rather than guessed from permissions.
-fn check_feed_channel(mut client veyfert.Client, ch discord.Channel, guild_id u64, tr i18n.Translator) ! {
+// server, or where the bot cannot post: it posts `hello` there, so a working channel is proven
+// rather than guessed from permissions.
+fn check_feed_channel(mut client veyfert.Client, ch discord.Channel, guild_id u64, hello string) ! {
 	args := {
 		'channel': '<#${ch.id}>'
 	}
@@ -149,7 +149,7 @@ fn check_feed_channel(mut client veyfert.Client, ch discord.Channel, guild_id u6
 			}
 		}
 	}
-	post(mut client, ch.id, content: tr.t('settings.feed_hello', {})) or {
+	post(mut client, ch.id, content: hello) or {
 		return UserError{
 			key:  'settings.channel_unwritable'
 			args: args

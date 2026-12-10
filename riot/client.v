@@ -24,6 +24,7 @@ pub const ep_account_by_riot_id = Endpoint{'account-v1.by-riot-id', '/riot/accou
 pub const ep_account_by_puuid = Endpoint{'account-v1.by-puuid', '/riot/account/v1/accounts/by-puuid/{puuid}', time.hour, 2 * time.minute, true}
 pub const ep_summoner = Endpoint{'summoner-v4.by-puuid', '/lol/summoner/v4/summoners/by-puuid/{encryptedPUUID}', 10 * time.minute, 2 * time.minute, true}
 pub const ep_league = Endpoint{'league-v4.entries-by-puuid', '/lol/league/v4/entries/by-puuid/{encryptedPUUID}', 2 * time.minute, 2 * time.minute, true}
+pub const ep_mastery_all = Endpoint{'champion-mastery-v4.all', '/lol/champion-mastery/v4/champion-masteries/by-puuid/{encryptedPUUID}', 30 * time.minute, 5 * time.minute, true}
 pub const ep_mastery_top = Endpoint{'champion-mastery-v4.top', '/lol/champion-mastery/v4/champion-masteries/by-puuid/{encryptedPUUID}/top', 30 * time.minute, 5 * time.minute, true}
 pub const ep_mastery_champion = Endpoint{'champion-mastery-v4.by-champion', '/lol/champion-mastery/v4/champion-masteries/by-puuid/{encryptedPUUID}/by-champion/{championId}', 30 * time.minute, 5 * time.minute, true}
 pub const ep_mastery_score = Endpoint{'champion-mastery-v4.score', '/lol/champion-mastery/v4/scores/by-puuid/{encryptedPUUID}', 30 * time.minute, 5 * time.minute, true}
@@ -36,8 +37,8 @@ pub const ep_status = Endpoint{'lol-status-v4.platform', '/lol/status/v4/platfor
 
 // endpoints lists every method Atreus calls; tools/riot_contract checks them against Riot.
 pub const endpoints = [ep_account_by_riot_id, ep_account_by_puuid, ep_summoner, ep_league,
-	ep_mastery_top, ep_mastery_champion, ep_mastery_score, ep_match_ids, ep_match, ep_timeline,
-	ep_active_game, ep_rotation, ep_status]
+	ep_mastery_all, ep_mastery_top, ep_mastery_champion, ep_mastery_score, ep_match_ids, ep_match,
+	ep_timeline, ep_active_game, ep_rotation, ep_status]
 
 @[params]
 pub struct ClientOptions {
@@ -356,6 +357,13 @@ fn (c &Client) count_cache(ep Endpoint, result string) {
 
 // get is a free function rather than a method: with V's dead code elimination, generic method
 // instances called only from another module were left out of the C output (V e427bdb).
+// peek reads an answer only from the cache: none when it is not there, or was a 404. It never
+// calls Riot, so it costs nothing against the rate limits.
+fn peek[T](mut c Client, region string, ep Endpoint, path string) ?T {
+	body := c.cached('${c.cache_prefix}:c:${region}:${path}', region, ep) or { return none }
+	return decode[T](body, ep) or { return none }
+}
+
 fn get[T](mut c Client, host string, region string, ep Endpoint, path string) !T {
 	return decode[T](c.get_raw(host, region, ep, path)!, ep)
 }

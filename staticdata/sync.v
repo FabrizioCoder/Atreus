@@ -47,13 +47,18 @@ pub fn new_syncer(mut store Store, fetch Fetch, o SyncOptions) &Syncer {
 	}
 }
 
-// latest is the newest patch Data Dragon publishes.
-pub fn (s &Syncer) latest() !string {
+// versions are the patches Data Dragon publishes, newest first.
+pub fn (s &Syncer) versions() ![]string {
 	versions := json2.decode[[]string]((s.fetch)('${s.ddragon}/api/versions.json')!.bytestr())!
 	if versions.len == 0 {
 		return error('data dragon lists no versions')
 	}
-	return versions[0]
+	return versions
+}
+
+// latest is the newest patch Data Dragon publishes.
+pub fn (s &Syncer) latest() !string {
+	return s.versions()![0]
 }
 
 // SyncResult says what a sync did.
@@ -62,13 +67,15 @@ pub:
 	patch    string
 	ingested bool // a new patch was downloaded
 	images   int  // images written
+	notes    int  // patch notes computed (#41)
 	failed   []string
 }
 
 // sync ingests the newest patch when it is not on disk, keeps the previous one, and fills in
 // the images that are not versioned (splash art, emblems). Running it again is cheap.
 pub fn (mut s Syncer) sync() !SyncResult {
-	patch := s.latest()!
+	versions := s.versions()!
+	patch := versions[0]
 	dir := s.store.dir
 	os.mkdir_all(dir)!
 	mut failed := []string{}
@@ -81,11 +88,17 @@ pub fn (mut s Syncer) sync() !SyncResult {
 	n, more := s.unversioned(patch)
 	images += n
 	failed << more
+	dn, dmore := s.champion_details(patch)
+	images += dn
+	failed << dmore
+	notes, nmore := s.patch_notes(versions)
+	failed << nmore
 	s.prune()
 	return SyncResult{
 		patch:    patch
 		ingested: ingested
 		images:   images
+		notes:    notes
 		failed:   failed
 	}
 }
@@ -157,6 +170,61 @@ fn (mut s Syncer) unversioned(patch string) (int, []string) {
 		}
 	}
 	return s.download_all(jobs)
+}
+
+// champion_details fetches championFull.json per locale and the ability and passive icons when
+// they are not on disk. It runs on every sync rather than in ingest, so patches synced before
+// the file was needed get it too.
+fn (mut s Syncer) champion_details(patch string) (int, []string) {
+	mut failed := []string{}
+	for locale in locales {
+		dst := s.store.details_file(patch, locale)
+		if os.exists(dst) {
+			continue
+		}
+		body := (s.fetch)('${s.ddragon}/cdn/${patch}/data/${locale}/championFull.json') or {
+			failed << 'championFull ${locale}: ${err.msg()}'
+			continue
+		}
+		tmp := '${dst}.${obs.random_u64()}.tmp'
+		os.write_file(tmp, body.bytestr()) or {
+			failed << 'championFull ${locale}: ${err.msg()}'
+			continue
+		}
+		os.rename(tmp, dst) or { failed << 'championFull ${locale}: ${err.msg()}' }
+	}
+	d := s.store.details(patch, 'en_US') or {
+		failed << 'details ${patch}: ${err.msg()}'
+		return 0, failed
+	}
+	mut jobs := []Download{}
+	for _, c in d.champions {
+		for a in c.spells {
+			dst := s.store.ability_icon(patch, a)
+			if !os.exists(dst) {
+				jobs << Download{'${s.ddragon}/cdn/${patch}/img/spell/${a.image.full}', dst, ''}
+			}
+		}
+		dst := s.store.passive_icon(patch, c.passive)
+		if c.passive.image.full != '' && !os.exists(dst) {
+			jobs << Download{'${s.ddragon}/cdn/${patch}/img/passive/${c.passive.image.full}', dst, ''}
+		}
+	}
+	n, more := s.download_all(jobs)
+	failed << more
+	return n, failed
+}
+
+// skin_splash returns a skin's splash art, downloading it the first time: only the base skins
+// are fetched per patch.
+pub fn (mut s Syncer) skin_splash(id string, num int) !string {
+	dst := s.store.skin_splash(id, num)
+	if os.exists(dst) {
+		return dst
+	}
+	os.mkdir_all(os.dir(dst))!
+	s.download(Download{'${s.ddragon}/cdn/img/champion/splash/${id}_${num}.jpg', dst, 'splash'})!
+	return dst
 }
 
 // profile_icon returns the icon's file, downloading it the first time. There are thousands of
@@ -248,8 +316,10 @@ fn (s &Syncer) download(j Download) ! {
 			return
 		}
 	}
-	os.write_file(j.dst + '.tmp', data.bytestr())!
-	os.rename(j.dst + '.tmp', j.dst)!
+	// A card may fetch the same file as a sync: each writes its own temporary file.
+	tmp := '${j.dst}.${obs.random_u64()}.tmp'
+	os.write_file(tmp, data.bytestr())!
+	os.rename(tmp, j.dst)!
 }
 
 // http_fetch is the production Fetch.

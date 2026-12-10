@@ -1,7 +1,8 @@
 # Database
 
 PostgreSQL holds what must not be lost: users and their linked Riot accounts, link challenges,
-guild settings, tracked accounts, subscriptions, LP snapshots, matches and the job queue
+guild settings, tracked accounts, subscriptions, channel feeds, LP snapshots, matches and the job
+queue
 ([ADR-002](adr/0002-postgresql-and-redis.md)). Redis only caches.
 
 ## Access

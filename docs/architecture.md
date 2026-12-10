@@ -75,3 +75,9 @@ where a feature belongs.
 
 Background work (tracking polls, alerts, recaps, the crawler) runs in the worker as jobs in the
 PostgreSQL queue, under a per-region request budget so it never starves interactive commands.
+
+Channel feeds set with `/alerts` (Riot status, patch notes, the free rotation) are posted by the
+worker's `commands.FeedPoster` every `FEEDS_EVERY_SECONDS`, over Discord's REST API with the
+same cards the bot draws. Each item is claimed in `feed_posts` before it is sent, so it goes
+out once per channel even with several workers; a failed send gives the claim back. Status
+posts are edited when Riot updates the incident and once more when it is resolved.

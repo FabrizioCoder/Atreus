@@ -8,13 +8,15 @@ users the same summary.
 
 | Data | Where | Kept |
 |---|---|---|
-| Discord user ID and chosen language (`/language`) | `users` | Until the user deletes it |
+| Discord user ID, chosen language (`/language`) and head-to-head consent for `/compare` (`/privacy`, off by default) | `users` | Until the user deletes it |
 | Linked Riot accounts: PUUID, region, Riot ID, primary flag | `riot_accounts` | Until `/unlink` or deletion |
 | Open `/link` challenge | `link_challenges` | 5 minutes; the retention job removes expired ones |
 | Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |
 | LP snapshots of tracked accounts | `lp_snapshots` | 400 days |
 | Match statistics | `matches`, `match_participants` | 365 days after the game |
 | Background jobs | `jobs` | 7 days after they finish |
+| Server alert feeds (`/alerts`): channel, region, language, who set it up | `channel_feeds` | Until turned off or the server removes Atreus |
+| What each feed posted: item and message ID | `feed_posts` | 90 days |
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
 | A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |
 
@@ -27,7 +29,7 @@ messages or store Discord profile data.
 
 1. deletes LP snapshots, match participations and tracking of every account the user linked
    (tracking subscriptions go with it);
-2. keeps feeds the user set up in a server, with their ID replaced by `0`;
+2. keeps feeds the user set up in a server (tracking and `/alerts`), with their ID replaced by `0`;
 3. deletes the accounts, the open challenge and the user row;
 
 and afterwards drops from Redis the user's cached language, their pending `/link`, and the Riot

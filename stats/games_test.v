@@ -93,6 +93,12 @@ fn test_champion_lines_aggregate_and_sort() {
 }
 
 fn test_ladder_values_and_floors() {
+	t, d := ladder_tier(2150)
+	assert t == 'EMERALD' && d == 'III'
+	t2, d2 := ladder_tier(3100)
+	assert t2 == 'MASTER' && d2 == ''
+	t3, d3 := ladder_tier(0)
+	assert t3 == 'IRON' && d3 == 'IV'
 	assert ladder_value('IRON', 'IV', 0)? == 0
 	assert ladder_value('EMERALD', 'III', 0)? == 2100
 	assert ladder_value('emerald', 'II', 67)? == 2267
@@ -143,4 +149,41 @@ fn test_lp_deltas_and_sessions() {
 	assert session_games(games[1..4], 30 * time.minute).map(it.match_id) == ['c', 'b']
 	assert session_games(games[..4], 30 * time.minute).map(it.match_id) == ['d']
 	assert session_games([]Game{}, time.hour).len == 0
+}
+
+fn cmp_game(id string, team int, win bool, position string) Game {
+	return Game{
+		match_id: id
+		team:     team
+		win:      win
+		position: position
+		kills:    5
+		deaths:   2
+		assists:  3
+		cs:       150
+		vision:   20
+		damage:   15000
+		minutes:  25
+		ended:    time.unix(1_800_000_000 + id.len)
+	}
+}
+
+fn test_compare_totals_and_meetings() {
+	a := [cmp_game('m1', 100, true, 'MIDDLE'), cmp_game('m22', 100, false, 'MIDDLE'),
+		cmp_game('m333', 200, true, 'TOP'), cmp_game('m4444', 100, true, '')]
+	b := [cmp_game('m1', 200, false, 'JUNGLE'), cmp_game('m22', 100, false, 'JUNGLE'),
+		cmp_game('m333', 100, false, 'JUNGLE'), cmp_game('x', 100, true, 'JUNGLE')]
+	t := totals(a)
+	assert t.games == 4 && t.wins == 3 && t.winrate() == 0.75
+	assert t.kda() == 4.0
+	assert t.per_min(t.cs) == 6.0 && t.per_min(t.damage) == 600.0
+	ms := meetings(a, b)
+	assert ms.len == 3
+	assert ms[0].a.match_id == 'm333', 'newest first'
+	h := head_to_head(ms)
+	assert h.a_wins == 2 && h.b_wins == 0
+	assert h.together.wins == 0 && h.together.losses == 1
+	shares := role_shares(a)
+	assert shares['MIDDLE'] == 0.5 && shares['TOP'] == 0.25 && shares[''] == 0.25
+	assert role_shares([]Game{}).len == 0
 }
