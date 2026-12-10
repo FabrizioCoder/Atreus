@@ -4,6 +4,7 @@ import json2
 import os
 import riot
 import store
+import sync
 import time
 
 const fixture = os.join_path(os.dir(os.dir(@FILE)), 'riot', 'fake', 'fixtures', 'asia', 'lol',
@@ -25,6 +26,8 @@ mut:
 	limited  map[string]bool               // match IDs that answer 429
 	fetched  []string
 	since    map[string]time.Time
+	delay    time.Duration // how long each match takes to answer
+	mu       &sync.Mutex = sync.new_mutex() // the crawler fetches from several threads
 }
 
 fn (mut s FakeSource) ladder(_ string, tier string, division string, _ int) ![]riot.LeagueEntry {
@@ -41,6 +44,13 @@ fn (mut s FakeSource) match_ids(_ string, puuid string, since time.Time, _ int) 
 }
 
 fn (mut s FakeSource) game(id string) !riot.Match {
+	if s.delay > 0 {
+		time.sleep(s.delay)
+	}
+	s.mu.lock()
+	defer {
+		s.mu.unlock()
+	}
 	if s.limited[id] {
 		return riot.RiotError{
 			kind: .rate_limited
@@ -125,7 +135,7 @@ fn test_step_stores_a_match_once() {
 }
 
 fn test_a_rate_limit_backs_off() {
-	mut c, mut src, mut st, mut clock := setup(timelines: false)
+	mut c, mut src, mut st, mut clock := setup(timelines: false, fetch_at_once: 1)
 	src.ids['a'] = ['KR_1', 'KR_2', 'KR_3']
 	src.limited['KR_2'] = true
 	c.add_entries('kr', 'GOLD', [entry('a', 'GOLD')], clock.t)!
@@ -185,4 +195,35 @@ fn test_pace() {
 	c, _, _, _ := setup(matches_per_hour: 360)
 	assert c.pause(StepReport{ fetched: 3 }) == 30 * time.second
 	assert c.pause(StepReport{}) == 10 * time.second
+	// The time the step took counts towards the pace, so slow answers do not slow it further.
+	assert c.pause(StepReport{ fetched: 3, took: 20 * time.second }) == 10 * time.second
+	assert c.pause(StepReport{ fetched: 3, took: 45 * time.second }) == 0
+}
+
+fn test_matches_are_fetched_in_parallel_and_kept_in_order() {
+	mut c, mut src, mut st, mut clock := setup(timelines: false, fetch_at_once: 4)
+	src.delay = 150 * time.millisecond
+	src.ids['a'] = ['KR_1', 'KR_2', 'KR_3', 'KR_4', 'KR_5', 'KR_6', 'KR_7', 'KR_8']
+	src.versions['KR_4'] = '16.21.1.1'
+	c.add_entries('kr', 'GOLD', [entry('a', 'GOLD')], clock.t)!
+	r := c.step('kr')!
+	assert r.fetched == 8 && r.stored == 8
+	assert r.took < 8 * src.delay, 'two rounds of four, not eight calls one after another: ${r.took}'
+	assert st.patch_matches('16.20')! == 7
+	assert st.patch_matches('16.21')! == 1
+}
+
+fn test_a_rate_limit_in_a_parallel_batch_stores_nothing_after_it() {
+	mut c, mut src, mut st, mut clock := setup(timelines: false, fetch_at_once: 4)
+	src.ids['a'] = ['KR_1', 'KR_2', 'KR_3', 'KR_4']
+	src.limited['KR_2'] = true
+	c.add_entries('kr', 'GOLD', [entry('a', 'GOLD')], clock.t)!
+	r := c.step('kr')!
+	assert r.yielded
+	assert r.stored == 1 // KR_3 and KR_4 may have been fetched, but are read again later
+	assert st.patch_matches('16.20')! == 1
+	clock.t = clock.t.add(c.backoff)
+	src.limited.delete('KR_2')
+	again := c.step('kr')!
+	assert again.known == 1 && again.stored == 3
 }

@@ -37,6 +37,7 @@ fn no_kinds(_ string) stats.ItemKinds {
 pub struct Options {
 pub:
 	matches_per_hour int           = 600 // per platform
+	fetch_at_once    int           = 4   // matches of a seed fetched in parallel, each with its timeline
 	patch_cap        int           = 150_000
 	keep_patches     int           = 2
 	timelines        bool          = true
@@ -61,6 +62,7 @@ pub mut:
 	ids        int
 	known      int // already stored
 	fetched    int
+	took       time.Duration // how long the step ran; the pause leaves it out
 	stored     int
 	duplicates int // stored by another crawler meanwhile
 	skipped    int // not a full ranked Solo/Duo game, or its patch is full
@@ -180,6 +182,7 @@ fn (mut c Crawler) add_entries(platform string, tier string, entries []riot.Leag
 
 // step crawls the next due seed of a platform.
 pub fn (mut c Crawler) step(platform string) !StepReport {
+	started := time.now()
 	now := c.now()
 	seeds := c.stats.due_seeds(platform, now, 1, now.add(c.recrawl))!
 	if seeds.len == 0 {
@@ -204,53 +207,57 @@ pub fn (mut c Crawler) step(platform string) !StepReport {
 	r.ids = ids.len
 	r.known = ids.len - fresh.len
 	mut newest := seed.last_match
-	for id in fresh {
-		m := c.source.game(id) or {
-			if riot.is_rate_limited(err) {
+	n := if c.fetch_at_once < 1 { 1 } else { c.fetch_at_once }
+	mut next := 0
+	batches: for next < fresh.len {
+		ids_now := fresh[next..if next + n < fresh.len { next + n } else { fresh.len }]
+		next += ids_now.len
+		// Fetched together, handled in order: after a rate limit nothing later is stored.
+		for f in c.fetch_all(ids_now) {
+			if f.limited {
 				r.yielded = true
-				break
+				break batches
 			}
-			r.failed++
-			continue
-		}
-		r.fetched++
-		end := time.unix_milli(m.info.game_end_timestamp)
-		if end > newest {
-			newest = end
-		}
-		patch := m.info.patch()
-		if c.is_full(patch) {
-			r.skipped++
-			continue
-		}
-		mut tl := ?riot.Timeline(none)
-		if c.timelines && m.info.queue_id == stats.stat_queue {
-			tl = c.source.timeline(id) or {
-				if riot.is_rate_limited(err) {
-					r.yielded = true
+			m := f.game or {
+				r.failed++
+				continue
+			}
+			r.fetched++
+			end := time.unix_milli(m.info.game_end_timestamp)
+			if end > newest {
+				newest = end
+			}
+			patch := m.info.patch()
+			if c.is_full(patch) {
+				r.skipped++
+				continue
+			}
+			if f.timeline_limited {
+				r.yielded = true
+			}
+			g := stats.stat_game(m, f.timeline, c.kinds(patch), seed.tier) or {
+				r.skipped++
+				if r.yielded {
+					break batches
 				}
-				none
+				continue
 			}
-		}
-		g := stats.stat_game(m, tl, c.kinds(patch), seed.tier) or {
-			r.skipped++
-			continue
-		}
-		if c.stats.save(g.game, g.players)! {
-			r.stored++
-			full := c.stats.patch_matches(patch)! >= c.patch_cap
-			c.stored(patch, full)
-			if full {
-				c.log.info('crawl: patch full', {
-					'patch': json2.Any(patch)
-					'cap':   json2.Any(c.patch_cap)
-				})
+			if c.stats.save(g.game, g.players)! {
+				r.stored++
+				full := c.stats.patch_matches(patch)! >= c.patch_cap
+				c.stored(patch, full)
+				if full {
+					c.log.info('crawl: patch full', {
+						'patch': json2.Any(patch)
+						'cap':   json2.Any(c.patch_cap)
+					})
+				}
+			} else {
+				r.duplicates++
 			}
-		} else {
-			r.duplicates++
-		}
-		if r.yielded {
-			break
+			if r.yielded {
+				break batches
+			}
 		}
 	}
 	// A seed that yielded is read again soon, from where it started: the IDs it stored are
@@ -261,7 +268,55 @@ pub fn (mut c Crawler) step(platform string) !StepReport {
 		c.stats.crawled(seed.puuid, newest, now.add(c.recrawl))!
 	}
 	c.count(platform, r)
+	r.took = time.since(started)
 	return r
+}
+
+// Fetched is one match a step fetched, with its timeline when it needs one.
+struct Fetched {
+	game             ?riot.Match
+	timeline         ?riot.Timeline
+	limited          bool // the match answered 429
+	timeline_limited bool // the timeline answered 429: the match is kept without it
+}
+
+// fetch_all fetches matches in parallel, one thread each, and returns them in the order of `ids`.
+fn (mut c Crawler) fetch_all(ids []string) []Fetched {
+	if ids.len == 1 {
+		return [c.fetch_one(ids[0])]
+	}
+	mut threads := []thread Fetched{}
+	for id in ids {
+		threads << spawn fn [mut c, id] () Fetched {
+			return c.fetch_one(id)
+		}()
+	}
+	return threads.wait()
+}
+
+// fetch_one fetches a match, and its timeline when timelines are on, the game is ranked Solo/Duo
+// and its patch is not full.
+fn (mut c Crawler) fetch_one(id string) Fetched {
+	m := c.source.game(id) or {
+		return Fetched{
+			limited: riot.is_rate_limited(err)
+		}
+	}
+	if !c.timelines || m.info.queue_id != stats.stat_queue || c.is_full(m.info.patch()) {
+		return Fetched{
+			game: m
+		}
+	}
+	tl := c.source.timeline(id) or {
+		return Fetched{
+			game:             m
+			timeline_limited: riot.is_rate_limited(err)
+		}
+	}
+	return Fetched{
+		game:     m
+		timeline: tl
+	}
 }
 
 fn (mut c Crawler) count(platform string, r StepReport) {
@@ -333,7 +388,8 @@ fn sort_newest_first(mut patches []string) {
 }
 
 // pause is how long to wait after a step: the pace of `matches_per_hour` for what it fetched,
-// a minute when nothing was due, `backoff` after a rate limit.
+// less the time the step took, so the pace holds however slow Riot answers; a minute when
+// nothing was due, `backoff` after a rate limit.
 pub fn (c &Crawler) pause(r StepReport) time.Duration {
 	if r.yielded {
 		return c.backoff
@@ -342,7 +398,8 @@ pub fn (c &Crawler) pause(r StepReport) time.Duration {
 		return time.minute
 	}
 	per := time.hour / i64(if c.matches_per_hour > 0 { c.matches_per_hour } else { 1 })
-	return per * i64(if r.fetched > 0 { r.fetched } else { 1 })
+	left := per * i64(if r.fetched > 0 { r.fetched } else { 1 }) - r.took
+	return if left > 0 { left } else { 0 }
 }
 
 // keep_crawling crawls one platform until `stop` closes, reading its ladder again every
