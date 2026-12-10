@@ -21,6 +21,7 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `HEALTH_ADDR` | `127.0.0.1:9100` (bot), `127.0.0.1:9101` (worker) | Address of `/healthz`, `/readyz`, `/metrics` and `/health/shards`. Use `0.0.0.0:9100` in containers |
 | `ATREUS_WEBSITE` | the repository | Shown by `/about` |
+| `REDIS_POOL` | `8` | Redis connections per process |
 | `SHARD_TOTAL` | unset | Total shards of the bot. Unset: this process runs every shard, with Discord's recommended count and automatic resharding |
 | `SHARD_START` | `0` | First shard of this process |
 | `SHARD_END` | `SHARD_TOTAL` | One past the last shard of this process |

@@ -1,0 +1,136 @@
+module render
+
+import os
+
+const out_dir = os.getenv('ATREUS_RENDER_OUT') // set it to look at the cards
+
+fn save(name string, img Image) {
+	if out_dir != '' {
+		os.mkdir_all(out_dir) or {}
+		os.write_file(os.join_path(out_dir, name), img.png.bytestr()) or {}
+	}
+}
+
+fn renderer() &Renderer {
+	return new_renderer() or { panic(err) }
+}
+
+fn test_state_cards_render_in_both_languages() ! {
+	r := renderer()
+	cases := {
+		'state-not-found-es.png': State{
+			command: '/profile'
+			kind:    .not_found
+			label:   'Sin resultados'
+			title:   'No encontramos ese Riot ID'
+			body:    'Revisa el nombre y el #tag. ¿Quisiste decir Sombra Arcana#LAN o Sombra Arcana#LA1?'
+			trace:   'Busca con /profile riot-id:nombre#tag'
+		}
+		'state-not-found-en.png': State{
+			command: '/profile'
+			kind:    .not_found
+			label:   'No results'
+			title:   "We couldn't find that Riot ID"
+			body:    'Check the name and the #tag. Did you mean Sombra Arcana#LAN or Sombra Arcana#LA1?'
+			trace:   'Search with /profile riot-id:name#tag'
+		}
+		'state-degraded-es.png':  State{
+			command: '/profile'
+			kind:    .degraded
+			label:   'LAN · Servicio degradado'
+			title:   'Riot no responde'
+			body:    'Las APIs de Riot para LAN están fallando. Reintentamos en 30 s; mientras tanto te mostramos datos guardados de hace 12 min.'
+			trace:   'Datos de caché · 21:30'
+		}
+		'state-no-data-en.png':   State{
+			command: '/profile'
+			kind:    .no_data
+			label:   'Ranked · Season 2026'
+			title:   'No ranked games yet'
+			body:    'Sombra Arcana#LAN has not played ranked this season. Try /history for normal games.'
+			trace:   'Sombra Arcana#LAN · Riot Games data · 21:31'
+		}
+	}
+	for name, st in cases {
+		svg := st.svg(r)
+		assert svg.smallest_mono >= min_mono, '${name}: mono text under ${min_mono} px'
+		assert svg.smallest_sans >= min_text, '${name}: text under ${min_text} px'
+		img := st.render(r)!
+		assert img.width == width && img.height == height_state
+		save(name, img)
+	}
+}
+
+// The longest Riot ID (16 + # + 5) and long translations are cut with an ellipsis, never drawn
+// past their box.
+fn test_long_text_is_cut_not_overlapping() ! {
+	r := renderer()
+	long_id := 'WWWWWWWWWWWWWWWW#WWWWW'
+	title := TextStyle{
+		size:   44
+		weight: 700
+	}
+	cut := r.fonts.fit(long_id + ' ' + long_id, title, 600)
+	assert cut.ends_with('…')
+	assert r.fonts.width(cut, title) <= 600
+	assert r.fonts.fit('Faker#KR1', title, 600) == 'Faker#KR1'
+	st := State{
+		command: '/profile'
+		kind:    .not_found
+		label:   'Sin resultados para ' + long_id + ' en ninguna de las regiones disponibles ahora mismo'
+		title:   long_id + ' ' + long_id + ' ' + long_id
+		body:    'palabra '.repeat(80)
+		trace:   'Busca con /profile riot-id:nombre#tag '.repeat(5)
+	}
+	save('state-overflow.png', st.render(r)!)
+	lines := r.fonts.face(TextStyle{ size: 22 }).wrap(st.body, 22, 1072, 2)
+	assert lines.len == 2 && lines[1].ends_with('…')
+	frame := Frame{
+		command: '/profile'
+		tabs:    ['Resumen muy largo de verdad', 'Clasificatorias', 'Campeones', 'Otra', 'Y otra más']
+		meta:    'LAN · PARCHE 16.23'
+		trace:   long_id
+	}
+	save('frame-tabs.png', r.png(frame.draw(r).str())!)
+}
+
+fn test_widths_match_the_font() {
+	r := renderer()
+	// Mono: every character has the same advance.
+	st := TextStyle{
+		family: mono
+		size:   20
+	}
+	assert r.fonts.width('iiii', st) == r.fonts.width('WWWW', st)
+	// Sans: W is wider than i, and Spanish letters are measured, not guessed.
+	sst := TextStyle{
+		size: 20
+	}
+	assert r.fonts.width('W', sst) > r.fonts.width('i', sst)
+	assert r.fonts.sans_regular.has(`ñ`) && r.fonts.sans_regular.has(`¿`)
+}
+
+fn test_svg_escapes_user_text() {
+	mut s := new_svg(10, 10)
+	s.text(0, 0, '</text><script>x</script>&\x01')
+	out := s.str()
+	assert !out.contains('<script>')
+	assert out.contains('&lt;/text&gt;') && out.contains('&amp;')
+}
+
+fn test_cut_with_an_image() ! {
+	r := renderer()
+	// A drawing stands in for a splash in tests; real cards point at Data Dragon files (#20).
+	splash := 'data:image/svg+xml;utf8,' + '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#3355aa"/><circle cx="6" cy="4" r="3" fill="#aa3366"/></svg>'.replace('#',
+		'%23').replace('"', "'")
+	s := Frame{
+		command: '/profile'
+		tabs:    ['Resumen', 'Clasificatorias', 'Campeones']
+		meta:    'LAN · Parche 16.23'
+		trace:   'Sombra Arcana#LAN · Datos de Riot Games · 02 dic 21:31'
+		splash:  splash
+	}.draw(r)
+	img := r.png(s.str())!
+	assert img.height == height_default
+	save('frame-cut.png', img)
+}

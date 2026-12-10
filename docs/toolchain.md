@@ -1,17 +1,19 @@
 # Toolchain
 
-Atreus builds with exact commits of V and veyfert, pinned in one place:
+Atreus builds with exact commits of V, veyfert and resvg, pinned in one place:
 [`toolchain.env`](../toolchain.env). veyfert is 0.x and needs V master, so an unpinned build
-breaks without warning.
+breaks without warning. resvg renders the image cards
+([ADR-0003](adr/0003-card-renderer.md)) and is linked statically.
 
 ## Set up a machine
 
-Needs git, make, a C compiler, OpenSSL and libpq headers (Debian/Ubuntu:
-`apt install git make gcc libssl-dev libpq-dev pkg-config`).
+Needs git, make, a C compiler, OpenSSL, libpq and zlib headers (Debian/Ubuntu:
+`apt install git make gcc libssl-dev libpq-dev zlib1g-dev pkg-config`), and Rust 1.85 or later
+([rustup](https://rustup.rs)) to build resvg.
 
 ```sh
-tools/bootstrap.sh     # builds the pinned V into .toolchain/v and checks out veyfert
-. tools/env.sh         # pinned V first on PATH; VFLAGS points V at the pinned veyfert
+tools/bootstrap.sh     # builds V into .toolchain/v, checks out veyfert, builds .toolchain/resvg
+. tools/env.sh         # pinned V first on PATH; VFLAGS and ATREUS_RESVG point at the pins
 make build             # bin/bot and bin/worker
 make ci                # everything CI runs
 ```
@@ -25,8 +27,10 @@ changed.
 ## Upgrade procedure
 
 1. Pick the new commits. For V, prefer the commit veyfert's CI last passed with (the run log of
-   `vlang/setup-v` prints it); for veyfert, a commit on `main` with green CI.
-2. Change `V_COMMIT` and/or `VEYFERT_COMMIT` in `toolchain.env`, and the comment next to them.
+   `vlang/setup-v` prints it); for veyfert, a commit on `main` with green CI; for resvg, a
+   release tag.
+2. Change `V_COMMIT`, `VEYFERT_COMMIT` and/or `RESVG_COMMIT` in `toolchain.env`, and the comment
+   next to them. A resvg release that raises its minimum Rust also needs `RUST_VERSION`.
 3. Run `tools/bootstrap.sh && make ci`. Read veyfert's `CHANGELOG.md` between the two commits
    and fix what changed.
 4. Open a pull request titled `chore: upgrade V to <short> and veyfert to <short>`. CI builds
