@@ -266,6 +266,11 @@ fn test_slowdown_stretches_intervals() {
 
 // The call budget per 1000 tracked accounts (#42): see docs/tracking.md.
 fn test_simulated_budget_per_1000_accounts() {
+	$if race ? {
+		// Race builds run without a garbage collector and many times slower, and this
+		// simulation is one thread: it has no race to find and would pass the test timeout.
+		return
+	}
 	r := simulate()!
 	println(r.table())
 	println('calls: ${r.calls}, games ${r.games}, found ${r.matches_found}, notices ${r.notices}/${r.expected_notice}, idle ${r.idle_cost():.3f}/h, latency p50 ${r.p50_latency.minutes()} p95 ${r.p95_latency.minutes()} min, returning p95 ${r.returning_p95.minutes()} max ${r.returning_max.minutes()} min')
@@ -309,6 +314,9 @@ fn test_guard_stretch_follows_usage() {
 // With a tight budget, the guard spaces the checks out: tracking stays under its ceiling far
 // more often, and every game is still announced, later (#52).
 fn test_simulated_budget_guard() {
+	$if race ? {
+		return // one thread, and too slow without a garbage collector: see above
+	}
 	opts := SimOptions{
 		accounts: 500
 		days:     1
