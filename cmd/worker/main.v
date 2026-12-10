@@ -97,11 +97,18 @@ fn run() ! {
 	// Tracking (#42): due accounts are polled in their tier with the tracking share of the
 	// request budget (#60); new matches and the notices they fan out to are jobs.
 	riot_client := app.riot or { return error('worker: no Riot client') }
+	// The budget guard (#52) stretches polling while a routing value's windows run full.
+	mut guard := tracking.new_guard(fn [riot_client] (routing string) !f64 {
+		return riot_client.usage(routing)!
+	})
 	mut engine := tracking.new_engine(store.new_pg_tracking(db), store.new_pg_snapshots(db),
 		store.new_pg_jobs(db), tracking.new_riot_source(riot_client),
-		log:     log
-		metrics: metrics
-		batch:   config.int_or('TRACKING_BATCH', 200)!
+		log:      log
+		metrics:  metrics
+		batch:    config.int_or('TRACKING_BATCH', 200)!
+		slowdown: fn [guard] (platform string) f64 {
+			return guard.slowdown(platform)
+		}
 	)
 	engine.register(mut runner)
 	// Match alerts (#43): one notice job per guild channel, posted with the /match card.
@@ -110,6 +117,7 @@ fn run() ! {
 		alerts.handle(j)!
 	})
 	stop_tracking := chan bool{}
+	spawn guard.keep_watching(tracking.all_routings(), 10 * time.second, stop_tracking)
 	spawn engine.keep_polling(time.second * config.int_or('TRACKING_EVERY_SECONDS', 15)!,
 		stop_tracking)
 	stop_jobs := chan bool{}

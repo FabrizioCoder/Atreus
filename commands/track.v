@@ -52,12 +52,15 @@ fn track_lines(subs []store.Subscription, mut tracking store.Tracking) ![]TrackL
 	return out
 }
 
-fn track_text(lines []TrackLine, tr i18n.Translator) string {
+fn track_text(lines []TrackLine, quota int, tr i18n.Translator) string {
 	if lines.len == 0 {
-		return tr.t('track.none', {})
+		return tr.t('track.none', {
+			'quota': quota.str()
+		})
 	}
 	mut out := ['**${tr.t('track.title', {
 		'count': lines.len.str()
+		'quota': quota.str()
 	})}**']
 	for l in lines {
 		out << tr.t('track.line', {
@@ -68,6 +71,22 @@ fn track_text(lines []TrackLine, tr i18n.Translator) string {
 	out << ''
 	out << tr.t('track.how', {})
 	return out.join('\n')
+}
+
+// check_quota refuses a new account when the guild follows `quota` already (#52). It counts
+// accounts, not channels: a player followed in one more channel needs no room.
+fn check_quota(mut tracking store.Tracking, guild_id u64, puuid string, quota int) ! {
+	if tracking.guild_subscriptions(guild_id)!.any(it.puuid == puuid) {
+		return
+	}
+	if tracking.guild_accounts(guild_id)! >= quota {
+		return UserError{
+			key:  'track.quota'
+			args: {
+				'quota': quota.str()
+			}
+		}
+	}
 }
 
 fn (c TrackCommand) run(mut ctx veyfert.CommandContext) ! {
@@ -97,13 +116,14 @@ fn (c TrackCommand) run(mut ctx veyfert.CommandContext) ! {
 	} else {
 		app.profile_target(c.riot_id, c.region, c.user, info)!
 	}
+	quota := app.tracking_quota
 	mut client := ctx.client
-	app.deferred(mut ctx, 'track', true, fn [app, guild_id, user_id, off, channel, here, listing, target, mut client] (tr i18n.Translator) !veyfert.MessageOptions {
+	app.deferred(mut ctx, 'track', true, fn [app, guild_id, user_id, off, channel, here, listing, target, quota, mut client] (tr i18n.Translator) !veyfert.MessageOptions {
 		mut tracking := app.tracking
 		if listing {
 			return veyfert.MessageOptions{
 				content: track_text(track_lines(tracking.guild_subscriptions(guild_id)!, mut
-					tracking)!, tr)
+					tracking)!, quota, tr)
 			}
 		}
 		p := app.resolve_target(target)!
@@ -139,6 +159,7 @@ fn (c TrackCommand) run(mut ctx veyfert.CommandContext) ! {
 				}
 			}
 		}
+		check_quota(mut tracking, guild_id, p.puuid, quota)!
 		added := tracking.track(store.Subscription{
 			guild_id:   guild_id
 			channel_id: channel_id

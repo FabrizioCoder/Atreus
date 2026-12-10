@@ -106,6 +106,13 @@ pub fn (c &Client) with_class(class Class) &Client {
 	})
 }
 
+// usage is how full the fullest application window of a routing value is, 0..1: what the
+// tracking budget guard (#52) reads.
+pub fn (c &Client) usage(routing string) !f64 {
+	mut l := c.limiter
+	return l.usage(routing)!
+}
+
 fn esc(s string) string {
 	return urllib.path_escape(s)
 }

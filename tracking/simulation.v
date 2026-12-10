@@ -170,6 +170,10 @@ pub:
 	grinders  f64           = 0.10
 	regulars  f64           = 0.25
 	casuals   f64           = 0.25
+	// limit is the calls per 10 s a routing value allows (0: unlimited). With `guard`, the
+	// budget guard (#52) watches the simulated windows and stretches the intervals.
+	limit int
+	guard bool
 }
 
 pub struct SimReport {
@@ -188,6 +192,9 @@ pub:
 	expected_notice int // a notice per player of each game and guild channel following them
 	idle_accounts   int
 	idle_calls      int // calls about the accounts that never played, in the window
+	// 10 s windows of the measured days where tracking went over its ceiling (70% of `limit`).
+	over_platform int
+	over_region   int
 	// From a game's end to its match being fetched: for players the engine knew were active
 	// (a game seen in the active window before this one), and for players coming back from
 	// dormancy, whose first games wait for a dormant check.
@@ -303,10 +310,19 @@ pub fn simulate(o SimOptions) !SimReport {
 	mut queue := &SimQueue{
 		inner: inner
 	}
+	mut guard := new_guard(fn [world, clock, o] (routing string) !f64 {
+		b := if routing == world.platform { world.platform_b } else { world.region_b }
+		at := clock.t.unix() / 10
+		return f64(if b[at] > b[at - 1] { b[at] } else { b[at - 1] }) / f64(o.limit)
+	})
+	routings := platform_routings(world.platform)
 	mut engine := new_engine(registry, store.new_memory_snapshots(), queue, world,
-		policy: o.policy
-		now:    now
-		batch:  o.accounts
+		policy:   o.policy
+		now:      now
+		batch:    o.accounts
+		slowdown: fn [guard, o] (platform string) f64 {
+			return if o.guard && o.limit > 0 { guard.slowdown(platform) } else { 1.0 }
+		}
 	)
 	mut before := map[string]int{}
 	mut before_acct := map[string]int{}
@@ -323,6 +339,9 @@ pub fn simulate(o SimOptions) !SimReport {
 		if after.len == 0 && clock.t >= end {
 			after = world.calls.clone()
 			after_acct = world.by_acct.clone()
+		}
+		if o.guard && o.limit > 0 {
+			guard.update(routings)
 		}
 		engine.poll_due()!
 		for {
@@ -384,6 +403,8 @@ pub fn simulate(o SimOptions) !SimReport {
 		expected_notice: expected
 		idle_accounts:   idle.len
 		idle_calls:      idle_calls
+		over_platform:   over(world.platform_b, measure_from, end, o.limit)
+		over_region:     over(world.region_b, measure_from, end, o.limit)
 		p50_latency:     quantile(steady, 0.5)
 		p95_latency:     quantile(steady, 0.95)
 		returning_p95:   quantile(returning, 0.95)
@@ -469,6 +490,20 @@ fn peak(buckets map[i64]int, from time.Time, to time.Time) int {
 		}
 	}
 	return most
+}
+
+// over counts the windows past 70% of `limit`, tracking's ceiling.
+fn over(buckets map[i64]int, from time.Time, to time.Time, limit int) int {
+	if limit <= 0 {
+		return 0
+	}
+	mut n := 0
+	for b, calls in buckets {
+		if b >= from.unix() / 10 && b < to.unix() / 10 && f64(calls) > 0.7 * f64(limit) {
+			n++
+		}
+	}
+	return n
 }
 
 fn quantile(sorted []time.Duration, q f64) time.Duration {

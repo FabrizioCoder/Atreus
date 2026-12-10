@@ -244,8 +244,8 @@ fn test_slowdown_stretches_intervals() {
 		now:      fn [r] () time.Time {
 			return r.clock.t
 		}
-		slowdown: fn () f64 {
-			return 2.0
+		slowdown: fn (platform string) f64 {
+			return if platform == 'la1' { 2.0 } else { 1.0 }
 		}
 	)
 	r.follow('a', 1)
@@ -266,4 +266,50 @@ fn test_simulated_budget_per_1000_accounts() {
 	assert r.p95_latency < 5 * time.minute
 	// Far under a production key's 500 calls per 10 s per routing value.
 	assert r.peak_platform < 100 && r.peak_region < 100
+}
+
+@[heap]
+struct Usage {
+mut:
+	of map[string]f64
+}
+
+fn test_guard_stretch_follows_usage() {
+	mut usage := &Usage{}
+	mut g := new_guard(fn [usage] (routing string) !f64 {
+		return usage.of[routing] or { 0.0 }
+	})
+	assert g.target(0.3) == 1.0 && g.target(0.65) == 8.0 && g.target(0.9) == 8.0
+	assert g.target(0.575) > 4.499 && g.target(0.575) < 4.501
+	routings := ['la1', 'americas', 'kr', 'asia']
+	usage.of['americas'] = 0.7
+	g.update(routings)
+	// la1's region is full: la1 accounts slow down, kr's do not.
+	assert g.slowdown('la1') == 8.0
+	assert g.slowdown('kr') == 1.0
+	usage.of['americas'] = 0.1
+	g.update(routings)
+	assert g.slowdown('la1') == 8.0 * 0.8, 'it comes down gradually'
+	for _ in 0 .. 20 {
+		g.update(routings)
+	}
+	assert g.slowdown('la1') == 1.0
+}
+
+// With a tight budget, the guard spaces the checks out: tracking stays under its ceiling far
+// more often, and every game is still announced, later (#52).
+fn test_simulated_budget_guard() {
+	opts := SimOptions{
+		accounts: 500
+		days:     1
+		limit:    12
+	}
+	free := simulate(opts)!
+	guarded := simulate(SimOptions{ ...opts, guard: true })!
+	free_over := free.over_platform + free.over_region
+	println('without guard: ${free.per_hour(free.platform_calls):.0f}/h platform, ${free_over} windows over; with guard: ${guarded.per_hour(guarded.platform_calls):.0f}/h, ${guarded.over_platform + guarded.over_region} over, p95 ${guarded.p95_latency.minutes()} min')
+	assert guarded.matches_found == guarded.games, 'every game is still found'
+	assert guarded.notices == guarded.expected_notice
+	assert guarded.platform_calls < free.platform_calls
+	assert guarded.over_platform + guarded.over_region < free_over / 2
 }

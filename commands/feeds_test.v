@@ -541,3 +541,29 @@ fn test_match_alerts_post_once_per_guild() ! {
 	s.app.match_alert(tracking.Notice{ ...n, guild_id: 4, channel_id: 40 }, mut out)!
 	assert t.subscriptions(puuid)!.len == 0
 }
+
+// /track refuses a new account past the server's quota, with the quota in the message (#52).
+fn test_track_quota() ! {
+	mut t := store.Tracking(store.new_memory_tracking())
+	for i in 0 .. 2 {
+		t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: 'p${i}', created_by: 1 },
+			store.TrackedAccount{ platform: 'kr' })!
+	}
+	check_quota(mut t, 1, 'p2', 3)!
+	check_quota(mut t, 1, 'p0', 2)! // already followed: another channel needs no room
+	check_quota(mut t, 2, 'p2', 2)! // the quota is per server
+	check_quota(mut t, 1, 'p2', 2) or {
+		assert err is UserError
+		e := err as UserError
+		assert e.key == 'track.quota' && e.args['quota'] == '2'
+		en := i18n.new(i18n.english)
+		assert en.t(e.key, e.args).contains('already follows 2 players')
+		lines := [TrackLine{
+			riot_id:  'A#1'
+			channels: [u64(10)]
+		}]
+		assert track_text(lines, 2, en).contains('1 of 2')
+		return
+	}
+	assert false, 'over the quota'
+}

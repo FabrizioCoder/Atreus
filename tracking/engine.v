@@ -152,9 +152,9 @@ pub:
 	log     &obs.Logger     = obs.memory_logger()
 	metrics &obs.Metrics    = obs.new_metrics()
 	now     fn () time.Time = time.now
-	// slowdown stretches every interval; the budget guard (#52) raises it when the tracking
-	// share of the request budget runs high. 1 is the policy as written.
-	slowdown fn () f64 = fn () f64 {
+	// slowdown stretches the intervals of an account on a platform; the budget guard (#52)
+	// raises it while that platform's or region's windows run full. 1 is the policy as written.
+	slowdown fn (platform string) f64 = fn (platform string) f64 {
 		return 1.0
 	}
 	batch    int = 200 // accounts claimed per round
@@ -182,9 +182,9 @@ pub fn new_engine(registry store.Tracking, snapshots store.Snapshots, queue stor
 
 // after is when to check an account again: `d` from now, stretched by the slowdown, plus up to
 // 20% of jitter so accounts that changed tier together do not stay in step.
-fn (e &Engine) after(d time.Duration, puuid string) time.Time {
+fn (e &Engine) after(d time.Duration, puuid string, platform string) time.Time {
 	now := e.now()
-	k := e.slowdown()
+	k := e.slowdown(platform)
 	mut h := u64(14695981039346656037)
 	for c in '${puuid}@${now.unix()}'.bytes() {
 		h = (h ^ u64(c)) * 1099511628211
@@ -210,7 +210,7 @@ pub fn (mut e Engine) poll_due() !int {
 			})
 			reg.save(store.TrackedAccount{
 				...a
-				next_check: e.after(e.policy.retry_every, a.puuid)
+				next_check: e.after(e.policy.retry_every, a.puuid, a.platform)
 			})!
 			continue
 		}
@@ -237,7 +237,7 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 		a.tier = store.tier_active
 		a.active_at = now
 		a.last_checked = now
-		a.next_check = e.after(p.active_every, a.puuid)
+		a.next_check = e.after(p.active_every, a.puuid, a.platform)
 		return a
 	}
 	a.last_checked = now
@@ -248,15 +248,15 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 				a.tier = store.tier_in_game
 				a.game_id = game
 				a.active_at = now
-				a.next_check = e.after(p.in_game_every, a.puuid)
+				a.next_check = e.after(p.in_game_every, a.puuid, a.platform)
 			} else if a.tier == store.tier_in_game {
 				a.tier = store.tier_ended
-				a.next_check = e.after(p.ended_every, a.puuid)
+				a.next_check = e.after(p.ended_every, a.puuid, a.platform)
 			} else if now - a.active_at > p.active_for {
 				a.tier = store.tier_dormant
-				a.next_check = e.after(p.dormant_every(now - a.active_at), a.puuid)
+				a.next_check = e.after(p.dormant_every(now - a.active_at), a.puuid, a.platform)
 			} else {
-				a.next_check = e.after(p.active_every, a.puuid)
+				a.next_check = e.after(p.active_every, a.puuid, a.platform)
 			}
 		}
 		store.tier_ended {
@@ -264,9 +264,9 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 			if fresh > 0 || now - a.active_at > p.ended_for {
 				a.tier = store.tier_active
 				a.game_id = 0
-				a.next_check = e.after(p.active_every, a.puuid)
+				a.next_check = e.after(p.active_every, a.puuid, a.platform)
 			} else {
-				a.next_check = e.after(p.ended_every, a.puuid)
+				a.next_check = e.after(p.ended_every, a.puuid, a.platform)
 			}
 		}
 		else {
@@ -279,14 +279,14 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 				a.tier = store.tier_in_game
 				a.game_id = game
 				a.active_at = now
-				a.next_check = e.after(p.in_game_every, a.puuid)
+				a.next_check = e.after(p.in_game_every, a.puuid, a.platform)
 			} else if fresh > 0 {
 				a.tier = store.tier_active
 				a.active_at = now
-				a.next_check = e.after(p.active_every, a.puuid)
+				a.next_check = e.after(p.active_every, a.puuid, a.platform)
 			} else {
 				a.tier = store.tier_dormant
-				a.next_check = e.after(p.dormant_every(now - a.active_at), a.puuid)
+				a.next_check = e.after(p.dormant_every(now - a.active_at), a.puuid, a.platform)
 			}
 		}
 	}

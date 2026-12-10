@@ -749,8 +749,8 @@
 	"cmd.track.opt.channel.description": "Where their games are posted; this channel when left out",
 	"cmd.track.opt.off.name": "off",
 	"cmd.track.opt.off.description": "Stop following them",
-	"track.none": "This server follows no players yet. Follow one with `/track riot_id`: their games are posted in the channel you pick.",
-	"track.title": "Players this server follows: {count}",
+	"track.none": "This server follows no players yet. Follow one with `/track riot_id`: their games are posted in the channel you pick. A server can follow {quota}.",
+	"track.title": "Players this server follows: {count} of {quota}",
 	"track.line": "**{riot_id}** · {channels}",
 	"track.how": "Follow another with `/track riot_id`, stop with `off`.",
 	"track.hello": "Atreus will post the games of **{riot_id}** in this channel.",
@@ -758,5 +758,6 @@
 	"track.already": "**{riot_id}** is already followed in {channel}.",
 	"track.removed": "**{riot_id}** is no longer followed.",
 	"track.not_followed": "This server does not follow **{riot_id}**.",
-	"alerts.match.expired": "This alert is too old to open; use `/match` to see the game."
+	"alerts.match.expired": "This alert is too old to open; use `/match` to see the game.",
+	"track.quota": "This server already follows {quota} players, the most it can. Stop following one with `/track riot_id off` to make room."
 }

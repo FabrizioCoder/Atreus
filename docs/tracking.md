@@ -100,6 +100,53 @@ Tracking calls go through a client of the `tracking` class
 ([#52](https://github.com/FabrizioCoder/Atreus/issues/52)) raises it when tracking runs out of
 room.
 
+## Quotas and the budget guard
+
+[#52](https://github.com/FabrizioCoder/Atreus/issues/52) keeps tracking from taking the
+budget every server shares. It works at two levels.
+
+### Per-server quota
+
+A server follows at most `TRACKING_QUOTA` accounts (25 by default). The quota counts accounts,
+not channels, so following a player in one more channel needs no room. Past the quota, `/track`
+refuses with the quota and how to make room. `/track` alone shows "N of 25".
+
+Two admins adding at the same instant can go one over. The quota is a fairness limit, not a
+safety one: the guard below protects the budget.
+
+### Budget guard
+
+The `tracking` class may fill 70% of each window. Past that, its calls wait for a slot and
+then fail. `tracking.Guard` keeps tracking under that line by spacing the checks out.
+
+Every 10 seconds the worker reads `Limiter.usage` for every routing value, which says how full
+the fullest application window is. That usage becomes a stretch of the polling intervals:
+
+| Usage | Stretch |
+|---|---|
+| Up to 50% | 1× (the policy as written) |
+| 50% to 65% | Grows in a straight line from 1× to 8× |
+| 65% or more | 8× |
+
+The stretch:
+
+- **rises at once and falls gradually** (×0.8 per update), so a quiet moment does not bring the
+  burst back;
+- **is per routing value:** an account is slowed by the most of its platform and its region. A
+  busy `americas` slows la1, la2, na1 and br1 accounts and leaves kr's alone.
+
+Nothing fails. Checks and alerts come later, and commands keep their 30%.
+
+`test_simulated_budget_guard` runs 500 accounts against a budget of 12 calls per 10 seconds
+per routing value, without and with the guard:
+
+| | Without guard | With guard |
+|---|---:|---:|
+| Platform calls per hour | 1,206 | 747 |
+| 10 s windows over the 70% ceiling (of 8,640) | 889 | 88 |
+| Games announced | all | all |
+| Fetched within (p95, active players) | under 5 min | 46 min |
+
 ### Simulation: 1000 accounts
 
 `tracking.simulate` runs the real engine against a scripted Riot with a simulated clock. It runs

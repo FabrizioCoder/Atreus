@@ -31,6 +31,8 @@ pub mut:
 	renderer  ?&render.Renderer
 	icons     ?&staticdata.Syncer // profile icons, fetched on first use
 	pagers    map[string]PageFn   // commands with page controls, by name
+	// tracking_quota is how many accounts one server may follow with /track (#52).
+	tracking_quota int = 25
 }
 
 // NotConfigured: a dependency the command needs was not set up in this process.

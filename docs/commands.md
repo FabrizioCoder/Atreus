@@ -124,8 +124,9 @@ channel is proven with a short notice, as `/settings` does. The worker posts the
 `/track` (Manage Server) follows a player by Riot ID or linked member. The worker posts each of
 their games in the chosen channel, or in the channel where the command ran
 ([#43](https://github.com/FabrizioCoder/Atreus/issues/43)). The channel is proven with a short
-notice. `/track` alone lists who the server follows; `off` stops following a player. How
-accounts are polled is in [tracking.md](tracking.md).
+notice. `/track` alone lists who the server follows and how much of its quota that uses; `off`
+stops following a player. A server follows at most `TRACKING_QUOTA` accounts (25); past that
+`/track` says so and how to make room. How accounts are polled is in [tracking.md](tracking.md).
 
 The alert is the `/match` summary card, with the LP change from the snapshots tracking
 records:

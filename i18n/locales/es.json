@@ -749,8 +749,8 @@
 	"cmd.track.opt.channel.description": "Dónde se publican sus partidas; si lo omites, este canal",
 	"cmd.track.opt.off.name": "quitar",
 	"cmd.track.opt.off.description": "Dejar de seguirlo",
-	"track.none": "Este servidor aún no sigue a ningún jugador. Sigue a uno con `/seguir riot_id`: sus partidas se publican en el canal que elijas.",
-	"track.title": "Jugadores que sigue este servidor: {count}",
+	"track.none": "Este servidor aún no sigue a ningún jugador. Sigue a uno con `/seguir riot_id`: sus partidas se publican en el canal que elijas. Un servidor puede seguir a {quota}.",
+	"track.title": "Jugadores que sigue este servidor: {count} de {quota}",
 	"track.line": "**{riot_id}** · {channels}",
 	"track.how": "Sigue a otro con `/seguir riot_id` y deja de seguirlo con `quitar`.",
 	"track.hello": "Atreus publicará en este canal las partidas de **{riot_id}**.",
@@ -758,5 +758,6 @@
 	"track.already": "**{riot_id}** ya se sigue en {channel}.",
 	"track.removed": "**{riot_id}** ya no se sigue.",
 	"track.not_followed": "Este servidor no sigue a **{riot_id}**.",
-	"alerts.match.expired": "Esta alerta es demasiado antigua para abrirla; usa `/match` para ver la partida."
+	"alerts.match.expired": "Esta alerta es demasiado antigua para abrirla; usa `/match` para ver la partida.",
+	"track.quota": "Este servidor ya sigue a {quota} jugadores, el máximo. Deja de seguir a uno con `/seguir riot_id quitar` para hacer sitio."
 }
