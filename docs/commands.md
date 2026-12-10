@@ -216,6 +216,27 @@ the Riot ID typed, the member picked, or the caller's linked account, in Solo/Du
   most 20 matches, most of them cached. A player whose lookups fail is drawn as *No data*, and
   the summary counts the incomplete players, also those with some matches missing.
 
+## Custom teams
+
+`/teams` splits ten players into two balanced teams for a custom game
+([#51](https://github.com/FabrizioCoder/Atreus/issues/51)). Each player is a member with a
+linked account (their primary one) or a Riot ID, optionally followed by the roles they want:
+`@Ana mid`, `Sombra Arcana#LAN adc/sup`, `Beto#LAN fill`. Roles: top, jungle (jungla, jg),
+mid, adc (bot), support (sup, soporte); fill or none means any.
+
+- **Score:** the Solo/Duo standing on one ladder line (100 points a division, Iron IV at 0,
+  Master at 2800) moved by the win rate of the last 10 ranked games, up to ±200 at 100% or 0%,
+  less with fewer games. A player without a rank gets the median of the ranked ones.
+- **Split:** every split of the ten into two teams of five and every way to give out the roles
+  is tried. The best has the smallest score difference in percent plus 3 points for each
+  player outside the roles they asked for (a later choice of theirs counts a quarter of that).
+  Ties go to a fixed order, so the same players in the same order give the same teams.
+- **Why it is fair:** the card shows both totals, the difference (green up to 5%), how many
+  got a role they asked for and who did not. The menu under the card shows the next four best
+  splits.
+- **Calls:** per player one account lookup, one league call, one or two match ID lists and at
+  most 10 matches, the same bound as two `/scout` cards, most of them cached.
+
 ## Leaderboard
 
 `/leaderboard` ranks the players the server tracks with `/track`

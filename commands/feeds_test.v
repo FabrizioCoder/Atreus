@@ -1241,3 +1241,89 @@ fn test_scout() ! {
 	// Bounded: per player an account, a league, at most two match lists and the matches.
 	assert s.server.calls('/') <= 2 * (4 + scout_games), '${s.server.calls('/')} calls'
 }
+
+fn test_team_entry_parsing() ! {
+	m := parse_team_entry('<@123> adc')!
+	assert m.member == 123 && m.prefs == ['BOTTOM']
+	assert parse_team_entry('<@!123>')!.member == 123
+	r := parse_team_entry('  Sombra Arcana#LAN mid/top ')!
+	assert r.member == 0 && r.id.game_name == 'Sombra Arcana' && r.id.tag_line == 'LAN'
+	assert r.prefs == ['MIDDLE', 'TOP']
+	assert parse_team_entry('Ana#LAN jungla, sup jg')!.prefs == ['JUNGLE', 'UTILITY']
+	assert parse_team_entry('Ana#LAN mid fill')!.prefs == [], 'fill takes any role'
+	assert parse_team_entry('Ana#LAN')!.prefs == []
+	for bad in ['Ana#LAN feeder', '<@&55> top'] {
+		parse_team_entry(bad) or {
+			assert err is UserError
+			key := (err as UserError).key
+			assert key == if bad.starts_with('<') { 'teams.bad_player' } else { 'teams.bad_role' }
+			continue
+		}
+		assert false, '${bad} is an error'
+	}
+}
+
+fn test_team_entries() ! {
+	mut s := fd_setup()
+	defer { s.close() }
+	mut accounts := s.app.accounts
+	accounts.link(store.LinkedAccount{
+		discord_id: 7
+		puuid:      'p7'
+		platform:   'kr'
+		game_name:  'Ana'
+		tag_line:   'KR1'
+	})!
+	en := i18n.new(i18n.english)
+	info := InteractionInfo{
+		user_id: '7'
+	}
+	mut raws := ['<@7> mid', 'Beto#KR1 adc/sup']
+	for i in 3 .. 11 {
+		raws << 'Player${i}#KR1'
+	}
+	entries := s.app.team_entries(raws, Region.kr, info)!
+	assert entries.len == 10
+	assert entries[0].riot_id == 'Ana#KR1' && entries[0].you && entries[0].prefs == ['MIDDLE']
+	assert entries[1].riot_id == 'Beto#KR1' && !entries[1].you && entries[1].platform == 'kr'
+	assert entries[1].prefs == ['BOTTOM', 'UTILITY']
+	// Ana typed by her Riot ID is still the caller, and still only once.
+	mut twice := raws.clone()
+	twice[2] = 'ana#kr1'
+	if _ := s.app.team_entries(twice, Region.kr, info) {
+		assert false, 'a player twice is an error'
+	} else {
+		assert s.app.error_text(en, err, '') == 'ana is in the list twice.'
+	}
+	mut unlinked := raws.clone()
+	unlinked[4] = '<@99>'
+	s.app.team_entries(unlinked, Region.kr, info) or {
+		assert s.app.error_text(en, err, '').starts_with('Player 5 has no linked Riot account')
+		return
+	}
+	assert false, 'a member without an account is an error'
+}
+
+fn test_teams() ! {
+	mut s := fd_setup()
+	defer { s.close() }
+	en := i18n.new(i18n.english)
+	mut players := [TeamsEntry{'kr', 'Player 1#FAKE', ['TOP'], true}]
+	for i in 2 .. 11 {
+		players << TeamsEntry{'kr', 'Nobody${i}#NONE', if i == 2 { ['TOP'] } else { []string{} }, false}
+	}
+	args := json2.encode(TeamsArgs{ players: players })
+	page := s.app.teams_page(args, 0, false, en)!
+	assert page.labels == ['Best split', 'Split 2', 'Split 3', 'Split 4', 'Split 5']
+	// Nine players without a rank share Player 1's score: the teams are even, and both who
+	// asked for top get it, on opposite teams.
+	assert page.summary.starts_with('**Balanced teams** · Difference '), page.summary
+	assert page.summary.ends_with(' · 10 of 10 in their preferred role'), page.summary
+	assert page.alt.contains('Top Player 1') && page.alt.contains('Top Nobody2')
+	assert page.image.width == 1200 && page.image.height == render.height_default
+	again := s.app.teams_page(args, 0, false, en)!
+	assert again.alt == page.alt, 'the same input gives the same teams'
+	other := s.app.teams_page(args, 1, false, en)!
+	assert other.alt != page.alt, 'the menu shows another split'
+	assert s.server.calls('/') <= 2 * 10 * (4 + teams_games), '${s.server.calls('/')} calls'
+}

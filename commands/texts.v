@@ -37,6 +37,7 @@ pub:
 	rankroles       veyfert.CommandText
 	graph           veyfert.CommandText
 	scout           veyfert.CommandText
+	teams           veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -205,6 +206,10 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 		}])
 		scout:           command_text(tr, 'scout', ['player_1', 'player_2', 'player_3', 'player_4',
 			'player_5', 'team', 'region'].map(OptionSpec{
+			name: it
+		}))
+		teams:           command_text(tr, 'teams', ['player_1', 'player_2', 'player_3', 'player_4',
+			'player_5', 'player_6', 'player_7', 'player_8', 'player_9', 'player_10', 'region'].map(OptionSpec{
 			name: it
 		}))
 		graph:           command_text(tr, 'graph', [

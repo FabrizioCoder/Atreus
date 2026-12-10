@@ -1,5 +1,6 @@
 module stats
 
+import math
 import riot
 import store
 import time
@@ -377,4 +378,64 @@ fn test_scout() {
 		'0:5:main'], 'one-trick, streak, then mains by games'
 	// One champion is banned once, even when two players lean on it.
 	assert suggest_bans([r, r], 3).len == 1
+}
+
+fn test_balance() {
+	mut players := []TeamPlayer{}
+	for i in 0 .. 10 {
+		players << TeamPlayer{
+			score: 2000 - 100 * i
+		}
+	}
+	splits := balance(players, 5)
+	assert splits.len == 5
+	best := splits[0]
+	assert best.teams.len == 2 && best.teams[0].len == 5 && best.teams[1].len == 5
+	assert 0 in best.teams[0], 'the first player is always on team 1'
+	assert math.abs(best.totals[0] - best.totals[1]) == 100, 'the closest totals: 7,800 and 7,700'
+	assert best.satisfied() == 10 && best.off.len == 0
+	for i in 1 .. splits.len {
+		assert splits[i].cost >= splits[i - 1].cost
+		assert splits[i].mask != splits[i - 1].mask
+	}
+	// The same input gives the same teams.
+	again := balance(players, 5)
+	assert again.map(it.mask) == splits.map(it.mask)
+	assert again.map(it.roles) == splits.map(it.roles)
+	assert balance(players[..9], 5).len == 0
+	assert balance(players, 0).len == 0
+}
+
+fn test_balance_roles() {
+	mut players := []TeamPlayer{}
+	for i in 0 .. 10 {
+		players << TeamPlayer{
+			score: 1500
+		}
+	}
+	// Two ADCs end up on opposite teams, both at ADC; three who only play top cannot all.
+	players[1] = TeamPlayer{1500, ['BOTTOM']}
+	players[2] = TeamPlayer{1500, ['BOTTOM']}
+	players[3] = TeamPlayer{1500, ['TOP']}
+	players[4] = TeamPlayer{1500, ['TOP']}
+	players[5] = TeamPlayer{1500, ['TOP']}
+	players[6] = TeamPlayer{1500, ['UTILITY', 'MIDDLE']}
+	best := balance(players, 3)[0]
+	assert best.roles[1] == 'BOTTOM' && best.roles[2] == 'BOTTOM'
+	assert (best.mask & 0b110) in [0b010, 0b100], 'the ADCs are split'
+	assert best.roles[6] == 'UTILITY'
+	assert best.off.len == 1 && best.off[0] in [3, 4, 5]
+	assert best.satisfied() == 9
+	assert best.percent() == 0
+	// A team gives out each role once.
+	for team in best.teams {
+		assert team.map(best.roles[it]) == scout_roles
+	}
+}
+
+fn test_team_score() {
+	assert team_score(2000, 10, 10, 10) == 2200
+	assert team_score(2000, 0, 10, 10) == 1800
+	assert team_score(2000, 5, 5, 10) == 2100, 'five games weigh half'
+	assert team_score(2000, 0, 0, 10) == 2000
 }

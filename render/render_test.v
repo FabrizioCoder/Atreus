@@ -634,3 +634,48 @@ fn test_scout_card() ! {
 	assert img.width == 1200 && img.height == height_scout
 	save('scout.png', img)
 }
+
+fn teams_card() TeamsCard {
+	st := os.getenv('ATREUS_STATIC')
+	em := fn [st] (tier string) string {
+		return if st == '' { '' } else { os.join_path(st, 'emblems/${tier}.png') }
+	}
+	return TeamsCard{
+		command: '/teams'
+		meta:    'Personalizada · 10 jugadores'
+		title:   'Equipos equilibrados'
+		pill:    'Diferencia 1.4%'
+		close:   true
+		columns: [
+			TeamColumn{'Equipo 1', '9,214', [
+				TeamRow{'Top', 'Muralla', em('emerald'), '1,842', false},
+				TeamRow{'Jungla', 'Puño Ciego', em('master'), '2,310', false},
+				TeamRow{'Mid', 'Sombra Arcana', em('emerald'), '1,905', true},
+				TeamRow{'ADC', 'Pólvora', em('diamond'), '2,020', false},
+				TeamRow{'Soporte', 'Ancla Pesada', em('gold'), '1,137', false},
+			]},
+			TeamColumn{'Equipo 2', '9,086', [
+				TeamRow{'Top', 'Hachazo', em('platinum'), '1,650', false},
+				TeamRow{'Jungla', 'Raíz Torcida', em('emerald'), '1,880', false},
+				TeamRow{'Mid', 'Cadenas Rotas', em('master'), '2,350', false},
+				TeamRow{'ADC', 'Niebla', em('emerald'), '1,796', false},
+				TeamRow{'Soporte', 'Farol Verde', em('emerald'), '1,410', false},
+			]},
+		]
+		why:     '9 de 10 en su rol preferido · Ancla Pesada pidió ADC'
+		trace:   'Puntuación: rango y últimas 10 partidas · el menú muestra otros repartos'
+	}
+}
+
+fn test_teams_card() ! {
+	r := renderer()
+	c := teams_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Sombra Arcana') && text.contains('9,214') && text.contains('DIFERENCIA 1.4%')
+	assert text.contains(blue_team) && text.contains(red_team)
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_default
+	save('teams.png', img)
+}

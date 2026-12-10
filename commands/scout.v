@@ -83,7 +83,7 @@ struct ScoutPlayer {
 	partial bool         // some calls failed
 }
 
-fn (a &App) scout_player(p riot.Platform, typed string) ScoutPlayer {
+fn (a &App) scout_player(p riot.Platform, typed string, count int) ScoutPlayer {
 	id := input.parse_riot_id(typed) or {
 		return ScoutPlayer{
 			typed: typed
@@ -117,13 +117,13 @@ fn (a &App) scout_player(p riot.Platform, typed string) ScoutPlayer {
 		}
 	}
 	mut partial := false
-	mut ids := rc.match_ids(p, acc.puuid, count: scout_games, kind: 'ranked') or {
+	mut ids := rc.match_ids(p, acc.puuid, count: count, kind: 'ranked') or {
 		partial = true
 		[]string{}
 	}
 	if ids.len == 0 && !partial {
 		// No ranked games: their latest games of any kind.
-		ids = rc.match_ids(p, acc.puuid, count: scout_games) or {
+		ids = rc.match_ids(p, acc.puuid, count: count) or {
 			partial = true
 			[]string{}
 		}
@@ -159,7 +159,7 @@ fn (a &App) scout_page(raw string, page int, fresh bool, tr i18n.Translator) !Pa
 	p := region_of(args.platform) or { return error('scout: bad platform ${args.platform}') }
 	mut players := []ScoutPlayer{}
 	for typed in args.players#[..scout_max] {
-		players << a.scout_player(p, typed)
+		players << a.scout_player(p, typed, scout_games)
 	}
 	reads := players.map(stats.scout_read(it.games))
 	look := a.static_look(tr)
