@@ -72,7 +72,7 @@ pub fn new_discord_outbox(token string) &DiscordOutbox {
 pub fn (mut o DiscordOutbox) send(channel u64, m FeedMessage) !u64 {
 	sent := post(mut o.client, discord.Snowflake.parse(channel.str())!, veyfert.MessageOptions{
 		content:    m.content
-		files:      [card_file(page_file, m.card)]
+		files:      [card_file(page_file, m.card, m.alt)]
 		components: m.components
 	}) or { return outbox_error(err) }
 	return sent.id.str().u64()
@@ -89,24 +89,12 @@ pub fn (mut o DiscordOutbox) guild_name(id u64) string {
 	return g.name
 }
 
-// ChannelEdit replaces a message's text and image; `attachments` keeps only the new upload.
-struct ChannelEdit {
-	content          string
-	attachments      []AttachmentRef
-	allowed_mentions discord.AllowedMentions = no_mentions()
-}
-
 pub fn (mut o DiscordOutbox) edit(channel u64, message u64, m FeedMessage) ! {
-	o.client.rest.request(.patch, '/channels/${channel}/messages/${message}',
-		body:  json2.encode(ChannelEdit{
-			content:     m.content
-			attachments: [AttachmentRef{
-				id:          0
-				filename:    page_file
-				description: m.alt
-			}]
-		})
-		files: [card_file(page_file, m.card)]
+	edit_post(mut o.client, discord.Snowflake.parse(channel.str())!,
+		discord.Snowflake.parse(message.str())!,
+		content:     m.content
+		attachments: []discord.AttachmentRef{}
+		files:       [card_file(page_file, m.card, m.alt)]
 	) or { return outbox_error(err) }
 }
 

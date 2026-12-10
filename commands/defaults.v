@@ -9,10 +9,6 @@ import time
 import veyfert
 import veyfert.discord
 
-// guard_prefix marks a guard's deny reason as a catalog key: 'i18n:error.cooldown:when=in 12 s'.
-// veyfert hands guard reasons to on_guard_error as plain strings (veyfert#6).
-const guard_prefix = 'i18n:'
-
 // install_defaults replaces veyfert's English default answers (option errors, guard denials,
 // missing permissions, failed commands) with localized ones that go through `reply`, so no
 // user-facing text lives outside the catalogs (#11) and none of them can ping anyone (#12).
@@ -30,9 +26,12 @@ pub fn install_defaults(mut bot veyfert.Client, app &App) {
 		}
 		app.answer_error(mut ctx, text)!
 	}
-	bot.commands.defaults.on_guard_error = fn [app] (mut ctx veyfert.CommandContext, reason string) ! {
+	bot.commands.defaults.on_guard_stop = fn [app] (mut ctx veyfert.CommandContext, stop veyfert.GuardStop) ! {
 		tr := app.translator(info_of(ctx))
-		app.answer_error(mut ctx, guard_text(tr, reason))!
+		app.answer_error(mut ctx, guard_text(tr, stop))!
+	}
+	bot.commands.defaults.on_guard_error = fn [app] (mut ctx veyfert.CommandContext, reason string) ! {
+		app.answer_error(mut ctx, reason)!
 	}
 	bot.commands.defaults.on_bot_permissions_fail = fn [app] (mut ctx veyfert.CommandContext, missing discord.Permissions) ! {
 		tr := app.translator(info_of(ctx))
@@ -64,33 +63,37 @@ pub fn install_defaults(mut bot veyfert.Client, app &App) {
 	}
 }
 
-// answer_error tells the user privately. veyfert does not say whether the interaction was
-// answered (veyfert#5), so it tries a new answer first and edits the existing one when that fails.
+// answer_error tells the user privately: it fills a deferred answer, adds a private followup to
+// one already sent, and answers privately otherwise.
 fn (a &App) answer_error(mut ctx veyfert.CommandContext, text string) ! {
-	reply(mut ctx, content: text, ephemeral: true) or { edit(mut ctx, content: text)! }
+	if ctx.deferred() {
+		edit(mut ctx, content: text)!
+	} else if ctx.replied() {
+		followup(mut ctx.InteractionContext, content: text, ephemeral: true)!
+	} else {
+		reply(mut ctx, content: text, ephemeral: true)!
+	}
 }
 
-// guard_text turns a deny reason into the user's language.
-fn guard_text(tr i18n.Translator, reason string) string {
-	if !reason.starts_with(guard_prefix) {
-		return reason
-	}
-	parts := reason[guard_prefix.len..].split(':')
-	mut args := i18n.Args{}
-	for p in parts[1..] {
-		k, v := p.split_once('=') or { continue }
-		args[k] = v
-	}
-	return tr.t(parts[0], args)
+// veyfert_keys are the catalog keys of the denials of veyfert's own guards.
+const veyfert_keys = {
+	'cooldown':   'error.cooldown'
+	'guild_only': 'error.guild_only'
 }
 
-// deny_key denies with a catalog key; on_guard_error translates it.
+// guard_text puts a guard's denial in the user's language: its key when the catalog has it,
+// its reason otherwise.
+fn guard_text(tr i18n.Translator, stop veyfert.GuardStop) string {
+	key := veyfert_keys[stop.key] or { stop.key }
+	if key != '' && tr.has(key) {
+		return tr.t(key, i18n.Args(stop.args.clone()))
+	}
+	return stop.reason
+}
+
+// deny_key denies with a catalog key and its arguments; on_guard_stop translates it.
 pub fn deny_key(key string, args map[string]string) IError {
-	mut reason := guard_prefix + key
-	for k, v in args {
-		reason += ':${k}=${v}'
-	}
-	return veyfert.deny(reason)
+	return veyfert.deny_key(key, args, '')
 }
 
 // permission_names names permissions in the user's language, falling back to Discord's name.
@@ -106,8 +109,10 @@ fn permission_names(tr i18n.Translator, p discord.Permissions) string {
 	return out.join(', ')
 }
 
-// Cooldown lets each user run a command `uses` times per `per`. Unlike veyfert.cooldown it lives
-// in the shared store, so it holds across shard processes, and it answers in the user's language.
+// Cooldown lets each user run a command `uses` times per `per`, in fixed windows of the shared
+// store, so it holds across shard processes. It stays Atreus's own rather than veyfert's
+// cooldown_in because it shares its window with the per-server budget (AbuseGuard) and scales
+// with COOLDOWN_SCALE.
 pub struct Cooldown {
 	app  &App
 	uses int

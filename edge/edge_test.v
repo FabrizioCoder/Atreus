@@ -124,8 +124,8 @@ fn test_health_follows_lifecycle_events() ! {
 	assert m.value('shard_up', {
 		'shard': '0'
 	}) == 1
-	gw.dispatch('SOUNDBOARD_SOUNDS', '{"guild_id":"30","soundboard_sounds":[]}')!
-	time.sleep(200 * time.millisecond)
+	h.read_latency(bot)
+	assert h.json().contains('"rtt_ms":')
 	assert h.json().contains('"state":"ready"')
 	assert h.json().contains('"guilds":1')
 	bot.stop()

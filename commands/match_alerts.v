@@ -173,6 +173,6 @@ pub fn (h AlertPages) run(mut ctx veyfert.ComponentContext) ! {
 				description: p.alt
 			}),
 		]
-		files:      [page_png(p.image)]
+		files:      [page_png(p)]
 	)!
 }
