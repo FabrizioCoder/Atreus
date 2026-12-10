@@ -22,7 +22,7 @@ Start with the [architecture overview](architecture.md); every other page links 
 | [adr/0002-postgresql-and-redis.md](adr/0002-postgresql-and-redis.md) | ADR-002: PostgreSQL, Redis and the storage interfaces |
 | [adr/0003-card-renderer.md](adr/0003-card-renderer.md) | ADR-003: resvg linked into the binaries renders the image cards |
 | [adr/0004-own-statistics.md](adr/0004-own-statistics.md) | ADR-004: Atreus crawls ranked games for its own statistics |
-| [spikes/0001-wss-tls-stability.md](spikes/0001-wss-tls-stability.md) | The 24-hour wss/TLS soak and the mitigation it chose |
+| [spikes/0001-wss-tls-stability.md](spikes/0001-wss-tls-stability.md) | The wss/TLS soak (13 hours, three shard setups) and the mitigation it chose |
 | [spikes/0002-stats-pipeline.md](spikes/0002-stats-pipeline.md) | API budget, sample sizes and storage for our own statistics |
 
 Outside `docs/`: [README](../README.md), [CONTRIBUTING](../CONTRIBUTING.md),
