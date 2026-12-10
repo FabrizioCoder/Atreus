@@ -206,3 +206,39 @@ fn test_rank_moves() {
 	// Unranked after (a reset): nothing to announce.
 	assert rank_move('GOLD', 'I', '', '', 0, -1) == .none
 }
+
+fn bs(tier string, division string, lp int, wins int, losses int) BoardStanding {
+	return BoardStanding{tier, division, lp, wins, losses}
+}
+
+fn test_leaderboards() {
+	players := [
+		BoardPlayer{'a', 'Ana', bs('EMERALD', 'II', 40, 30, 20), bs('EMERALD', 'III', 80, 25, 18)},
+		BoardPlayer{'b', 'beto', bs('DIAMOND', 'IV', 0, 40, 30), bs('EMERALD', 'I', 90, 35, 29)},
+		BoardPlayer{'c', 'Caro', bs('EMERALD', 'II', 40, 8, 1), none},
+		BoardPlayer{'d', 'Dani', bs('', '', 0, 0, 0), none},
+		BoardPlayer{'e', 'Eva', bs('MASTER', 'I', 120, 60, 50), bs('MASTER', 'I', 200, 50, 45)},
+	]
+	rows, left := rank_board(players, .rank)
+	assert rows.map(it.player.name) == ['Eva', 'beto', 'Ana', 'Caro']
+	// Ana and Caro tie: the same place, and nobody is fourth.
+	assert rows.map(it.position) == [1, 2, 3, 3]
+	assert left == 1, 'unranked Dani is left off'
+	// A week ago: Eva 1st, beto 2nd, Ana 3rd; Caro had no place.
+	assert rows[0].moved? == 0 && rows[2].moved? == 0
+	assert rows[3].moved == none
+	// Win rate needs ten games: Caro's 8-1 does not count.
+	wr, wr_left := rank_board(players, .winrate)
+	assert wr.map(it.player.name) == ['Ana', 'beto', 'Eva'] && wr_left == 2
+	// Games this week, from the record a week ago; no movement on this board.
+	games, _ := rank_board(players, .games)
+	assert games.map(it.player.name) == ['Eva', 'Ana', 'beto'], games.map(it.player.name).str()
+	assert games.map(int(it.score)) == [15, 7, 6] && games.all(it.moved == none)
+	// Someone who climbed past another moves up, the other down.
+	swap := [
+		BoardPlayer{'x', 'X', bs('GOLD', 'I', 10, 10, 10), bs('GOLD', 'II', 10, 5, 5)},
+		BoardPlayer{'y', 'Y', bs('GOLD', 'II', 50, 10, 10), bs('GOLD', 'I', 50, 5, 5)},
+	]
+	moved, _ := rank_board(swap, .rank)
+	assert moved[0].player.name == 'X' && moved[0].moved? == 1 && moved[1].moved? == -1
+}

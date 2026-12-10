@@ -64,6 +64,10 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 	bot.commands.add(TrackCommand{
 		app: app
 	})
+	bot.commands.add(Leaderboard{
+		app: app
+		cd:  cooldown(app, 3, time.minute)
+	})
 	bot.commands.add(ChampionCommand{
 		app: app
 	})
@@ -125,6 +129,9 @@ pub fn register_pagers(app &App) {
 	})
 	pagers.paged('rank', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.rank_page(args, page, fresh, tr)
+	})
+	pagers.paged('leaderboard', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.leaderboard_page(args, page, fresh, tr)
 	})
 	pagers.paged('history', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.history_page(args, page, fresh, tr)

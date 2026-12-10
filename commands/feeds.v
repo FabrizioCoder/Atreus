@@ -78,6 +78,17 @@ pub fn (mut o DiscordOutbox) send(channel u64, m FeedMessage) !u64 {
 	return sent.id.str().u64()
 }
 
+struct GuildBrief {
+	name string
+}
+
+// guild_name reads a server's name; '' when Discord does not say.
+pub fn (mut o DiscordOutbox) guild_name(id u64) string {
+	body := o.client.rest.request(.get, '/guilds/${id}') or { return '' }
+	g := json2.decode[GuildBrief](body) or { return '' }
+	return g.name
+}
+
 // ChannelEdit replaces a message's text and image; `attachments` keeps only the new upload.
 struct ChannelEdit {
 	content          string
@@ -138,6 +149,10 @@ pub fn (mut p FeedPoster) round(now time.Time) FeedReport {
 	}
 	p.patch_round(mut report) or {
 		p.app.log.warn('patch feeds failed', obs.err_fields(err))
+		report.failed++
+	}
+	p.leaderboard_round(now, mut report) or {
+		p.app.log.warn('leaderboard feeds failed', obs.err_fields(err))
 		report.failed++
 	}
 	return report

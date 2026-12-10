@@ -493,7 +493,7 @@
 	"status.tab": "Estado",
 	"status.refresh": "Actualizar",
 	"cmd.alerts.name": "alertas",
-	"cmd.alerts.description": "Publicaciones automáticas: estado de Riot, notas del parche, rotación",
+	"cmd.alerts.description": "Publicaciones automáticas: estado de Riot, notas del parche, rotación, clasificación",
 	"cmd.alerts.opt.feed.name": "tipo",
 	"cmd.alerts.opt.feed.description": "Qué publicaciones; si lo dejas vacío, las ves todas",
 	"cmd.alerts.opt.feed.choice.status": "Estado de Riot",
@@ -759,6 +759,51 @@
 	"track.removed": "**{riot_id}** ya no se sigue.",
 	"track.not_followed": "Este servidor no sigue a **{riot_id}**.",
 	"alerts.match.expired": "Esta alerta es demasiado antigua para abrirla; usa `/match` para ver la partida.",
+	"cmd.leaderboard.name": "clasificación",
+	"cmd.leaderboard.description": "Los jugadores que sigue este servidor, ordenados",
+	"cmd.leaderboard.opt.queue.name": "cola",
+	"cmd.leaderboard.opt.queue.description": "Qué cola; si la omites, Solo/Dúo",
+	"cmd.leaderboard.opt.queue.choice.solo": "Solo/Dúo",
+	"cmd.leaderboard.opt.queue.choice.flex": "Flexible",
+	"cmd.leaderboard.opt.board.name": "por",
+	"cmd.leaderboard.opt.board.description": "Ordenados por rango, porcentaje de victorias o partidas esta semana",
+	"cmd.leaderboard.opt.board.choice.rank": "Rango",
+	"cmd.leaderboard.opt.board.choice.winrate": "Porcentaje de victorias",
+	"cmd.leaderboard.opt.board.choice.games": "Partidas esta semana",
+	"cmd.alerts.opt.feed.choice.leaderboard": "Clasificación semanal",
+	"alerts.kind.leaderboard": "Clasificación semanal",
+	"alerts.hello.leaderboard": "Atreus publicará la clasificación del servidor en este canal y la actualizará cada lunes.",
+	"leaderboard.meta": "{queue} · semana {week}",
+	"leaderboard.title": "Clasificación del servidor",
+	"leaderboard.sub.rank": {
+		"one": "{count} jugador rastreado · cambio vs semana anterior",
+		"other": "{count} jugadores rastreados · cambio vs semana anterior"
+	},
+	"leaderboard.sub.winrate": {
+		"one": "{count} jugador rastreado · al menos {min} partidas",
+		"other": "{count} jugadores rastreados · al menos {min} partidas"
+	},
+	"leaderboard.sub.games": {
+		"one": "{count} jugador rastreado · partidas de los últimos 7 días",
+		"other": "{count} jugadores rastreados · partidas de los últimos 7 días"
+	},
+	"leaderboard.left": {
+		"one": " · {count} sin puesto",
+		"other": " · {count} sin puesto"
+	},
+	"leaderboard.none": "Este servidor aún no sigue a nadie: /seguir añade jugadores.",
+	"leaderboard.empty": "Todavía nadie tiene puesto en esta clasificación.",
+	"leaderboard.trace": "Cada lunes 09:00 UTC con /alertas · /clasificación cuando quieras",
+	"leaderboard.page": "Página {n}",
+	"leaderboard.alt": "Clasificación de {server}, {queue}",
+	"leaderboard.games": {
+		"one": "{count} partida",
+		"other": "{count} partidas"
+	},
+	"leaderboard.unranked": "Sin clasificar",
+	"leaderboard.wr": "WR {rate}",
+	"leaderboard.same_pos": "= pos",
+	"leaderboard.new": "nuevo",
 	"rankup.header": "#ascensos",
 	"rankup.label.promotion": "¡Ascenso!",
 	"rankup.label.placement": "¡Clasificado!",

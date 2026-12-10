@@ -68,20 +68,26 @@ fn run() ! {
 	stop_retention := chan bool{}
 	spawn keep_retention(mut db, time.hour, log, mut metrics, stop_retention)
 
-	// Channel feeds (/alerts): Riot status, patch notes and the free rotation, posted over
-	// Discord's REST API with the cards the bot draws (#37, #38, #41).
+	// Server names for the cards that show them (/leaderboard), over Discord's REST API.
+	mut names := commands.new_discord_outbox(token.reveal())
+	// Channel feeds (/alerts): Riot status, patch notes, the free rotation and the weekly
+	// leaderboard, posted over Discord's REST API with the cards the bot draws (#37, #38, #41,
+	// #45).
 	app := &commands.App{
-		version:   manifest.version
-		log:       log
-		metrics:   metrics
-		kv:        store.Kv(redis)
-		guilds:    store.new_pg_guilds(db)
-		feeds:     store.new_pg_feeds(db)
-		snapshots: store.new_pg_snapshots(db) // the LP change on match alerts
-		tracking:  store.new_pg_tracking(db)
-		riot:      riot.client_from_env(mut redis, log, metrics)!
-		renderer:  r
-		icons:     syncer
+		version:    manifest.version
+		log:        log
+		metrics:    metrics
+		kv:         store.Kv(redis)
+		guilds:     store.new_pg_guilds(db)
+		feeds:      store.new_pg_feeds(db)
+		snapshots:  store.new_pg_snapshots(db) // the LP change on match alerts
+		tracking:   store.new_pg_tracking(db)
+		riot:       riot.client_from_env(mut redis, log, metrics)!
+		renderer:   r
+		icons:      syncer
+		guild_name: fn [mut names] (id u64) string {
+			return names.guild_name(id)
+		}
 	}
 	mut poster := commands.new_feed_poster(app, commands.new_discord_outbox(token.reveal()))
 	stop_feeds := chan bool{}

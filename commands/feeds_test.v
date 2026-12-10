@@ -652,3 +652,104 @@ fn test_rank_alerts() ! {
 	s.app.rank_alert(tracking.Notice{ ...n, match_id: 'KR_5', queue: '' }, mut out)!
 	assert out.sent.len == 3
 }
+
+// The leaderboard (#45): tracked players ranked from their snapshots, ties sharing a place and
+// unranked players counted apart; the weekly post edits one message.
+fn test_leaderboard() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut t := s.app.tracking
+	mut snaps := s.app.snapshots
+	now := time.now()
+	for i, p in [['ana', 'Ana', 'EMERALD', 'II', '40'], ['beto', 'Beto', 'DIAMOND', 'IV', '0'],
+		['caro', 'Caro', 'EMERALD', 'II', '40'], ['dani', 'Dani', '', '', '0']] {
+		t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: p[0], created_by: 1 },
+			store.TrackedAccount{ puuid: p[0], platform: 'kr', game_name: p[1], tag_line: 'KR1' })!
+		if p[2] == '' {
+			continue
+		}
+		snaps.record(store.LpSnapshot{
+			puuid:    p[0]
+			queue:    riot.queue_solo
+			taken_at: now.add(-8 * 24 * time.hour)
+			tier:     'EMERALD'
+			division: 'III'
+			lp:       10 * i
+			wins:     20
+			losses:   20
+		})!
+		snaps.record(store.LpSnapshot{
+			puuid:    p[0]
+			queue:    riot.queue_solo
+			taken_at: now.add(-time.hour)
+			tier:     p[2]
+			division: p[3]
+			lp:       p[4].int()
+			wins:     25 + i
+			losses:   21
+		})!
+	}
+	// A second channel following Ana counts her once.
+	t.track(store.Subscription{ guild_id: 1, channel_id: 11, puuid: 'ana', created_by: 1 },
+		store.TrackedAccount{ puuid: 'ana', platform: 'kr', game_name: 'Ana', tag_line: 'KR1' })!
+	en := i18n.new(i18n.english)
+	args := json2.encode(BoardArgs{
+		guild_id: 1
+		queue:    riot.queue_solo
+		board:    'rank'
+	})
+	page := s.app.leaderboard_page(args, 0, false, en)!
+	assert page.summary == '**Server leaderboard** · Solo/Duo · 1. Beto (0 LP) · 2. Ana (40 LP) · 2. Caro (40 LP)', page.summary
+	assert page.labels.len == 1
+	players, _ := s.app.board_players(1, riot.queue_solo, now)!
+	assert players.len == 4
+	// The server name comes from Discord when it can.
+	s.app.guild_name = fn (id u64) string {
+		return 'La Grieta'
+	}
+	assert s.app.leaderboard_page(args, 0, false, en)!.summary.starts_with('**La Grieta**')
+	games := s.app.leaderboard_page(json2.encode(BoardArgs{ ...json2.decode[BoardArgs](args)!, board: 'games' }),
+		0, false, en)!
+	assert games.summary.ends_with('1. Caro (8 games) · 2. Beto (7 games) · 3. Ana (6 games)'), games.summary
+
+	// The weekly post: once, then the same message edited the next Monday.
+	mut feeds := s.app.feeds
+	feeds.set_feed(store.ChannelFeed{
+		guild_id:   1
+		kind:       store.feed_leaderboard
+		channel_id: 10
+		platform:   'kr'
+		locale:     'en-US'
+	})!
+	mut out := &FakeOutbox{}
+	mut p := new_feed_poster(s.app, out)
+	monday := time.parse('2026-12-07 10:00:00')!
+	assert p.round(monday).posted == 1
+	assert p.round(monday.add(2 * 24 * time.hour)) == FeedReport{}, 'the same week'
+	r := p.round(monday.add(7 * 24 * time.hour))
+	assert r.edited == 1 && r.posted == 0, '${r}'
+	assert out.sent.len == 2 && out.sent[1].edit && out.sent[1].message == out.sent[0].message
+	// Before 09:00 on Monday it is still last week.
+	assert p.round(monday.add(14 * 24 * time.hour - 2 * time.hour)) == FeedReport{}
+	// A deleted message is posted again the next week.
+	out.gone = true
+	assert p.round(monday.add(14 * 24 * time.hour)).failed == 1
+	out.gone = false
+	assert p.round(monday.add(21 * 24 * time.hour)).posted == 1
+}
+
+fn test_iso_weeks() {
+	for date, want in {
+		'2026-12-07 10:00:00': [2026, 50]
+		'2026-01-01 00:00:00': [2026, 1]
+		'2027-01-01 00:00:00': [2026, 53]
+		'2024-12-30 12:00:00': [2025, 1]
+	} {
+		y, w := iso_week(time.parse(date) or { panic(err) })
+		assert [y, w] == want, date
+	}
+	assert board_pages(0) == 1 && board_pages(8) == 1 && board_pages(9) == 2 && board_pages(19) == 2
+		&& board_pages(20) == 3
+}

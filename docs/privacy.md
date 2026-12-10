@@ -20,6 +20,7 @@ users the same summary.
 | What each feed posted: item and message ID | `feed_posts` | 90 days |
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
 | A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |
+| A server's name, for `/leaderboard` | Redis | 6 hours |
 
 Atreus never asks for passwords: `/link` proves ownership with a profile icon. It does not read
 messages or store Discord profile data.

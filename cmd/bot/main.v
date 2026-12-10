@@ -73,6 +73,8 @@ fn run() ! {
 		}()
 	}
 	riot_client := riot.client_from_env(mut redis, log, metrics)!
+	// Server names for the cards that show them (/leaderboard), over Discord's REST API.
+	mut names := commands.new_discord_outbox(token.reveal())
 	app := &commands.App{
 		version:        manifest.version
 		website:        config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
@@ -88,6 +90,9 @@ fn run() ! {
 		riot:           riot_client
 		renderer:       renderer
 		icons:          syncer
+		guild_name:     fn [mut names] (id u64) string {
+			return names.guild_name(id)
+		}
 	}
 
 	// Intents: only `guilds` (channels, roles and guild join/leave for feed channels and rank

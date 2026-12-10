@@ -9,7 +9,8 @@ import sync
 pub const feed_status = 'status'
 pub const feed_patch = 'patch'
 pub const feed_rotation = 'rotation'
-pub const feed_kinds = [feed_status, feed_patch, feed_rotation]
+pub const feed_leaderboard = 'leaderboard'
+pub const feed_kinds = [feed_status, feed_patch, feed_rotation, feed_leaderboard]
 
 pub struct ChannelFeed {
 pub:

@@ -493,7 +493,7 @@
 	"status.tab": "Status",
 	"status.refresh": "Refresh",
 	"cmd.alerts.name": "alerts",
-	"cmd.alerts.description": "Automatic posts: Riot status, patch notes, free rotation",
+	"cmd.alerts.description": "Automatic posts: Riot status, patch notes, free rotation, leaderboard",
 	"cmd.alerts.opt.feed.name": "feed",
 	"cmd.alerts.opt.feed.description": "Which posts; leave out to see them all",
 	"cmd.alerts.opt.feed.choice.status": "Riot status",
@@ -759,6 +759,51 @@
 	"track.removed": "**{riot_id}** is no longer followed.",
 	"track.not_followed": "This server does not follow **{riot_id}**.",
 	"alerts.match.expired": "This alert is too old to open; use `/match` to see the game.",
+	"cmd.leaderboard.name": "leaderboard",
+	"cmd.leaderboard.description": "The players this server tracks, ranked",
+	"cmd.leaderboard.opt.queue.name": "queue",
+	"cmd.leaderboard.opt.queue.description": "Which queue; Solo/Duo when left out",
+	"cmd.leaderboard.opt.queue.choice.solo": "Solo/Duo",
+	"cmd.leaderboard.opt.queue.choice.flex": "Flex",
+	"cmd.leaderboard.opt.board.name": "by",
+	"cmd.leaderboard.opt.board.description": "Ranked by rank, win rate or games this week",
+	"cmd.leaderboard.opt.board.choice.rank": "Rank",
+	"cmd.leaderboard.opt.board.choice.winrate": "Win rate",
+	"cmd.leaderboard.opt.board.choice.games": "Games this week",
+	"cmd.alerts.opt.feed.choice.leaderboard": "Weekly leaderboard",
+	"alerts.kind.leaderboard": "Weekly leaderboard",
+	"alerts.hello.leaderboard": "Atreus will post this server’s leaderboard in this channel and update it every Monday.",
+	"leaderboard.meta": "{queue} · week {week}",
+	"leaderboard.title": "Server leaderboard",
+	"leaderboard.sub.rank": {
+		"one": "{count} player tracked · change vs last week",
+		"other": "{count} players tracked · change vs last week"
+	},
+	"leaderboard.sub.winrate": {
+		"one": "{count} player tracked · at least {min} games",
+		"other": "{count} players tracked · at least {min} games"
+	},
+	"leaderboard.sub.games": {
+		"one": "{count} player tracked · games in the last 7 days",
+		"other": "{count} players tracked · games in the last 7 days"
+	},
+	"leaderboard.left": {
+		"one": " · {count} without a place",
+		"other": " · {count} without a place"
+	},
+	"leaderboard.none": "This server tracks nobody yet: /track adds players.",
+	"leaderboard.empty": "Nobody has a place on this board yet.",
+	"leaderboard.trace": "Every Monday 09:00 UTC with /alerts · /leaderboard any time",
+	"leaderboard.page": "Page {n}",
+	"leaderboard.alt": "Leaderboard of {server}, {queue}",
+	"leaderboard.games": {
+		"one": "{count} game",
+		"other": "{count} games"
+	},
+	"leaderboard.unranked": "Unranked",
+	"leaderboard.wr": "WR {rate}",
+	"leaderboard.same_pos": "= pos",
+	"leaderboard.new": "new",
 	"rankup.header": "#rank-ups",
 	"rankup.label.promotion": "Promoted!",
 	"rankup.label.placement": "Placed!",

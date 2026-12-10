@@ -360,3 +360,59 @@ fn test_rank_up_card() ! {
 	assert gm.contains('>Gran Maestro<')
 	assert tier_color('grandmaster') != violet && tier_color('UNRANKED') == violet
 }
+
+// A leaderboard of the design's sample players. With ATREUS_STATIC set to a synced store, the
+// preview gets the real emblems, splash art and squares.
+fn board_card() LeaderboardCard {
+	st := os.getenv('ATREUS_STATIC')
+	img := fn [st] (path string) string {
+		return if st == '' { '' } else { os.join_path(st, path) }
+	}
+	sq := fn [img] (c string) string {
+		return img('16.24.1/img/champion/${c}.png')
+	}
+	return LeaderboardCard{
+		command: '/leaderboard'
+		meta:    'Solo/Dúo · semana 48'
+		title:   'La Grieta de los Panas'
+		sub:     '24 jugadores rastreados · cambio vs semana anterior'
+		podium:  [
+			BoardEntry{1, 'Cadenas Rotas', 'Maestro', '287 LP', '', '', .same, '= pos', img('emblems/master.png'), img('splash/Yasuo_0.jpg'), ''},
+			BoardEntry{2, 'Puño Ciego', 'Maestro', '120 LP', '', '', .up, '+3', img('emblems/master.png'), img('splash/LeeSin_0.jpg'), ''},
+			BoardEntry{3, 'Sombra Arcana', 'Diamante IV', '0 LP', '', '', .up, '+5', img('emblems/diamond.png'), img('splash/Ahri_0.jpg'), ''},
+		]
+		rows:    [
+			BoardEntry{4, 'Pólvora', '', '', 'Diamante IV · 0 LP', 'WR 61%', .down, '-1', '', '', sq('Jinx')},
+			BoardEntry{5, 'Farol Verde', '', '', 'Esmeralda I · 88 LP', 'WR 58%', .up, '+2', '', '', sq('Thresh')},
+			BoardEntry{6, 'Raíz Torcida', '', '', 'Esmeralda II · 40 LP', 'WR 52%', .down, '-2', '', '', sq('Ivern')},
+			BoardEntry{7, 'Muralla', '', '', 'Esmeralda III · 71 LP', 'WR 49%', .same, '=', '', '', sq('Braum')},
+			BoardEntry{8, 'Hachazo', '', '', 'Platino I · 34 LP', 'WR 55%', .new, 'nuevo', '', '', sq('Darius')},
+		]
+		empty:   'Nadie de este servidor está clasificado todavía.'
+		trace:   'Se publica cada lunes 09:00 UTC · /leaderboard para verlo cuando quieras'
+	}
+}
+
+fn test_leaderboard_card() ! {
+	r := renderer()
+	c := board_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Cadenas Rotas') && text.contains('Hachazo')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_leaderboard
+	save('leaderboard.png', img)
+	// A next page is rows only; an empty board says so.
+	next := LeaderboardCard{
+		...c
+		podium: []
+	}.svg(r).str()
+	assert !next.contains('Cadenas Rotas') && next.contains('Pólvora')
+	empty := LeaderboardCard{
+		...c
+		podium: []
+		rows:   []
+	}.svg(r).str()
+	assert empty.contains('clasificado todavía')
+}

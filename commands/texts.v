@@ -33,6 +33,7 @@ pub:
 	live            veyfert.CommandText
 	compare         veyfert.CommandText
 	track           veyfert.CommandText
+	leaderboard     veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -160,7 +161,7 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 		}])
 		alerts:          command_text(tr, 'alerts', [OptionSpec{
 			name:    'feed'
-			choices: ['status', 'patchnotes', 'rotation']
+			choices: ['status', 'patchnotes', 'rotation', 'leaderboard']
 		}, OptionSpec{
 			name: 'channel'
 		}, OptionSpec{
@@ -188,6 +189,13 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name: 'user'
 		}, OptionSpec{
 			name: 'region'
+		}])
+		leaderboard:     command_text(tr, 'leaderboard', [OptionSpec{
+			name:    'queue'
+			choices: ['solo', 'flex']
+		}, OptionSpec{
+			name:    'board'
+			choices: ['rank', 'winrate', 'games']
 		}])
 		track:           command_text(tr, 'track', [OptionSpec{
 			name: 'riot_id'

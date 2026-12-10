@@ -115,7 +115,8 @@ then in English, so suggestions never wait on the network.
 ## Channel feeds
 
 `/alerts` (Manage Server) picks one channel per kind of automatic post: `status` (incidents
-and maintenance of a region), `patchnotes` (patch day) and `rotation` (every Tuesday). The
+and maintenance of a region), `patchnotes` (patch day), `rotation` (every Tuesday) and
+`leaderboard` (posted at once, then the same message edited every Monday at 09:00 UTC). The
 channel is proven with a short notice, as `/settings` does. The worker posts them
 ([architecture.md](architecture.md)); the bot only stores the choice in `channel_feeds`.
 
@@ -150,6 +151,25 @@ After a ranked game, a change of rank gets its own card in the same channel
   the layout without the glow or coral.
 - **Once per guild,** after the game's alert. The announcement is claimed in `feed_posts`
   (`rank`, per player, queue and game), so a restart or a retried job never posts it twice.
+
+## Leaderboard
+
+`/leaderboard` ranks the players the server tracks with `/track`
+([#45](https://github.com/FabrizioCoder/Atreus/issues/45)), from the LP snapshots tracking records.
+It takes no Riot calls beyond each shown player's top mastery champion, for the splash and the
+square.
+
+- **Queue:** Solo/Duo (default) or Flex.
+- **Board:** rank (default); win rate, which needs at least 10 games; or games in the last
+  7 days.
+- **Movement:** each player's place against their place a week ago, from the snapshots then. A
+  player tracked during the week compares with their first snapshot; one with no place a week
+  ago shows "new". The games board has no movement, since it starts from zero.
+- **Ties** share a place and the next one skips it (1, 2, 2, 4). **Unranked players** and those
+  short of games have no place; the subtitle counts them.
+- **Pages:** the first has the top three on the podium and places 4 to 8; the next ones have 11
+  rows each.
+- The **server name** is read from Discord and cached in Redis for 6 hours.
 
 ## Language
 

@@ -33,7 +33,11 @@ pub mut:
 	pagers    map[string]PageFn   // commands with page controls, by name
 	// tracking_quota is how many accounts one server may follow with /track (#52).
 	tracking_quota int = 25
+	// guild_name finds a server's name for cards that show it (/leaderboard); '' when unknown.
+	guild_name ?GuildName
 }
+
+pub type GuildName = fn (guild_id u64) string
 
 // NotConfigured: a dependency the command needs was not set up in this process.
 struct NotConfigured {
