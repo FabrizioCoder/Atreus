@@ -28,6 +28,7 @@ pub:
 // LeagueEntry is one ranked queue of a player, from league-v4.
 pub struct LeagueEntry {
 pub:
+	puuid         string
 	queue_type    string @[json: 'queueType'] // RANKED_SOLO_5x5, RANKED_FLEX_SR
 	tier          string // IRON … CHALLENGER
 	rank          string // I … IV; meaningless for MASTER and above
@@ -39,6 +40,13 @@ pub:
 	fresh_blood   bool @[json: 'freshBlood']
 	inactive      bool
 	mini_series   ?MiniSeries @[json: 'miniSeries']
+}
+
+// LeagueList is an apex league (Master, Grandmaster, Challenger): one list for the platform.
+pub struct LeagueList {
+pub:
+	tier    string
+	entries []LeagueEntry
 }
 
 pub struct MiniSeries {
@@ -308,6 +316,8 @@ pub:
 	tower_type                string @[json: 'towerType']
 	lane_type                 string @[json: 'laneType']
 	item_id                   int    @[json: 'itemId']
+	skill_slot                int    @[json: 'skillSlot']   // SKILL_LEVEL_UP: 1 Q, 2 W, 3 E, 4 R
+	level_up_type             string @[json: 'levelUpType'] // NORMAL; EVOLVE for Kai'Sa's and Viktor's upgrades
 	level                     int
 	bounty                    int
 	shutdown_bounty           int @[json: 'shutdownBounty']

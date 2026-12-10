@@ -35,10 +35,18 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert applied(mut p)! == migrations.map(it.version)
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
-	assert col(tables[0], 0).int() == 13
-	// Down one step removes the last migration only (the live game columns), then rank roles,
+	assert col(tables[0], 0).int() == 21
+	// Down one step removes the last migration only (the Lane Check columns), then the
+	// statistics tables, then the live game
+	// columns, then rank roles,
 	// then the tracking columns, then head-to-head (a column), then the feed tables, then the
 	// rest.
+	assert migrate_down(mut p, 1)! == 1
+	lane := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name LIKE 'lane\\_check%'")!
+	assert col(lane[0], 0) == '0'
+	assert migrate_down(mut p, 1)! == 1
+	stats := p.query("SELECT count(*) FROM information_schema.tables WHERE table_name LIKE 'stat\\_%'")!
+	assert col(stats[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	live := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'tracked_accounts' AND column_name = 'game_champion'")!
 	assert col(live[0], 0) == '0'
@@ -54,7 +62,7 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_down(mut p, 1)! == 1
 	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(left[0], 0).int() == 10
-	assert migrate_down(mut p, migrations.len)! == migrations.len - 5
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 7
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
 	assert migrate_up(mut p)! == migrations.len
@@ -159,6 +167,19 @@ fn accounts_contract(mut a Accounts) ! {
 	a.set_head_to_head(7, true)!
 	a.set_head_to_head(7, false)!
 	assert !a.head_to_head(7)!
+	// Lane Check: off until turned on; only users with an account are polled; a game is sent once.
+	assert !a.lane_check(1)!
+	a.set_lane_check(1, true)!
+	a.set_lane_check(99, true)! // no linked account
+	assert a.lane_check(1)! && a.head_to_head(1)!
+	assert a.lane_checkers(0, 10)! == [u64(1)]
+	assert a.lane_checkers(1, 10)! == []
+	assert a.lane_game(1, 555)!
+	assert !a.lane_game(1, 555)!, 'the same game is sent once'
+	assert a.lane_game(1, 556)!
+	a.set_lane_check(1, false)!
+	assert a.lane_checkers(0, 10)! == []
+	a.set_lane_check(1, true)!
 	// Forgetting removes everything.
 	a.open_challenge(Challenge{
 		discord_id: 1
@@ -798,4 +819,157 @@ fn test_pg_matches() ! {
 	p.exec('DELETE FROM matches')!
 	mut m := Matches(new_pg_matches(p))
 	matches_contract(mut m)!
+}
+
+// stat_game is a match of five champions a side: blue ids 10, 20, 30, 40, 50 by role (top to
+// support), red 11, 21, 31, 41, 51, with `bottom` replacing blue's 40.
+fn stat_game(id string, patch string, tier int, blue_wins bool, bottom int, bans []int) (StatMatch, []StatPlayer) {
+	roles := ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+	mut players := []StatPlayer{}
+	for team in [100, 200] {
+		for i, role in roles {
+			mut champion := (i + 1) * 10 + if team == 200 { 1 } else { 0 }
+			if team == 100 && role == 'BOTTOM' {
+				champion = bottom
+			}
+			mut opponent := (i + 1) * 10 + if team == 200 { 0 } else { 1 }
+			if team == 200 && role == 'BOTTOM' {
+				opponent = bottom
+			}
+			players << StatPlayer{
+				team:     team
+				role:     role
+				champion: champion
+				win:      (team == 100) == blue_wins
+				opponent: opponent
+				spells:   if role == 'UTILITY' { '3,4' } else { '4,7' }
+				core:     if champion == 40 { '3031,3046,3094' } else { '' }
+			}
+		}
+	}
+	return StatMatch{
+		match_id: id
+		platform: 'la1'
+		patch:    patch
+		tier:     tier
+		game_end: time.unix(1_765_000_000)
+		bans:     bans
+	}, players
+}
+
+fn find_champion(rows []ChampionStat, role string, champion int) string {
+	for r in rows {
+		if r.role == role && r.champion == champion {
+			return '${r.games}/${r.wins}'
+		}
+	}
+	return '0/0'
+}
+
+fn find_pair(rows []PairStat, other_role string, other int) string {
+	for r in rows {
+		if r.other_role == other_role && r.other == other {
+			return '${r.games}/${r.wins}'
+		}
+	}
+	return '0/0'
+}
+
+// The sample, counted by hand: two 16.23 games (Emerald, blue wins, bans 1, 2, 2; Silver, red
+// wins, ban 1) and one 16.22 game (Master).
+fn stats_contract(mut s Stats) ! {
+	t0 := time.unix(1_765_000_000)
+	// Seeds: new ones are due at once; a known one only gets its tier updated.
+	assert s.add_seeds([StatSeed{'a', 'la1', 5, t0, time.Time{}},
+		StatSeed{'b', 'la1', 2, t0.add(time.minute), time.Time{}}])! == 2
+	assert s.add_seeds([StatSeed{'a', 'la1', 6, t0, time.Time{}}])! == 0
+	due := s.due_seeds('la1', t0, 1, t0.add(time.hour))!
+	assert due.len == 1 && due[0].puuid == 'a' && due[0].tier == 6
+	assert s.due_seeds('la1', t0, 5, t0.add(time.hour))!.len == 0, 'claimed, and b is not due yet'
+	assert s.due_seeds('kr', t0.add(time.hour), 5, t0)!.len == 0
+	s.crawled('a', t0.add(-time.minute), t0.add(-time.second))!
+	again := s.due_seeds('la1', t0, 5, t0.add(time.hour))!
+	assert again.map(it.puuid) == ['a'] && again[0].last_match == t0.add(-time.minute)
+
+	m1, p1 := stat_game('LA1_1', '16.23', 5, true, 40, [1, 2, 2])
+	m2, p2 := stat_game('LA1_2', '16.23', 2, false, 42, [1])
+	m3, p3 := stat_game('LA1_3', '16.22', 8, true, 40, [])
+	assert s.save(m1, p1)!
+	assert !s.save(m1, p1)!, 'a match is stored once'
+	assert s.save(m2, p2)!
+	assert s.save(m3, p3)!
+	assert s.unknown(['LA1_9', 'LA1_1', 'LA1_8'])! == ['LA1_9', 'LA1_8']
+	assert s.patch_matches('16.23')! == 2
+	assert s.patches()!.len == 0, 'nothing aggregated yet'
+	s.aggregate('16.23')!
+	s.aggregate('16.23')! // rebuilding gives the same numbers
+	totals := s.patches()!
+	assert totals.map('${it.patch}/${it.bracket}:${it.matches}') == ['16.23/0:2', '16.23/5:1',
+		'16.23/7:0']
+	all := s.champions('16.23', 0)!
+	assert all.len == 11, '10 champions and the second bottom'
+	assert find_champion(all, 'TOP', 10) == '2/1'
+	assert find_champion(all, 'BOTTOM', 40) == '1/1'
+	assert find_champion(all, 'BOTTOM', 42) == '1/0'
+	assert find_champion(all, 'BOTTOM', 41) == '2/1'
+	emerald := s.champions('16.23', 5)!
+	assert emerald.len == 10 && find_champion(emerald, 'BOTTOM', 41) == '1/0'
+	assert s.champions('16.23', 7)!.len == 0
+	mut bans := s.bans('16.23', 0)!
+	bans.sort(a.champion < b.champion)
+	assert bans.map('${it.champion}:${it.bans}') == ['1:2', '2:1'], 'a double ban counts once'
+	assert s.bans('16.23', 5)!.len == 2
+	vs := s.pairs('16.23', 0, pair_vs, 'BOTTOM', 41)!
+	assert vs.len == 2 && find_pair(vs, 'BOTTOM', 40) == '1/0'
+		&& find_pair(vs, 'BOTTOM', 42) == '1/1'
+	assert find_pair(s.pairs('16.23', 0, pair_with, 'BOTTOM', 40)!, 'UTILITY', 50) == '1/1'
+	assert find_pair(s.pairs('16.23', 0, pair_with, 'UTILITY', 51)!, 'BOTTOM', 41) == '2/1'
+	jungle := s.pairs('16.23', 0, pair_with, 'JUNGLE', 20)!
+	assert jungle.len == 2 && find_pair(jungle, 'MIDDLE', 30) == '2/1'
+	assert find_pair(jungle, 'TOP', 10) == '2/1'
+	assert s.pairs('16.23', 0, pair_with, 'MIDDLE', 30)!.len == 1, 'mid pairs with the jungler only'
+	mut adc := s.choices('16.23', 0, 'BOTTOM', 40)!
+	adc.sort(a.kind < b.kind)
+	assert adc.map('${it.kind}=${it.choice}:${it.games}/${it.wins}') == [
+		'core=3031,3046,3094:1/1',
+		'spells=4,7:1/1',
+	]
+	sup := s.choices('16.23', 0, 'UTILITY', 50)!
+	assert sup.map('${it.kind}=${it.choice}:${it.games}/${it.wins}') == ['spells=3,4:2/1']
+	// Retention: another patch is aggregated, then only 16.23 is kept.
+	s.aggregate('16.22')!
+	assert s.patches()!.map(it.patch) == ['16.23', '16.23', '16.23', '16.22', '16.22', '16.22']
+	assert s.keep_patches(['16.23'])! == 1
+	assert s.patches()!.all(it.patch == '16.23')
+	assert s.champions('16.22', 0)!.len == 0
+	assert s.patch_matches('16.22')! == 0 && s.patch_matches('16.23')! == 2
+}
+
+fn test_memory_stats() ! {
+	mut s := Stats(new_memory_stats())
+	stats_contract(mut s)!
+}
+
+fn test_pg_stats() ! {
+	mut p := pg_for_tests() or { return }
+	defer {
+		p.close()
+	}
+	migrate_up(mut p)!
+	// A clean slate: the raw tables (players go with their matches) and the aggregates.
+	p.exec('DELETE FROM stat_matches')!
+	p.exec('DELETE FROM stat_seeds')!
+	p.exec('DELETE FROM stat_totals')!
+	p.exec('DELETE FROM stat_champions')!
+	p.exec('DELETE FROM stat_bans')!
+	p.exec('DELETE FROM stat_pairs')!
+	p.exec('DELETE FROM stat_choices')!
+	mut s := Stats(new_pg_stats(p))
+	stats_contract(mut s)!
+}
+
+fn test_patch_order() {
+	assert patch_less('16.9', '16.10') && !patch_less('16.10', '16.9') && !patch_less('16.1', '16.1')
+	assert patch_less('15.24', '16.1')
+	assert stat_tier('emerald') == 5 && stat_tier('CHALLENGER') == 9 && stat_tier('x') == -1
 }

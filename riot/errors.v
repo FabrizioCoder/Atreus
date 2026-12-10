@@ -64,6 +64,15 @@ pub fn is_not_found(err IError) bool {
 	return false
 }
 
+// is_rate_limited reports whether `err` is a rate limit: no slot came in time, or Riot said 429.
+// Background work backs off on it (#54).
+pub fn is_rate_limited(err IError) bool {
+	if err is RiotError {
+		return err.kind == .rate_limited
+	}
+	return false
+}
+
 // retryable reports whether a call may be tried again: only server errors and network trouble.
 pub fn (e RiotError) retryable() bool {
 	return e.kind == .unavailable && e.status != 501

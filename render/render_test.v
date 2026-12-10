@@ -679,3 +679,298 @@ fn test_teams_card() ! {
 	assert img.width == 1200 && img.height == height_default
 	save('teams.png', img)
 }
+
+// The statistics cards (#56, #57, #58), with the designs' sample data.
+fn stat_img(path string) string {
+	st := os.getenv('ATREUS_STATIC')
+	return if st == '' { '' } else { os.join_path(st, path) }
+}
+
+fn stat_sq(c string) string {
+	return stat_img('16.24.1/img/champion/${c}.png')
+}
+
+fn stat_item(id int) string {
+	return stat_img('16.24.1/img/item/${id}.png')
+}
+
+fn stat_rune(path string) string {
+	return stat_img('16.24.1/img/perk-images/Styles/${path}.png')
+}
+
+fn tier_list_card() TierListCard {
+	return TierListCard{
+		tabs:   ['Top', 'Jungla', 'Mid', 'ADC', 'Support']
+		active: 2
+		meta:   'Esmeralda+ · 16.23'
+		rows:   [
+			TierRow{0, 'S+', [TierChamp{stat_sq('Ahri'), '53.4%', 53.4},
+				TierChamp{stat_sq('Syndra'), '52.9%', 52.9}]},
+			TierRow{1, 'S', [TierChamp{stat_sq('Lux'), '52.1%', 52.1},
+				TierChamp{stat_sq('Viktor'), '51.8%', 51.8},
+				TierChamp{stat_sq('Sylas'), '51.5%', 51.5}]},
+			TierRow{2, 'A', [TierChamp{stat_sq('Akali'), '50.9%', 50.9},
+				TierChamp{stat_sq('Zed'), '50.6%', 50.6}, TierChamp{stat_sq('Ambessa'), '50.4%', 50.4},
+				TierChamp{stat_sq('Yone'), '50.1%', 50.1}]},
+			TierRow{3, 'B', [TierChamp{stat_sq('Lucian'), '49.2%', 49.2},
+				TierChamp{stat_sq('Garen'), '48.8%', 48.8}, TierChamp{stat_sq('Annie'), '48.7%', 48.7},
+				TierChamp{stat_sq('Azir'), '48.5%', 48.5}, TierChamp{stat_sq('Anivia'), '48.1%', 48.1},
+				TierChamp{stat_sq('Akshan'), '47.9%', 47.9},
+				TierChamp{stat_sq('Aurora'), '47.2%', 47.2}]},
+		]
+		more:   '+{n}'
+		empty:  'Todavía no hay partidas suficientes'
+		trace:  'Muestra: 412,380 partidas mid Esmeralda+ · mínimo 1,000 por campeón'
+	}
+}
+
+fn test_tier_list_card() ! {
+	r := renderer()
+	c := tier_list_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('S+') && text.contains('53.4%') && text.contains('+2')
+	assert text.contains('MÍNIMO 1,000 POR CAMPEÓN') && text.contains('16.23')
+	assert !text.contains('47.9%') && !text.contains('47.2%') // in the +2
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_tierlist
+	save('tierlist.png', img)
+	empty := TierListCard{
+		...c
+		rows: []
+	}.svg(r).str()
+	assert empty.contains('Todavía no hay partidas suficientes')
+}
+
+fn test_bans_card() ! {
+	r := renderer()
+	names := ['Zed', 'Yone', 'Darius', 'Samira', 'LeeSin', 'Akshan', 'Vayne', 'Akali', 'Ambessa',
+		'Aurora']
+	rates := ['38%', '31%', '24%', '22%', '19%', '17%', '15%', '14%', '9%', '8%']
+	c := BansCard{
+		meta:  'Esmeralda+ · 16.23'
+		title: 'Los más baneados'
+		tiles: []BanTile{len: 10, init: BanTile{stat_sq(names[index]), rates[index]}}
+		empty: 'Todavía no hay partidas suficientes'
+		trace: 'Muestra: 2.06 M partidas Esmeralda+ · /best para los más fuertes'
+	}
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('#1') && text.contains('#10') && text.contains('38%')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_bans
+	save('bans.png', img)
+}
+
+fn test_best_card() ! {
+	r := renderer()
+	c := BestCard{
+		meta:  'Esmeralda+ · 16.23'
+		title: 'Los más fuertes en mid'
+		tiles: [
+			BestTile{stat_sq('Ahri'), 'Ahri', 0, 'S+', '53.4%', 53.4, 'Pick 12.1%', '49.8K partidas'},
+			BestTile{stat_sq('Syndra'), 'Syndra', 0, 'S+', '52.9%', 52.9, 'Pick 8.4%', '34.6K partidas'},
+			BestTile{stat_sq('Lux'), 'Lux', 1, 'S', '52.1%', 52.1, 'Pick 6.0%', '24.7K partidas'},
+			BestTile{stat_sq('Viktor'), 'Viktor', 1, 'S', '51.8%', 51.8, 'Pick 7.2%', '29.7K partidas'},
+			BestTile{stat_sq('Sylas'), 'Sylas', 1, 'S', '51.5%', 51.5, 'Pick 9.9%', '40.8K partidas'},
+		]
+		trace: 'Muestra: 412,380 partidas mid Esmeralda+ · mínimo 1,000 por campeón'
+	}
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Syndra') && text.contains('PICK 12.1%') && text.contains('49.8K PARTIDAS')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.height == height_bans
+	save('best.png', img)
+}
+
+fn build_tabs() BuildTabs {
+	return BuildTabs{
+		labels: ['Resumen', 'Runas', 'Matchups']
+		meta:   'Parche 16.23 · Esmeralda+'
+		splash: stat_img('splash/Jinx_0.jpg')
+		trace:  'Estadísticas propias de Atreus · Esmeralda+ · LAN'
+	}
+}
+
+fn test_build_summary_card() ! {
+	r := renderer()
+	c := BuildSummary{
+		tabs:        build_tabs()
+		name:        'Jinx'
+		sub:         'ADC · 41.2K partidas analizadas'
+		tier:        1
+		tier_label:  'S'
+		stats:       [BuildStat{'Victoria', '52.4%', win}, BuildStat{'Selección', '18.1%', ''},
+			BuildStat{'Baneo', '9.3%', coral}]
+		path_label:  'Ruta principal'
+		path:        [BuildItem{stat_item(3085), '1.º', 'Huracán de Runaan'},
+			BuildItem{stat_item(3031), '2.º', 'Filo Infinito'},
+			BuildItem{stat_item(3046), '3.º', 'Bailarín Espectral'}]
+		path_note:   'Victoria con esta ruta · 56.8%'
+		skill_label: 'Orden de habilidades'
+		skills:      'QWEQQRQWQWRWWEE'
+		priority:    'Q > W > E'
+		prio_label:  'Prioridad'
+		hard_label:  'Difícil contra'
+		hard:        [stat_sq('Draven'), stat_sq('Samira'), stat_sq('Caitlyn')]
+		missing:     'Todavía no hay partidas suficientes'
+	}
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Jinx') && text.contains('52.4%') && text.contains('Q &gt; W &gt; E')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_build
+	save('build-1-summary.png', img)
+	thin := BuildSummary{
+		...c
+		path:   []
+		skills: ''
+	}.svg(r).str()
+	assert thin.contains('Todavía no hay partidas suficientes')
+}
+
+fn test_build_runes_card() ! {
+	r := renderer()
+	row := fn (names []string, chosen int, label string) RuneRow {
+		return RuneRow{
+			runes: []RuneChoice{len: names.len, init: RuneChoice{stat_rune(names[index]), index == chosen}}
+			name:  label
+		}
+	}
+	c := BuildRunes{
+		tabs:         build_tabs()
+		name:         'Jinx'
+		headline:     'Página más ganadora · 53.1% · usada en 41%'
+		primary:      RuneTreeView{stat_rune('7201_Precision'), 'Precisión', [
+			row(['Precision/PressTheAttack/PressTheAttack', 'Precision/LethalTempo/LethalTempoTemp',
+				'Precision/FleetFootwork/FleetFootwork', 'Precision/Conqueror/Conqueror'], 1, 'Cadencia Letal'),
+			row(['Precision/AbsorbLife/AbsorbLife', 'Precision/Triumph',
+				'Precision/PresenceOfMind/PresenceOfMind'],
+				1, 'Triunfo'),
+			row(['Precision/LegendAlacrity/LegendAlacrity', 'Precision/LegendHaste/LegendHaste',
+				'Precision/LegendBloodline/LegendBloodline'], 0, 'Leyenda: Presteza'),
+			row(['Precision/CoupDeGrace/CoupDeGrace', 'Precision/CutDown/CutDown'], 1, 'Golpe de Gracia'),
+		]}
+		secondary:    RuneTreeView{stat_rune('7203_Whimsy'), 'Inspiración', [
+			row(['Inspiration/MagicalFootwear/MagicalFootwear'], 0, 'Calzado Mágico'),
+			row(['Inspiration/CosmicInsight/CosmicInsight'], 0, 'Perspicacia Cósmica'),
+		]}
+		shards_label: 'Fragmentos'
+		shards:       ['VA', 'ADP', 'VIDA']
+		spells_label: 'Hechizos · 92%'
+		spells:       [stat_img('16.24.1/img/spell/SummonerFlash.png'),
+			stat_img('16.24.1/img/spell/SummonerHeal.png')]
+		start_label:  'Inicio'
+		start:        [stat_item(1055), stat_item(2003)]
+		boots_label:  'Botas'
+		boots:        stat_item(3006)
+		alt_label:    'Alternativa'
+		alt:          'Ataque Intensificado + Brujería · 51.9% · usada en 12%'
+		missing:      'Todavía no hay partidas suficientes'
+	}
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Cadencia') && text.contains('Calzado Mágico') && text.contains('ALTERNATIVA')
+	assert svg.smallest_mono >= 11 && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.height == height_build
+	save('build-2-runes.png', img)
+}
+
+fn matchups_card() MatchupsCard {
+	mrow := fn (c string, rate string, games string, role string) MatchRow {
+		return MatchRow{stat_sq(c), c, role, rate, games}
+	}
+	return MatchupsCard{
+		tabs:       build_tabs()
+		active:     2
+		square:     stat_sq('Jinx')
+		name:       'Jinx'
+		sub:        'ADC · winrate según el rival de línea'
+		head:       'WR · partidas'
+		columns:    [
+			MatchColumn{'Difícil contra', loss, [
+				mrow('Draven', '46.1%', '1.9K partidas', 'ADC'),
+				mrow('Samira', '47.0%', '2.4K partidas', 'ADC'),
+				mrow('Caitlyn', '47.8%', '5.1K partidas', 'ADC'),
+				mrow('Lucian', '48.3%', '3.3K partidas', 'ADC'),
+				mrow('Vayne', '48.9%', '2.0K partidas', 'ADC'),
+			]},
+			MatchColumn{'Fácil contra', win, [
+				mrow('Ashe', '55.2%', '2.8K partidas', 'ADC'),
+				mrow('Varus', '54.6%', '2.2K partidas', 'ADC'),
+				mrow('Ezreal', '54.1%', '6.0K partidas', 'ADC'),
+			]},
+			MatchColumn{'Mejor con', violet, [
+				mrow('Lulu', '56.0%', '3.1K partidas', 'Support'),
+				mrow('Milio', '55.4%', '2.6K partidas', 'Support'),
+				mrow('Nami', '54.2%', '3.9K partidas', 'Support'),
+				mrow('Thresh', '52.1%', '6.8K partidas', 'Support'),
+				mrow('Leona', '51.7%', '4.4K partidas', 'Support'),
+			]},
+		]
+		empty:      'Todavía no hay partidas suficientes'
+		note_label: 'Muestra'
+		note:       '14 matchups con menos de 400 partidas no se muestran'
+	}
+}
+
+fn test_matchups_card() ! {
+	r := renderer()
+	c := matchups_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Draven') && text.contains('56.0%') && text.contains('MEJOR CON')
+	assert svg.smallest_mono >= 13 && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.height == height_build
+	save('build-3-matchups.png', img)
+	counters := MatchupsCard{
+		...c
+		tabs:    BuildTabs{
+			...c.tabs
+			command: '/counters'
+			labels:  []
+		}
+		columns: c.columns[..2]
+	}
+	save('counters.png', counters.render(r)!)
+	assert counters.svg(r).str().contains('/COUNTERS')
+}
+
+fn test_lane_check_card() ! {
+	r := renderer()
+	c := LaneCheckCard{
+		title:       'Tu partida empezó'
+		sub:         'Solo/Dúo · Mid'
+		mine:        stat_sq('Ahri')
+		theirs:      stat_sq('Sylas')
+		vs:          'VS'
+		opponent:    'Vacío'
+		line:        'D3 · Sylas: 48 partidas, 57%'
+		rate_label:  'Ahri contra Sylas'
+		rate:        '53.2%'
+		value:       53.2
+		runes_label: 'Runas y hechizos'
+		runes:       [stat_rune('Domination/Electrocute/Electrocute'),
+			stat_img('16.24.1/img/spell/SummonerFlash.png'),
+			stat_img('16.24.1/img/spell/SummonerDot.png')]
+		items_label: 'Primeros objetos'
+		items:       [stat_item(6655), stat_item(3020)]
+		tip:         'Matchup favorable: Ahri gana el 53.2% de 2,140 partidas'
+		splash:      stat_img('splash/Sylas_0.jpg')
+		trace:       'Solo si activaste Lane Check · datos previos a la partida'
+	}
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Tu partida empezó') && text.contains('53.2%') && text.contains('LANE CHECK')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.height == height_default
+	save('lane-check.png', img)
+}

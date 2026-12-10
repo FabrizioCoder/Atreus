@@ -28,10 +28,12 @@ pub mut:
 	feeds     store.Feeds     = store.new_memory_feeds()     // /alerts channels and their posts
 	tracking  store.Tracking  = store.new_memory_tracking()  // /track: who each server follows (#42)
 	matches   store.Matches   = store.new_memory_matches()   // tracked players' games (#47, #48)
-	riot      ?&riot.Client
-	renderer  ?&render.Renderer
-	icons     ?&staticdata.Syncer // profile icons, fetched on first use
-	pagers    map[string]PageFn   // commands with page controls, by name
+	// statistics are Atreus' own aggregates (#55) for /tierlist, /build and the rest.
+	statistics store.Stats = store.new_memory_stats()
+	riot       ?&riot.Client
+	renderer   ?&render.Renderer
+	icons      ?&staticdata.Syncer // profile icons, fetched on first use
+	pagers     map[string]PageFn   // commands with page controls, by name
 	// tracking_quota is how many accounts one server may follow with /track (#52).
 	tracking_quota int = 25
 	// guild_name finds a server's name for cards that show it (/leaderboard); '' when unknown.

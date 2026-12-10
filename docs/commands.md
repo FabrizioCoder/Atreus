@@ -237,6 +237,38 @@ mid, adc (bot), support (sup, soporte); fill or none means any.
 - **Calls:** per player one account lookup, one league call, one or two match ID lists and at
   most 10 matches, the same bound as two `/scout` cards, most of them cached.
 
+## Statistics
+
+`/tierlist`, `/best`, `/bans`, `/build`, `/counters` and `/synergies` read Atreus' own
+aggregates ([#56](https://github.com/FabrizioCoder/Atreus/issues/56),
+[#57](https://github.com/FabrizioCoder/Atreus/issues/57), [stats.md](stats.md)): no Riot calls.
+Every card shows the patch, the bracket (`ranks`: every rank, Emerald and above, Master and
+above) and the sample size.
+
+- **`/tierlist`:** one page per role (the role option picks the first), champions in S+, S, A
+  and B with their win rates; the footer counts the champions under the minimum.
+- **`/best`:** the five strongest champions of a role: tier, win rate, pick rate and games.
+- **`/bans`:** the ten most banned champions and their ban rates.
+- **`/build`:** three pages for a champion in a role (its main role when left out):
+  - **Summary:** tier, win, pick and ban rates, the core path and its win rate, the skill
+    order and priority, the three hardest matchups;
+  - **Runes:** the page with the best win rate and how often it is used, shards, spells,
+    start and boots, and an alternative page;
+  - **Matchups:** hard and easy lane opponents and the best duo partners.
+- **`/counters`:** the matchups page with the five hardest and five easiest lane opponents.
+- **`/synergies`:** the duo partners the champion wins most and least with.
+
+Each suggestion shows its win rate and games. A champion under 1,000 games in the role answers
+that there are not enough games yet; matchups under 400 games are left out and counted.
+
+## Lane Check
+
+`/lanecheck enabled:True` turns on a DM when a ranked game of the user's primary account starts
+([#58](https://github.com/FabrizioCoder/Atreus/issues/58)): the likely lane opponent with their
+rank and mastery, the matchup win rate, and suggested runes, spells and first items. Off by
+default, one DM per game, only data from before the game ([stats.md](stats.md#lane-check)).
+`/lanecheck enabled:False` turns it off.
+
 ## Leaderboard
 
 `/leaderboard` ranks the players the server tracks with `/track`

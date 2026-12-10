@@ -15,6 +15,7 @@ const layers = {
 	'input':      4
 	'render':     4
 	'tracking':   5
+	'crawl':      6
 	'stats':      5
 	'commands':   6
 	'edge':       6

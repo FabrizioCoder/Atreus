@@ -34,11 +34,17 @@ pub const ep_timeline = Endpoint{'match-v5.timeline', '/lol/match/v5/matches/{ma
 pub const ep_active_game = Endpoint{'spectator-v5.active-game', '/lol/spectator/v5/active-games/by-summoner/{encryptedPUUID}', 30 * time.second, 30 * time.second, true}
 pub const ep_rotation = Endpoint{'champion-v3.rotation', '/lol/platform/v3/champion-rotations', 6 * time.hour, time.minute, true}
 pub const ep_status = Endpoint{'lol-status-v4.platform', '/lol/status/v4/platform-data', 2 * time.minute, time.minute, true}
+// The ladder, for the statistics crawler's seeds (#54).
+pub const ep_league_page = Endpoint{'league-v4.entries', '/lol/league/v4/entries/{queue}/{tier}/{division}', 30 * time.minute, time.minute, true}
+pub const ep_league_challenger = Endpoint{'league-v4.challenger', '/lol/league/v4/challengerleagues/by-queue/{queue}', 30 * time.minute, time.minute, true}
+pub const ep_league_grandmaster = Endpoint{'league-v4.grandmaster', '/lol/league/v4/grandmasterleagues/by-queue/{queue}', 30 * time.minute, time.minute, true}
+pub const ep_league_master = Endpoint{'league-v4.master', '/lol/league/v4/masterleagues/by-queue/{queue}', 30 * time.minute, time.minute, true}
 
 // endpoints lists every method Atreus calls; tools/riot_contract checks them against Riot.
 pub const endpoints = [ep_account_by_riot_id, ep_account_by_puuid, ep_summoner, ep_league,
 	ep_mastery_all, ep_mastery_top, ep_mastery_champion, ep_mastery_score, ep_match_ids, ep_match,
-	ep_timeline, ep_active_game, ep_rotation, ep_status]
+	ep_timeline, ep_active_game, ep_rotation, ep_status, ep_league_page, ep_league_challenger,
+	ep_league_grandmaster, ep_league_master]
 
 @[params]
 pub struct ClientOptions {
@@ -60,6 +66,9 @@ pub:
 	// worker makes one client per background class over the same limiter.
 	class        Class
 	cache_prefix string = 'atreus:riot'
+	// keep stores answers in the response cache. The statistics crawler (#54) reads it but does
+	// not fill it: thousands of matches an hour that no command will ask for.
+	keep bool = true
 }
 
 struct Flight {
@@ -103,6 +112,14 @@ pub fn (c &Client) with_class(class Class) &Client {
 	return new_client(c.transport, c.limiter, c.kv, ClientOptions{
 		...c.ClientOptions
 		class: class
+	})
+}
+
+// passing is a client that reads the response cache but stores nothing in it.
+pub fn (c &Client) passing() &Client {
+	return new_client(c.transport, c.limiter, c.kv, ClientOptions{
+		...c.ClientOptions
+		keep: false
 	})
 }
 
@@ -230,7 +247,7 @@ fn (mut c Client) fetch_shared(key string, host string, region string, ep Endpoi
 		}
 		return err
 	}
-	if ep.ttl > 0 {
+	if ep.ttl > 0 && c.keep {
 		kv.set(key, body, ep.ttl) or {}
 	}
 	return body

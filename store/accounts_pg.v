@@ -171,6 +171,28 @@ pub fn (mut p PgAccounts) head_to_head(discord_id u64) !bool {
 	return rows.len > 0 && col(rows[0], 0) in ['t', 'true']
 }
 
+pub fn (mut p PgAccounts) set_lane_check(discord_id u64, on bool) ! {
+	p.db.exec('INSERT INTO users (discord_id, lane_check) VALUES ($1, $2) ON CONFLICT (discord_id) DO UPDATE SET lane_check = EXCLUDED.lane_check',
+		discord_id.str(), on.str())!
+}
+
+pub fn (mut p PgAccounts) lane_check(discord_id u64) !bool {
+	rows := p.db.query('SELECT lane_check FROM users WHERE discord_id = $1', discord_id.str())!
+	return rows.len > 0 && col(rows[0], 0) in ['t', 'true']
+}
+
+pub fn (mut p PgAccounts) lane_checkers(after u64, limit int) ![]u64 {
+	rows := p.db.query('SELECT u.discord_id FROM users u WHERE u.lane_check AND u.discord_id > $1 AND EXISTS (SELECT 1 FROM riot_accounts r WHERE r.discord_id = u.discord_id) ORDER BY u.discord_id LIMIT $2',
+		after.str(), limit.str())!
+	return rows.map(col(it, 0).u64())
+}
+
+pub fn (mut p PgAccounts) lane_game(discord_id u64, game i64) !bool {
+	rows := p.db.query('UPDATE users SET lane_check_game = $2 WHERE discord_id = $1 AND lane_check_game <> $2 RETURNING 1',
+		discord_id.str(), game.str())!
+	return rows.len > 0
+}
+
 pub fn (mut p PgAccounts) forget(discord_id u64) !int {
 	mut out := &TxOut{}
 	p.db.tx(fn [discord_id, mut out] (mut t PgTx) ! {

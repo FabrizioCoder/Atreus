@@ -82,6 +82,14 @@ mut:
 	// /compare (#39); off until they turn it on.
 	set_head_to_head(discord_id u64, on bool) !
 	head_to_head(discord_id u64) !bool
+	// set_lane_check records whether the user wants a DM when their game starts (#58); off
+	// until they turn it on.
+	set_lane_check(discord_id u64, on bool) !
+	lane_check(discord_id u64) !bool
+	// lane_checkers are the users with Lane Check on and a linked account, by ID, after `after`.
+	lane_checkers(after u64, limit int) ![]u64
+	// lane_game records the game a Lane Check DM was sent for; false when it was already sent.
+	lane_game(discord_id u64, game i64) !bool
 	// forget removes everything stored about the user (#28) and says how many accounts it removed.
 	forget(discord_id u64) !int
 	// expire_challenges removes expired challenges (retention, #28).
@@ -97,6 +105,8 @@ mut:
 	challenges map[u64]Challenge
 	locales    map[u64]string
 	h2h        map[u64]bool
+	lane       map[u64]bool
+	lane_games map[u64]i64
 	now        fn () time.Time = time.now
 }
 
@@ -277,6 +287,49 @@ pub fn (mut m MemoryAccounts) head_to_head(discord_id u64) !bool {
 	return m.h2h[discord_id] or { false }
 }
 
+pub fn (mut m MemoryAccounts) set_lane_check(discord_id u64, on bool) ! {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	m.lane[discord_id] = on
+}
+
+pub fn (mut m MemoryAccounts) lane_check(discord_id u64) !bool {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	return m.lane[discord_id] or { false }
+}
+
+pub fn (mut m MemoryAccounts) lane_checkers(after u64, limit int) ![]u64 {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	mut out := []u64{}
+	for id, on in m.lane {
+		if on && id > after && m.accts.any(it.discord_id == id) {
+			out << id
+		}
+	}
+	out.sort()
+	return out#[..limit].clone()
+}
+
+pub fn (mut m MemoryAccounts) lane_game(discord_id u64, game i64) !bool {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	if (m.lane_games[discord_id] or { 0 }) == game {
+		return false
+	}
+	m.lane_games[discord_id] = game
+	return true
+}
+
 pub fn (mut m MemoryAccounts) forget(discord_id u64) !int {
 	m.mu.lock()
 	defer {
@@ -287,6 +340,8 @@ pub fn (mut m MemoryAccounts) forget(discord_id u64) !int {
 	m.challenges.delete(discord_id)
 	m.locales.delete(discord_id)
 	m.h2h.delete(discord_id)
+	m.lane.delete(discord_id)
+	m.lane_games.delete(discord_id)
 	return before - m.accts.len
 }
 

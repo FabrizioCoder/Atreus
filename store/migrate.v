@@ -47,6 +47,18 @@ pub const migrations = [
 		up:      $embed_file('migrations/0006_live_panel.up.sql').to_string()
 		down:    $embed_file('migrations/0006_live_panel.down.sql').to_string()
 	},
+	Migration{
+		version: 7
+		name:    'stats'
+		up:      $embed_file('migrations/0007_stats.up.sql').to_string()
+		down:    $embed_file('migrations/0007_stats.down.sql').to_string()
+	},
+	Migration{
+		version: 8
+		name:    'lane_check'
+		up:      $embed_file('migrations/0008_lane_check.up.sql').to_string()
+		down:    $embed_file('migrations/0008_lane_check.down.sql').to_string()
+	},
 ]
 
 // Every process may run migrations at start. Each migration takes a transaction-scoped advisory
