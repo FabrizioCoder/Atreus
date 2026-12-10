@@ -55,9 +55,9 @@ pub fn followup(mut ctx veyfert.InteractionContext, opts veyfert.MessageOptions)
 	ctx.followup(safe(opts))!
 }
 
-// post sends a message to a channel outside an interaction, mentions disabled.
-pub fn post(mut client veyfert.Client, channel discord.Snowflake, opts veyfert.MessageOptions) ! {
-	client.messages.write(channel, safe(opts))!
+// post sends a message to a channel outside an interaction, mentions disabled, and returns it.
+pub fn post(mut client veyfert.Client, channel discord.Snowflake, opts veyfert.MessageOptions) !discord.Message {
+	return client.messages.write(channel, safe(opts))!
 }
 
 // update edits the message of a clicked component, as the answer to the click.

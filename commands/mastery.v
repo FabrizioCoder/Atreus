@@ -14,7 +14,7 @@ import veyfert.discord
 // played one champion. Mastery comes from champion-mastery-v4; the last game with a champion is
 // searched in the player's recent matches, which /profile and /history share in the cache.
 
-@[veyfert.Declare(name: 'mastery', description: "A player's top champions by mastery")]
+@[veyfert.Declare(name: 'mastery', description: 'A player’s top champions by mastery')]
 @[veyfert.Locale('mastery')]
 pub struct MasteryCommand {
 	app &App

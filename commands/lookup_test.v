@@ -528,7 +528,8 @@ fn test_mastery_page() ! {
 	f := s.app.pagers['mastery'] or { return error('mastery is not paged') }
 	p := f(s.player_args(), 0, false, en)!
 	assert p.image.width == 1200 && p.image.height == 675
-	assert p.summary.starts_with('**${s.name}#${s.tag}**: '), p.summary
+	// The Riot ID is escaped for Markdown: `#` reads `\#`.
+	assert p.summary.starts_with('**${s.name}\\#${s.tag}**: '), p.summary
 	assert p.summary.contains('mastery 60 with 633,199 points'), p.summary
 	assert p.labels == ['Mastery']
 }

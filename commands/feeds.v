@@ -69,10 +69,10 @@ pub fn new_discord_outbox(token string) &DiscordOutbox {
 }
 
 pub fn (mut o DiscordOutbox) send(channel u64, m FeedMessage) !u64 {
-	sent := o.client.messages.write(discord.Snowflake.parse(channel.str())!, safe(
+	sent := post(mut o.client, discord.Snowflake.parse(channel.str())!, veyfert.MessageOptions{
 		content: m.content
 		files:   [card_file(page_file, m.card)]
-	)) or { return outbox_error(err) }
+	}) or { return outbox_error(err) }
 	return sent.id.str().u64()
 }
 
