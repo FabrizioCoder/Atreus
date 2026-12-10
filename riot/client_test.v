@@ -338,3 +338,23 @@ fn test_passing_client_and_ladders() ! {
 	apex := c.apex_league(.kr, 'challenger')!
 	assert apex.tier == 'CHALLENGER' && apex.entries.len == 1 && apex.entries[0].puuid == 'p2'
 }
+
+// matches_by_id reads matches side by side, keeps their order and skips the ones that fail (#63).
+fn test_matches_by_id_in_parallel() ! {
+	mut s := setup(opts())
+	defer {
+		s.server.close()
+	}
+	mut c := s.client
+	acc := recorded(mut c)!
+	ids := c.match_ids(.kr, acc.puuid, count: 2)!
+	s.server.slow(300 * time.millisecond)
+	start := time.now()
+	got, failed := c.matches_by_id([ids[1], 'KR_404', ids[0]], 3)
+	took := time.since(start)
+	assert failed == 1
+	assert got.map(it.metadata.match_id) == [ids[1], ids[0]]
+	assert took < 800 * time.millisecond, 'three calls one after another take 900 ms; took ${took}'
+	none_read, none_failed := c.matches_by_id([], 4)
+	assert none_read.len == 0 && none_failed == 0
+}

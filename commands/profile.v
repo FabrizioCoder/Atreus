@@ -21,6 +21,10 @@ import veyfert.discord
 
 // How many recent games feed the form strip, the role and the champion table.
 const profile_games = 20
+
+// matches_at_once is how many matches a command reads side by side (#63). Each takes a rate
+// limit slot like any call; five keeps one command from flooding a region's window.
+const matches_at_once = 5
 const profile_form = 10
 const profile_table = 7
 const profile_graph_days = 30
@@ -157,13 +161,12 @@ fn (a &App) profile_data(args ProfileArgs, fresh bool) !ProfileData {
 	}
 	mastery := rc.mastery_top(p, args.puuid, 30)!
 	ids := rc.match_ids(p, args.puuid, count: profile_games)!
-	mut matches := []riot.Match{}
-	for id in ids {
-		// One lost match costs one game of the form strip, not the whole card.
-		matches << rc.match_by_id(id) or {
-			a.log.warn('profile: match unavailable', obs.err_fields(err))
-			continue
-		}
+	// One lost match costs one game of the form strip, not the whole card.
+	matches, lost := rc.matches_by_id(ids, matches_at_once)
+	if lost > 0 {
+		a.log.warn('profile: matches unavailable', {
+			'lost': json2.Any(lost)
+		})
 	}
 	// Live status is a bonus: when spectator fails the card still shows.
 	_, in_game := rc.active_game(p, args.puuid) or { riot.CurrentGame{}, false }

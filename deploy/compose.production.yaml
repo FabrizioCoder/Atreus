@@ -1,0 +1,97 @@
+# Production layout (#61, docs/operations.md): bot, worker, PostgreSQL and Redis on one host.
+# Everything is named atreus-*. No port is published: the bot and worker only call out (Discord,
+# Riot), and PostgreSQL and Redis are on an internal network only these containers reach.
+# Next to this file, mode 600 and never in git: atreus.env (DISCORD_TOKEN, RIOT_API_KEY,
+# DATABASE_URL, REDIS_URL...) and postgres.env (POSTGRES_PASSWORD); .env sets ATREUS_TAG, the release.
+#   docker compose up -d        start or update      docker compose ps     state
+#   docker compose stop         stop everything      docker compose logs -f bot worker
+name: atreus
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: atreus-postgres
+    restart: unless-stopped
+    env_file: [postgres.env]
+    environment:
+      POSTGRES_USER: atreus
+      POSTGRES_DB: atreus
+    volumes:
+      - atreus-pg:/var/lib/postgresql/data
+    networks: [atreus-internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atreus -d atreus"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    container_name: atreus-redis
+    restart: unless-stopped
+    # A cache and short-lived state: nothing to persist, bounded memory.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    networks: [atreus-internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  bot:
+    image: atreus:${ATREUS_TAG}
+    container_name: atreus-bot
+    restart: unless-stopped
+    command: ["/app/bot"]
+    # The bot drains commands (25 s) and the worker its job (30 s) after SIGTERM.
+    stop_grace_period: 45s
+    env_file: [atreus.env]
+    environment:
+      REGISTER_COMMANDS: "true"
+      HEALTH_ADDR: 127.0.0.1:9100
+    volumes:
+      - atreus-static:/data/static
+    networks: [atreus-internal, atreus-egress]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    logging: *logging
+
+  worker:
+    image: atreus:${ATREUS_TAG}
+    container_name: atreus-worker
+    restart: unless-stopped
+    command: ["/app/worker"]
+    # The bot drains commands (25 s) and the worker its job (30 s) after SIGTERM.
+    stop_grace_period: 45s
+    env_file: [atreus.env]
+    environment:
+      HEALTH_ADDR: 127.0.0.1:9101
+    volumes:
+      - atreus-static:/data/static
+    networks: [atreus-internal, atreus-egress]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    logging: *logging
+
+networks:
+  atreus-internal:
+    name: atreus-internal
+    internal: true
+  atreus-egress:
+    name: atreus-egress
+
+volumes:
+  atreus-pg:
+    name: atreus-pg
+  atreus-static:
+    name: atreus-static

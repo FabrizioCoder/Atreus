@@ -36,6 +36,7 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `TRACKING_EVERY_SECONDS` | `15` | Worker: how often due tracked accounts are looked for ([tracking.md](tracking.md)) |
 | `TRACKING_QUOTA` | `25` | Bot: accounts one server may follow with `/track` ([tracking.md](tracking.md#quotas-and-the-budget-guard)) |
 | `TRACKING_BATCH` | `200` | Worker: tracked accounts claimed per round; a full batch starts the next round at once |
+| `LANE_CHECK` | `false` | Bot and worker: offer `/lanecheck` and send its DMs; off until Riot approves it ([riot-policy.md](riot-policy.md)) |
 | `LANE_CHECK_EVERY_SECONDS` | `60` | Worker: how often the users with Lane Check on are checked for a game that started ([stats.md](stats.md#lane-check)) |
 | `LANE_CHECK_BATCH` | `100` | Worker: users checked per round |
 | `STATS_CRAWL` | `false` | Worker: run the statistics crawler ([stats.md](stats.md)) |
@@ -43,6 +44,10 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `STATS_MATCHES_PER_HOUR` | `600` | Worker: matches the crawler fetches an hour, per platform; it fetches less when tracking and commands use the budget |
 | `STATS_PATCH_CAP` | `150000` | Worker: matches stored per patch; past it the crawler skips that patch's games |
 | `STATS_TIMELINES` | `true` | Worker: fetch match timelines, for item paths, starting items and skill orders |
+| `COOLDOWN_SCALE` | `1` | Bot: multiplies the uses of every per-user cooldown; `2` allows twice as many, `0.5` half ([security.md](security.md#threat-model)) |
+| `GUILD_COMMANDS_PER_MINUTE` | `120` | Bot: commands one server may run per minute, all members together; `0` turns it off |
+| `BLOCKED_USER_IDS` | (none) | Bot: Discord user IDs refused every command, comma separated |
+| `BLOCKED_GUILD_IDS` | (none) | Bot: Discord server IDs refused every command, comma separated |
 
 ## Shard topology
 

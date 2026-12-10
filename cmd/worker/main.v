@@ -110,7 +110,7 @@ fn run() ! {
 	// The budget guard (#52) stretches polling while a routing value's windows run full.
 	mut guard := tracking.new_guard(fn [riot_client] (routing string) !f64 {
 		return riot_client.usage(routing)!
-	})
+	}, metrics: metrics)
 	mut engine := tracking.new_engine(store.new_pg_tracking(db), store.new_pg_snapshots(db),
 		store.new_pg_jobs(db), tracking.new_riot_source(riot_client),
 		log:      log
@@ -136,7 +136,10 @@ fn run() ! {
 	mut lane := commands.new_lane_checker(app, commands.new_discord_outbox(token.reveal()))
 	lane_every := time.second * config.int_or('LANE_CHECK_EVERY_SECONDS', 60)!
 	lane_batch := config.int_or('LANE_CHECK_BATCH', 100)!
-	spawn keep_lane_checking(mut lane, lane_every, lane_batch, log, stop_lane)
+	// Off until Riot has audited Lane Check (docs/riot-policy.md); the bot reads the same setting.
+	if config.bool_or('LANE_CHECK', false)! {
+		spawn keep_lane_checking(mut lane, lane_every, lane_batch, log, stop_lane)
+	}
 	// The statistics crawler (#54), off unless STATS_CRAWL is set.
 	stop_crawl := start_crawler(db, riot_client, static_store, log, metrics)!
 	stop_jobs := chan bool{}

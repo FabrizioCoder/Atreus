@@ -34,6 +34,9 @@ cp .env.example .env        # fill in DISCORD_TOKEN and RIOT_API_KEY
 make build && bin/bot
 ```
 
+Or everything in containers, PostgreSQL and Redis included:
+`docker compose up --build` ([docs/operations.md](docs/operations.md)).
+
 ## Configuration
 
 Secrets are read from the environment or from secret files (`NAME_FILE`); see [docs/configuration.md](docs/configuration.md). Copy `.env.example` to `.env` (ignored by git) for development. Never commit keys or tokens: CI scans every push for them ([docs/security.md](docs/security.md)).

@@ -120,12 +120,11 @@ fn (a &App) history_page(raw string, page int, fresh bool, tr i18n.Translator) !
 		}
 	}
 	ids := rc.match_ids(p, args.puuid, q)!
-	mut matches := []riot.Match{}
-	for id in ids {
-		matches << rc.match_by_id(id) or {
-			a.log.warn('history: match unavailable', {})
-			continue
-		}
+	matches, lost := rc.matches_by_id(ids, matches_at_once)
+	if lost > 0 {
+		a.log.warn('history: matches unavailable', {
+			'lost': json2.Any(lost)
+		})
 	}
 	games := stats.games_of(args.puuid, matches)
 	riot_id := '${args.game_name}#${args.tag_line}'

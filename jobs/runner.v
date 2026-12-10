@@ -133,9 +133,28 @@ fn (mut r Runner) heartbeat(id i64, done chan bool, mut wg sync.WaitGroup) {
 	}
 }
 
+// depth_every is how often keep_running publishes the queue depth.
+const depth_every = 15 * time.second
+
+// publish_depth sets jobs_pending, the jobs of each handled kind not finished yet (#62).
+pub fn (mut r Runner) publish_depth() {
+	mut q := r.queue
+	for kind in r.handlers.keys() {
+		n := q.pending(kind) or { continue }
+		r.metrics.set('jobs_pending', 'Jobs not finished yet', {
+			'kind': kind
+		}, f64(n))
+	}
+}
+
 // keep_running works jobs until `stop` closes, waiting `idle` when the queue is empty.
 pub fn (mut r Runner) keep_running(idle time.Duration, stop chan bool) {
+	mut published := time.Time{}
 	for {
+		if time.since(published) >= depth_every {
+			r.publish_depth()
+			published = time.now()
+		}
 		worked := r.run_once() or {
 			r.log.error('job queue', obs.err_fields(err))
 			false

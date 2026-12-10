@@ -3,10 +3,10 @@ SHELL := /bin/bash
 ENV := . tools/env.sh &&
 BIN := bin
 # Our sources only: never descend into .toolchain (V's own tests) or .git.
-SRC_DIRS := $(shell find . -mindepth 1 -maxdepth 1 -type d -not -name '.*' -not -name bin -not -name assets -not -name docs -not -name data | sort)
+SRC_DIRS := $(shell find . -mindepth 1 -maxdepth 1 -type d -not -name '.*' -not -name bin -not -name assets -not -name docs -not -name data -not -name deploy -not -name backups -not -name site | sort)
 TEST_DIRS = $(shell find $(SRC_DIRS) -name '*_test.v' -exec dirname {} \; | sort -u)
 
-.PHONY: all fmt fmt-check build test race check compile-fail secrets bench-render previews riot-contract migrate ci
+.PHONY: all fmt fmt-check build test race check compile-fail secrets bench-render load-test previews riot-contract migrate ci
 
 all: build
 
@@ -48,6 +48,10 @@ secrets:
 # Render time percentiles of the card kit (docs/rendering.md).
 bench-render:
 	$(ENV) v -prod -o $(BIN)/render_bench tools/render_bench && $(BIN)/render_bench 200
+
+# /profile under load against the fake Riot server, checked against the SLOs (docs/performance.md).
+load-test:
+	$(ENV) v -prod -o $(BIN)/load_test tools/load_test && $(BIN)/load_test 200 8 120
 
 # Compare the fake Riot server's fixtures with the live API (needs RIOT_API_KEY; docs/riot.md).
 riot-contract:

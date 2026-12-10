@@ -1,5 +1,6 @@
 module tracking
 
+import obs
 import riot
 import sync
 import time
@@ -22,6 +23,8 @@ pub:
 	// routings are the routing values an account's calls count against: its platform and its
 	// region (match-v5).
 	routings fn (platform string) []string = platform_routings
+	// metrics gets riot_budget_used_ratio and tracking_stretch for every routing value (#62).
+	metrics &obs.Metrics = obs.new_metrics()
 }
 
 pub fn platform_routings(platform string) []string {
@@ -66,7 +69,15 @@ pub fn (mut g Guard) update(routings []string) {
 		g.mu.lock()
 		now := g.stretch[r] or { 1.0 }
 		g.stretch[r] = if want >= now { want } else { f64_max(want, now * g.ease) }
+		stretch := g.stretch[r]
 		g.mu.unlock()
+		mut m := g.metrics
+		m.set('riot_budget_used_ratio', 'How full the fullest application rate window is', {
+			'routing': r
+		}, u)
+		m.set('tracking_stretch', 'How much tracking intervals are stretched', {
+			'routing': r
+		}, stretch)
 	}
 }
 

@@ -20,6 +20,7 @@ users the same summary.
 | What each feed posted: item and message ID | `feed_posts` | 90 days |
 | Rank roles setup (`/rankroles`): queue, lowest tier, the role IDs Atreus created, who set it up | `rank_roles` | Until turned off or the server removes Atreus |
 | Statistics crawler: seeds (PUUID, region, tier, when to read them again) and crawled ranked games (champions, roles, results, items, runes, skills; no Riot IDs) | `stat_seeds`, `stat_matches`, `stat_players` | Seeds while the crawler is enabled (a reseed refreshes the tier, it does not delete old seeds); games while their patch is one of the two newest ([stats.md](stats.md)) |
+| Database backups: full dumps of everything above | Files on the host ([operations.md](operations.md#backups)) | 14 days |
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
 | A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |
 | A server's name, for `/leaderboard` | Redis | 6 hours |

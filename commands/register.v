@@ -7,6 +7,9 @@ import veyfert
 // add_all adds every command to the bot and localizes them from the catalogs.
 pub fn add_all(mut bot veyfert.Client, app &App) {
 	install_defaults(mut bot, app)
+	bot.commands.use(AbuseGuard{
+		app: app
+	})
 	bot.commands.add(About{
 		app: app
 	})
@@ -100,9 +103,12 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 5, time.minute)
 	})
-	bot.commands.add(LaneCheckCommand{
-		app: app
-	})
+	// Lane Check stays off until Riot has audited it (docs/riot-policy.md).
+	if app.lane_check {
+		bot.commands.add(LaneCheckCommand{
+			app: app
+		})
+	}
 	bot.commands.add(GraphCommand{
 		app: app
 		lp:  GraphLp{

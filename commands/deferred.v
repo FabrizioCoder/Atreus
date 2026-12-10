@@ -5,6 +5,7 @@ import input
 import json2
 import obs
 import riot
+import sync
 import time
 import veyfert
 
@@ -12,6 +13,49 @@ import veyfert
 // answers with what it returns, so a late or failed Work can never leave the interaction
 // unanswered or answer it twice.
 pub type Work = fn (tr i18n.Translator) !veyfert.MessageOptions
+
+// InFlight counts the deferred commands still working, so a shutdown (#61) can let them answer
+// before the process exits.
+@[heap]
+pub struct InFlight {
+mut:
+	mu    &sync.Mutex = sync.new_mutex()
+	count int
+}
+
+pub fn new_in_flight() &InFlight {
+	return &InFlight{}
+}
+
+fn (f &InFlight) add(n int) {
+	mut s := unsafe { f }
+	s.mu.lock()
+	s.count += n
+	s.mu.unlock()
+}
+
+// running is how many deferred commands have not answered yet.
+pub fn (f &InFlight) running() int {
+	mut s := unsafe { f }
+	s.mu.lock()
+	defer {
+		s.mu.unlock()
+	}
+	return s.count
+}
+
+// drain waits until no deferred command is running, or `limit` passes; true when they all
+// answered.
+pub fn (f &InFlight) drain(limit time.Duration) bool {
+	deadline := time.now().add(limit)
+	for f.running() > 0 {
+		if time.now() > deadline {
+			return false
+		}
+		time.sleep(100 * time.millisecond)
+	}
+	return true
+}
 
 // Deadlines of a deferred command (#10). Discord needs an answer in 3 seconds, so the command
 // defers at once; after `soft` the user sees that it is taking longer, and after `hard` the
@@ -33,6 +77,10 @@ struct Outcome {
 // answers through it.
 pub fn (a &App) deferred(mut ctx veyfert.CommandContext, name string, ephemeral bool, work Work) ! {
 	start := time.now()
+	a.in_flight.add(1)
+	defer {
+		a.in_flight.add(-1)
+	}
 	info := info_of(ctx)
 	tr := a.translator(info)
 	rid := obs.request_id()

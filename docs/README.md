@@ -15,7 +15,11 @@ Start with the [architecture overview](architecture.md); every other page links 
 | [stats.md](stats.md) | Our own statistics: the crawler, the stored rows, aggregates, minimum samples and the stats commands |
 | [cache.md](cache.md) | The shared Discord cache in Redis, what it holds and its memory per type |
 | [toolchain.md](toolchain.md) | The pinned V and veyfert versions, setting up a machine, the upgrade procedure |
-| [security.md](security.md) | Secrets handling, log redaction, key rotation, leaked-secret response |
+| [security.md](security.md) | Secrets handling, log redaction, key rotation, leaked-secret response, threat model, dependency review |
+| [operations.md](operations.md) | Development stack, production layout, health and shutdown, metrics and dashboard, backups, restore drill, migration rollback |
+| [performance.md](performance.md) | SLOs, the load test and its latest numbers, capacity notes |
+| [riot-policy.md](riot-policy.md) | Riot's policies against every feature, with a decision for each (draft for the owner) |
+| [launch.md](launch.md) | The Riot registration update and the checklist before the public invite |
 | [style.md](style.md) | How to write docs, code comments and user-facing text |
 | [adr/](adr/README.md) | Architecture decision records |
 | [adr/0001-gateway-with-sharding.md](adr/0001-gateway-with-sharding.md) | ADR-001: the sharded gateway and the HTTP fallback trigger |

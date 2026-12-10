@@ -75,7 +75,12 @@ fn run() ! {
 	riot_client := riot.client_from_env(mut redis, log, metrics)!
 	// Server names for the cards that show them (/leaderboard), over Discord's REST API.
 	mut names := commands.new_discord_outbox(token.reveal())
+	// Abuse controls (#64): cooldown scale, per-server budget and blocklists.
+	limits := commands.parse_limits(config.get_or('COOLDOWN_SCALE', ''), config.int_or('GUILD_COMMANDS_PER_MINUTE',
+		120)!, config.get_or('BLOCKED_USER_IDS', ''), config.get_or('BLOCKED_GUILD_IDS', ''))!
 	app := &commands.App{
+		lane_check:     config.bool_or('LANE_CHECK', false)!
+		limits:         limits
 		version:        manifest.version
 		website:        config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
 		log:            log
@@ -165,6 +170,12 @@ fn run() ! {
 		bot.stop()
 	}()
 	bot.run()!
+	// The gateway is closed, so no new command arrives; let the running ones answer (#61).
+	if !app.in_flight.drain(25 * time.second) {
+		log.warn('shutdown left commands unanswered', {
+			'running': json2.Any(app.in_flight.running())
+		})
+	}
 	stop_saving.close()
 	// stop() left the sessions resumable: save them for the next start.
 	sessions.save(edge.current_total(bot), bot.sessions()) or {
