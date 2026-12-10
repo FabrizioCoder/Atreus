@@ -12,7 +12,7 @@ Start with the [architecture overview](architecture.md); every other page links 
 | [adr/](adr/README.md) | Architecture decision records |
 | [adr/0001-gateway-with-sharding.md](adr/0001-gateway-with-sharding.md) | ADR-001: the sharded gateway and the HTTP fallback trigger |
 | [adr/0002-postgresql-and-redis.md](adr/0002-postgresql-and-redis.md) | ADR-002: PostgreSQL, Redis and the storage interfaces |
-| [spikes/0001-wss-tls-stability.md](spikes/0001-wss-tls-stability.md) | The 24-hour wss/TLS soak and the mitigation it chose |
+| [spikes/0001-wss-tls-stability.md](spikes/0001-wss-tls-stability.md) | The wss/TLS soak (13 hours, three shard setups) and the mitigation it chose |
 
 Outside `docs/`: [README](../README.md), [CONTRIBUTING](../CONTRIBUTING.md),
 [SECURITY](../SECURITY.md) and the [issue and PR templates](../.github/).
