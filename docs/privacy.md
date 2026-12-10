@@ -13,10 +13,10 @@ users the same summary.
 | Open `/link` challenge | `link_challenges` | 20 minutes; the retention job removes expired ones |
 | Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |
 | LP snapshots of tracked accounts | `lp_snapshots` | 400 days |
-| Match statistics | `matches`, `match_participants` | 365 days after the game |
+| Match statistics of tracked players: the match, and each tracked player's champion, role, result, KDA, CS, gold, damage and vision (not the other players) | `matches`, `match_participants` | 365 days after the game |
 | Background jobs | `jobs` | 7 days after they finish |
 | Server alert feeds (`/alerts`): channel, region, language, who set it up | `channel_feeds` | Until turned off or the server removes Atreus |
-| Tracked accounts (`/track`): PUUID, region, Riot ID, polling state; which channels follow them and who set it up | `tracked_accounts`, `subscriptions` | Until no channel follows the account, or its linked owner deletes their data |
+| Tracked accounts (`/track`): PUUID, region, Riot ID, polling state, the game they are in (champion, queue, start); which channels follow them and who set it up | `tracked_accounts`, `subscriptions` | Until no channel follows the account, or its linked owner deletes their data |
 | What each feed posted: item and message ID | `feed_posts` | 90 days |
 | Rank roles setup (`/rankroles`): queue, lowest tier, the role IDs Atreus created, who set it up | `rank_roles` | Until turned off or the server removes Atreus |
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |

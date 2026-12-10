@@ -28,6 +28,10 @@ pub mut:
 	next_check    time.Time
 	active_at     time.Time // the last time a game was seen; zero: never
 	game_id       i64       // the live game while in_game
+	// What the spectator API said about that game, for the live panel (#47).
+	game_queue    int
+	game_champion int
+	game_start    time.Time // zero while the game loads
 }
 
 pub struct Subscription {
@@ -49,6 +53,8 @@ mut:
 	untrack(guild_id u64, channel_id u64, puuid string) !bool
 	subscriptions(puuid string) ![]Subscription
 	guild_subscriptions(guild_id u64) ![]Subscription
+	// guild_tracked lists the accounts a guild follows, each once.
+	guild_tracked(guild_id u64) ![]TrackedAccount
 	// guild_accounts counts the accounts a guild follows, for its quota (#52).
 	guild_accounts(guild_id u64) !int
 	// tracked_among keeps the PUUIDs that are in the registry.
@@ -128,6 +134,25 @@ pub fn (mut m MemoryTracking) guild_subscriptions(guild_id u64) ![]Subscription 
 	}
 	mut out := m.subs.filter(it.guild_id == guild_id)
 	out.sort_with_compare(compare_subs)
+	return out
+}
+
+pub fn (mut m MemoryTracking) guild_tracked(guild_id u64) ![]TrackedAccount {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	mut seen := map[string]bool{}
+	mut out := []TrackedAccount{}
+	for s in m.subs {
+		if s.guild_id == guild_id && !seen[s.puuid] {
+			seen[s.puuid] = true
+			if a := m.accounts[s.puuid] {
+				out << a
+			}
+		}
+	}
+	out.sort(a.puuid < b.puuid)
 	return out
 }
 
@@ -294,6 +319,12 @@ pub fn (mut p PgTracking) tracked_among(puuids []string) ![]string {
 	return puuids.filter(it in found)
 }
 
+pub fn (mut p PgTracking) guild_tracked(guild_id u64) ![]TrackedAccount {
+	return p.db.query('SELECT t.puuid, t.platform, t.game_name, t.tag_line, t.tier, t.last_match_id, coalesce(extract(epoch FROM t.last_checked_at)::bigint, 0), extract(epoch FROM t.next_check_at)::bigint, coalesce(extract(epoch FROM t.active_at)::bigint, 0), t.game_id, t.game_queue, t.game_champion, coalesce(extract(epoch FROM t.game_start)::bigint, 0) FROM tracked_accounts t WHERE t.puuid IN (SELECT puuid FROM subscriptions WHERE guild_id = $1) ORDER BY t.puuid',
+		guild_id.str())!.map(tracked_of(it))
+}
+
+// tracked_of reads the columns of every query that lists tracked accounts, in this order.
 fn tracked_of(row pg.Row) TrackedAccount {
 	return TrackedAccount{
 		puuid:         col(row, 0)
@@ -306,6 +337,9 @@ fn tracked_of(row pg.Row) TrackedAccount {
 		next_check:    from_epoch(col(row, 7))
 		active_at:     epoch_or_zero(col(row, 8))
 		game_id:       col(row, 9).i64()
+		game_queue:    col(row, 10).int()
+		game_champion: col(row, 11).int()
+		game_start:    epoch_or_zero(col(row, 12))
 	}
 }
 
@@ -319,7 +353,7 @@ fn epoch_or_null(t time.Time) string {
 }
 
 pub fn (mut p PgTracking) account(puuid string) !(TrackedAccount, bool) {
-	rows := p.db.query('SELECT puuid, platform, game_name, tag_line, tier, last_match_id, coalesce(extract(epoch FROM last_checked_at)::bigint, 0), extract(epoch FROM next_check_at)::bigint, coalesce(extract(epoch FROM active_at)::bigint, 0), game_id FROM tracked_accounts WHERE puuid = $1',
+	rows := p.db.query('SELECT t.puuid, t.platform, t.game_name, t.tag_line, t.tier, t.last_match_id, coalesce(extract(epoch FROM t.last_checked_at)::bigint, 0), extract(epoch FROM t.next_check_at)::bigint, coalesce(extract(epoch FROM t.active_at)::bigint, 0), t.game_id, t.game_queue, t.game_champion, coalesce(extract(epoch FROM t.game_start)::bigint, 0) FROM tracked_accounts t WHERE t.puuid = $1',
 		puuid)!
 	if rows.len == 0 {
 		return TrackedAccount{}, false
@@ -330,7 +364,7 @@ pub fn (mut p PgTracking) account(puuid string) !(TrackedAccount, bool) {
 pub fn (mut p PgTracking) claim_due(now time.Time, limit int, lease time.Duration) ![]TrackedAccount {
 	// The lease moves next_check_at; RETURNING reads the old value from `due`, so the caller
 	// sees when the account was due.
-	return p.db.query('WITH due AS (SELECT puuid, next_check_at FROM tracked_accounts WHERE next_check_at <= to_timestamp($1) ORDER BY next_check_at, puuid LIMIT $2 FOR UPDATE SKIP LOCKED) UPDATE tracked_accounts t SET next_check_at = to_timestamp($1) + make_interval(secs => $3::double precision / 1000) FROM due WHERE t.puuid = due.puuid RETURNING t.puuid, t.platform, t.game_name, t.tag_line, t.tier, t.last_match_id, coalesce(extract(epoch FROM t.last_checked_at)::bigint, 0), extract(epoch FROM due.next_check_at)::bigint, coalesce(extract(epoch FROM t.active_at)::bigint, 0), t.game_id',
+	return p.db.query('WITH due AS (SELECT puuid, next_check_at FROM tracked_accounts WHERE next_check_at <= to_timestamp($1) ORDER BY next_check_at, puuid LIMIT $2 FOR UPDATE SKIP LOCKED) UPDATE tracked_accounts t SET next_check_at = to_timestamp($1) + make_interval(secs => $3::double precision / 1000) FROM due WHERE t.puuid = due.puuid RETURNING t.puuid, t.platform, t.game_name, t.tag_line, t.tier, t.last_match_id, coalesce(extract(epoch FROM t.last_checked_at)::bigint, 0), extract(epoch FROM due.next_check_at)::bigint, coalesce(extract(epoch FROM t.active_at)::bigint, 0), t.game_id, t.game_queue, t.game_champion, coalesce(extract(epoch FROM t.game_start)::bigint, 0)',
 		epoch(now), limit.str(), lease.milliseconds().str())!.map(tracked_of(it)).sorted_with_compare(fn (a &TrackedAccount, b &TrackedAccount) int {
 		if a.next_check != b.next_check {
 			return if a.next_check < b.next_check { -1 } else { 1 }
@@ -340,9 +374,10 @@ pub fn (mut p PgTracking) claim_due(now time.Time, limit int, lease time.Duratio
 }
 
 pub fn (mut p PgTracking) save(a TrackedAccount) ! {
-	p.db.exec('UPDATE tracked_accounts SET tier = $2, last_match_id = NULLIF($3, $8), last_checked_at = to_timestamp(NULLIF($4, $8)::bigint), next_check_at = to_timestamp($5), active_at = to_timestamp(NULLIF($6, $8)::bigint), game_id = $7 WHERE puuid = $1',
+	p.db.exec('UPDATE tracked_accounts SET tier = $2, last_match_id = NULLIF($3, $8), last_checked_at = to_timestamp(NULLIF($4, $8)::bigint), next_check_at = to_timestamp($5), active_at = to_timestamp(NULLIF($6, $8)::bigint), game_id = $7, game_queue = $9, game_champion = $10, game_start = to_timestamp(NULLIF($11, $8)::bigint) WHERE puuid = $1',
 		a.puuid, a.tier, a.last_match_id, epoch_or_null(a.last_checked), epoch(a.next_check),
-		epoch_or_null(a.active_at), a.game_id.str(), '')!
+		epoch_or_null(a.active_at), a.game_id.str(), '', a.game_queue.str(), a.game_champion.str(),
+		epoch_or_null(a.game_start))!
 }
 
 pub fn (mut p PgTracking) tier_counts() !map[string]int {

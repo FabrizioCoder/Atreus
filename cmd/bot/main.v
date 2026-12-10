@@ -86,6 +86,7 @@ fn run() ! {
 		snapshots:      store.new_pg_snapshots(db)
 		feeds:          store.new_pg_feeds(db)
 		tracking:       store.new_pg_tracking(db)
+		matches:        store.new_pg_matches(db)
 		tracking_quota: config.int_or('TRACKING_QUOTA', 25)!
 		riot:           riot_client
 		renderer:       renderer

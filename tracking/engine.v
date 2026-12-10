@@ -55,10 +55,20 @@ pub fn (p Policy) dormant_every(idle time.Duration) time.Duration {
 // Source is what the engine asks Riot. RiotSource is the real one; the simulation scripts one.
 pub interface Source {
 mut:
-	active_game(platform string, puuid string) !(i64, bool)
+	active_game(platform string, puuid string) !(LiveGame, bool)
 	match_ids(platform string, puuid string, count int) ![]string
 	match_by_id(id string) !riot.Match
 	league_entries(platform string, puuid string) ![]riot.LeagueEntry
+}
+
+// LiveGame is what the spectator API says about a player's game. The registry keeps it for the
+// live panel (#47), which so asks Riot nothing.
+pub struct LiveGame {
+pub:
+	id       i64
+	queue    int
+	start    time.Time // zero while the game loads
+	champion int
 }
 
 // RiotSource calls Riot through a client of the tracking class (#60).
@@ -77,9 +87,27 @@ fn platform(s string) !riot.Platform {
 	return riot.parse_platform(s) or { return error('unknown platform `${s}`') }
 }
 
-pub fn (mut s RiotSource) active_game(p string, puuid string) !(i64, bool) {
+pub fn (mut s RiotSource) active_game(p string, puuid string) !(LiveGame, bool) {
 	g, ok := s.client.active_game(platform(p)!, puuid)!
-	return g.game_id, ok
+	if !ok {
+		return LiveGame{}, false
+	}
+	mut champion := 0
+	for player in g.participants {
+		if player.puuid == puuid {
+			champion = player.champion_id
+		}
+	}
+	return LiveGame{
+		id:       g.game_id
+		queue:    g.game_queue_config_id
+		start:    if g.game_start_time > 0 {
+			time.unix_milli(g.game_start_time)
+		} else {
+			time.Time{}
+		}
+		champion: champion
+	}, true
 }
 
 pub fn (mut s RiotSource) match_ids(p string, puuid string, count int) ![]string {
@@ -158,6 +186,8 @@ pub:
 		return 1.0
 	}
 	batch    int = 200 // accounts claimed per round
+	// matches keeps the games handled (#47, #48).
+	matches store.Matches = store.new_memory_matches()
 }
 
 @[heap]
@@ -246,7 +276,7 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 			game, playing := e.source.active_game(a.platform, a.puuid)!
 			if playing {
 				a.tier = store.tier_in_game
-				a.game_id = game
+				a = in_game(a, game)
 				a.active_at = now
 				a.next_check = e.after(p.in_game_every, a.puuid, a.platform)
 			} else if a.tier == store.tier_in_game {
@@ -263,7 +293,7 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 			fresh := e.new_matches(mut a)!
 			if fresh > 0 || now - a.active_at > p.ended_for {
 				a.tier = store.tier_active
-				a.game_id = 0
+				a = in_game(a, LiveGame{})
 				a.next_check = e.after(p.active_every, a.puuid, a.platform)
 			} else {
 				a.next_check = e.after(p.ended_every, a.puuid, a.platform)
@@ -277,7 +307,7 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 			game, playing := e.source.active_game(a.platform, a.puuid)!
 			if playing {
 				a.tier = store.tier_in_game
-				a.game_id = game
+				a = in_game(a, game)
 				a.active_at = now
 				a.next_check = e.after(p.in_game_every, a.puuid, a.platform)
 			} else if fresh > 0 {
@@ -291,6 +321,17 @@ pub fn (mut e Engine) poll(account store.TrackedAccount) !store.TrackedAccount {
 		}
 	}
 	return a
+}
+
+// in_game records the game an account is in; an empty LiveGame clears it.
+fn in_game(a store.TrackedAccount, g LiveGame) store.TrackedAccount {
+	return store.TrackedAccount{
+		...a
+		game_id:       g.id
+		game_queue:    g.queue
+		game_champion: g.champion
+		game_start:    g.start
+	}
 }
 
 // new_matches reads the latest match IDs, queues a job for each one newer than the last seen
@@ -334,7 +375,9 @@ pub fn (mut e Engine) handle_match(job store.Job) ! {
 	})
 	platform_id := m.info.platform_id.to_lower()
 	mut reg := e.registry
-	for puuid in reg.tracked_among(m.metadata.participants)! {
+	tracked := reg.tracked_among(m.metadata.participants)!
+	e.store_match(m, platform_id, tracked)!
+	for puuid in tracked {
 		mut before := Standing{}
 		mut after := Standing{}
 		if queue != '' {
@@ -362,6 +405,47 @@ pub fn (mut e Engine) handle_match(job store.Job) ! {
 			})!
 		}
 	}
+}
+
+// store_match keeps the match and its tracked players' rows for the live panel and the recaps.
+// A remake is not stored: it counts for nothing.
+fn (mut e Engine) store_match(m riot.Match, platform_id string, tracked []string) ! {
+	if m.info.remake() || tracked.len == 0 {
+		return
+	}
+	mut rows := []store.PlayerGame{}
+	for p in m.info.participants {
+		if p.puuid in tracked {
+			rows << store.PlayerGame{
+				match_id:    m.metadata.match_id
+				puuid:       p.puuid
+				team_id:     p.team_id
+				champion_id: p.champion_id
+				position:    p.team_position
+				win:         p.win
+				kills:       p.kills
+				deaths:      p.deaths
+				assists:     p.assists
+				cs:          p.total_minions_killed + p.neutral_minions_killed
+				gold:        p.gold_earned
+				damage:      p.total_damage_dealt_to_champions
+				vision:      p.vision_score
+			}
+		}
+	}
+	mut ms := e.matches
+	ms.save(store.StoredMatch{
+		match_id:   m.metadata.match_id
+		platform:   platform_id
+		queue_id:   m.info.queue_id
+		game_start: time.unix_milli(m.info.game_start_timestamp)
+		duration_s: if m.info.game_duration > 0 {
+			int(m.info.game_duration)
+		} else {
+			int((m.info.game_end_timestamp - m.info.game_start_timestamp) / 1000)
+		}
+		patch:      m.info.patch()
+	}, rows)!
 }
 
 // record_ranks reads a player's ranked standings and records them as snapshots; it returns the

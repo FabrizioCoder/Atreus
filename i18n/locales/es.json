@@ -493,7 +493,7 @@
 	"status.tab": "Estado",
 	"status.refresh": "Actualizar",
 	"cmd.alerts.name": "alertas",
-	"cmd.alerts.description": "Publicaciones automáticas: estado de Riot, notas del parche, rotación, clasificación",
+	"cmd.alerts.description": "Publicaciones automáticas: estado de Riot, notas del parche, rotación, clasificación, panel en vivo",
 	"cmd.alerts.opt.feed.name": "tipo",
 	"cmd.alerts.opt.feed.description": "Qué publicaciones; si lo dejas vacío, las ves todas",
 	"cmd.alerts.opt.feed.choice.status": "Estado de Riot",
@@ -855,5 +855,37 @@
 	"rankup.summary.placement": "**{riot_id}** se clasificó en **{rank}** en {queue}.",
 	"rankup.summary.peak": "**{riot_id}** marcó un nuevo récord: **{rank} {lp} LP** en {queue}.",
 	"rankup.summary.demotion": "**{riot_id}** bajó a **{rank}** en {queue}.",
-	"track.quota": "Este servidor ya sigue a {quota} jugadores, el máximo. Deja de seguir a uno con `/seguir riot_id quitar` para hacer sitio."
+	"track.quota": "Este servidor ya sigue a {quota} jugadores, el máximo. Deja de seguir a uno con `/seguir riot_id quitar` para hacer sitio.",
+	"cmd.alerts.opt.feed.choice.live": "Panel en vivo",
+	"alerts.kind.live": "Panel en vivo",
+	"alerts.hello.live": "Atreus mantendrá un panel en vivo en este canal: quién juega ahora y los últimos resultados.",
+	"panel.updated": "Actualizado {time} UTC",
+	"panel.playing": {
+		"one": "{count} jugando ahora",
+		"other": "{count} jugando ahora"
+	},
+	"panel.nobody": "Nadie juega ahora",
+	"panel.more": {
+		"one": "+{count} partida más",
+		"other": "+{count} partidas más"
+	},
+	"panel.duo": "dúo",
+	"panel.together": "{n} juntos",
+	"panel.recent": "Hace poco",
+	"panel.no_recent": "Nadie terminó una partida en las últimas 24 horas",
+	"panel.win": "Victoria",
+	"panel.loss": "Derrota",
+	"panel.trace": {
+		"one": "Se actualiza solo · {count} cuenta seguida",
+		"other": "Se actualiza solo · {count} cuentas seguidas"
+	},
+	"panel.summary.playing": {
+		"one": "**{count}** jugando ahora · actualizado {time}",
+		"other": "**{count}** jugando ahora · actualizado {time}"
+	},
+	"panel.summary.nobody": "Nadie juega ahora · actualizado {time}",
+	"panel.alt": {
+		"one": "Panel en vivo: {count} jugador en partida y los últimos resultados",
+		"other": "Panel en vivo: {count} jugadores en partida y los últimos resultados"
+	}
 }

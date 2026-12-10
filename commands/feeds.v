@@ -155,6 +155,10 @@ pub fn (mut p FeedPoster) round(now time.Time) FeedReport {
 		p.app.log.warn('leaderboard feeds failed', obs.err_fields(err))
 		report.failed++
 	}
+	p.panel_round(now, mut report) or {
+		p.app.log.warn('live panels failed', obs.err_fields(err))
+		report.failed++
+	}
 	return report
 }
 

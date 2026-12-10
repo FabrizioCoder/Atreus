@@ -116,9 +116,27 @@ then in English, so suggestions never wait on the network.
 
 `/alerts` (Manage Server) picks one channel per kind of automatic post: `status` (incidents
 and maintenance of a region), `patchnotes` (patch day), `rotation` (every Tuesday) and
-`leaderboard` (posted at once, then the same message edited every Monday at 09:00 UTC). The
-channel is proven with a short notice, as `/settings` does. The worker posts them
+`leaderboard` (posted at once, then the same message edited every Monday at 09:00 UTC) and
+`live` (the live panel, below). The channel is proven with a short notice, as `/settings` does. The worker posts them
 ([architecture.md](architecture.md)); the bot only stores the choice in `channel_feeds`.
+
+### Live panel
+
+The `live` feed keeps one message per server
+([#47](https://github.com/FabrizioCoder/Atreus/issues/47)):
+
+- **Playing now:** who is in a game, longest running first, with the champion, queue and game
+  time. A member's linked accounts are one person, named after their primary account; players
+  in the same game share a row (`Ana · Beto`, `Flex · duo`). Rows of linked members are
+  outlined. Three games fit; the rest are counted (`+2 more games`).
+- **Recently:** the games tracked players finished in the last 24 hours, with the rank after
+  the game and the LP it moved, from the LP snapshots.
+- **Cost:** the panel asks Riot nothing. It reads what tracking stored: the live game of each
+  account and the games it handled. A game shows up once tracking sees it (every 3 minutes in
+  game, longer while the budget guard stretches polling). The worker checks the panel every
+  feed round (2 minutes) and edits the message only when what it shows changed, or after
+  half an hour, so the "updated" time shows it is alive.
+- A deleted panel message is posted again.
 
 ## Tracking and match alerts
 

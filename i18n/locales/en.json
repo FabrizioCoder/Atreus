@@ -493,7 +493,7 @@
 	"status.tab": "Status",
 	"status.refresh": "Refresh",
 	"cmd.alerts.name": "alerts",
-	"cmd.alerts.description": "Automatic posts: Riot status, patch notes, free rotation, leaderboard",
+	"cmd.alerts.description": "Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel",
 	"cmd.alerts.opt.feed.name": "feed",
 	"cmd.alerts.opt.feed.description": "Which posts; leave out to see them all",
 	"cmd.alerts.opt.feed.choice.status": "Riot status",
@@ -855,5 +855,37 @@
 	"rankup.summary.placement": "**{riot_id}** placed in **{rank}** in {queue}.",
 	"rankup.summary.peak": "**{riot_id}** hit a new high: **{rank} {lp} LP** in {queue}.",
 	"rankup.summary.demotion": "**{riot_id}** dropped to **{rank}** in {queue}.",
-	"track.quota": "This server already follows {quota} players, the most it can. Stop following one with `/track riot_id off` to make room."
+	"track.quota": "This server already follows {quota} players, the most it can. Stop following one with `/track riot_id off` to make room.",
+	"cmd.alerts.opt.feed.choice.live": "Live panel",
+	"alerts.kind.live": "Live panel",
+	"alerts.hello.live": "Atreus will keep a live panel in this channel: who is playing now and the latest results.",
+	"panel.updated": "Updated {time} UTC",
+	"panel.playing": {
+		"one": "{count} playing now",
+		"other": "{count} playing now"
+	},
+	"panel.nobody": "Nobody is playing now",
+	"panel.more": {
+		"one": "+{count} more game",
+		"other": "+{count} more games"
+	},
+	"panel.duo": "duo",
+	"panel.together": "{n} together",
+	"panel.recent": "Recently",
+	"panel.no_recent": "Nobody finished a game in the last 24 hours",
+	"panel.win": "Victory",
+	"panel.loss": "Defeat",
+	"panel.trace": {
+		"one": "Updates by itself · {count} account followed",
+		"other": "Updates by itself · {count} accounts followed"
+	},
+	"panel.summary.playing": {
+		"one": "**{count}** playing now · updated {time}",
+		"other": "**{count}** playing now · updated {time}"
+	},
+	"panel.summary.nobody": "Nobody is playing now · updated {time}",
+	"panel.alt": {
+		"one": "Live panel: {count} player in game and the latest results",
+		"other": "Live panel: {count} players in game and the latest results"
+	}
 }

@@ -12,6 +12,7 @@ mut:
 	registry &store.MemoryTracking
 	snaps    &store.MemorySnapshots
 	queue    &store.MemoryJobs
+	matches  &store.MemoryMatches
 	engine   &Engine
 }
 
@@ -27,13 +28,15 @@ fn rig() Rig {
 	mut snaps := store.new_memory_snapshots()
 	mut queue := store.new_memory_jobs()
 	queue.now = now
-	engine := new_engine(registry, snaps, queue, world, now: now)
+	matches := store.new_memory_matches()
+	engine := new_engine(registry, snaps, queue, world, now: now, matches: matches)
 	return Rig{
 		clock:    clock
 		world:    world
 		registry: registry
 		snaps:    snaps
 		queue:    queue
+		matches:  matches
 		engine:   engine
 	}
 }
@@ -108,10 +111,17 @@ fn test_tiers_follow_a_game() {
 	r.run(t0.add(15 * time.minute), 15 * time.second)
 	a = r.account('a')
 	assert a.tier == store.tier_in_game && a.game_id == 2
+	// The live panel reads the game from the registry.
+	assert a.game_queue == 420 && a.game_start == t0.add(10 * time.minute)
 	// The game ends; the match is listed 90 s later and the next check finds it.
 	r.run(t0.add(45 * time.minute), 15 * time.second)
 	a = r.account('a')
 	assert a.tier == store.tier_active && a.last_match_id == 'LA1_2' && a.game_id == 0
+	assert a.game_queue == 0 && a.game_start.unix() <= 0
+	// The match is stored with the tracked player's row only.
+	played := r.matches.recent(['a', 'stranger-2-1'], t0, 10)!
+	assert played.len == 1 && played[0].player.puuid == 'a' && played[0].game.match_id == 'LA1_2'
+	assert played[0].player.win && played[0].game.duration_s == 30 * 60
 	assert r.world.fetched == {
 		'LA1_2': 1
 	}

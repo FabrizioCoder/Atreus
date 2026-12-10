@@ -901,3 +901,153 @@ fn test_rank_roles() ! {
 	assert api.roles.len == 0
 	assert s.app.sync_rank_role(tracking.Notice{ ...n, puuid: 'caro' })! == ''
 }
+
+fn test_live_panel() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut t := s.app.tracking
+	mut acc := s.app.accounts
+	mut snaps := s.app.snapshots
+	mut ms := s.app.matches
+	now := time.parse('2026-12-09 21:42:10')!
+	for p in [['ana', 'Ana'], ['smurf', 'Smurf'], ['beto', 'Beto'], ['caro', 'Caro'], ['dani',
+		'Dani']] {
+		t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: p[0], created_by: 1 },
+			store.TrackedAccount{ puuid: p[0], platform: 'kr', game_name: p[1], tag_line: 'KR1' })!
+	}
+	// Ana linked both accounts: her smurf goes by her primary account's name.
+	acc.link(store.LinkedAccount{ discord_id: 5, puuid: 'ana', platform: 'kr', game_name: 'Ana', tag_line: 'KR1' })!
+	acc.link(store.LinkedAccount{ discord_id: 5, puuid: 'smurf', platform: 'kr', game_name: 'Smurf', tag_line: 'KR1' })!
+	play := fn [mut t] (puuid string, game i64, queue int, champion int, start time.Time) ! {
+		a, _ := t.account(puuid)!
+		t.save(store.TrackedAccount{
+			...a
+			tier:          store.tier_in_game
+			game_id:       game
+			game_queue:    queue
+			game_champion: champion
+			game_start:    start
+		})!
+	}
+	play('smurf', 77, 440, 103, now.add(-(12 * time.minute + 40 * time.second)))!
+	play('beto', 77, 440, 64, now.add(-(12 * time.minute + 40 * time.second)))!
+	play('caro', 78, 420, 222, now.add(-27 * time.minute))!
+	play('dani', 79, 420, 1, time.Time{})! // still loading
+	// Ana won a ranked game an hour ago; Beto lost an ARAM.
+	end := now.add(-time.hour)
+	ms.save(store.StoredMatch{
+		match_id:   'KR_1'
+		platform:   'kr'
+		queue_id:   420
+		game_start: end.add(-30 * time.minute)
+		duration_s: 1800
+	}, [store.PlayerGame{ match_id: 'KR_1', puuid: 'ana', champion_id: 103, win: true }])!
+	ms.save(store.StoredMatch{
+		match_id:   'KR_2'
+		platform:   'kr'
+		queue_id:   450
+		game_start: end.add(-50 * time.minute)
+		duration_s: 1200
+	}, [store.PlayerGame{ match_id: 'KR_2', puuid: 'beto', champion_id: 64 }])!
+	// An old game is left out.
+	ms.save(store.StoredMatch{
+		match_id:   'KR_0'
+		platform:   'kr'
+		queue_id:   420
+		game_start: now.add(-30 * time.hour)
+		duration_s: 1800
+	}, [store.PlayerGame{ match_id: 'KR_0', puuid: 'caro', champion_id: 1 }])!
+	for at, lp in {
+		'-2h': 47
+		'+1m': 67
+	} {
+		snaps.record(store.LpSnapshot{
+			puuid:    'ana'
+			queue:    riot.queue_solo
+			taken_at: if at == '-2h' { end.add(-time.hour) } else { end.add(time.minute) }
+			tier:     'EMERALD'
+			division: 'II'
+			lp:       lp
+			wins:     if at == '-2h' { 10 } else { 11 }
+			losses:   9
+		})!
+	}
+	en := i18n.new(i18n.english)
+	panel := s.app.live_panel(1, now, en)!
+	c := panel.card
+	assert c.title == '4 playing now', 'people, not games: the smurf and Beto play together'
+	assert c.updated == 'Updated 21:42 UTC'
+	assert c.playing.map(it.names) == ['Caro', 'Ana · Beto', 'Dani'], 'longest running first'
+	assert c.playing[0].elapsed == '27:00' && c.playing[0].queue == 'Solo/Duo'
+	assert c.playing[1].elapsed == '12:40' && c.playing[1].queue == 'Flex · duo'
+	assert c.playing[1].member && !c.playing[0].member, 'a linked member is outlined'
+	assert c.playing[2].elapsed == '', 'a game still loading has no time'
+	assert c.more == ''
+	assert c.recent.len == 2
+	assert c.recent[0].name == 'Ana' && c.recent[0].detail == 'Victory · Emerald II 67 LP'
+	assert c.recent[0].change == '+20' && c.recent[0].up
+	assert c.recent[1].name == 'Beto' && c.recent[1].detail == 'Defeat · ARAM'
+	assert c.recent[1].change == ''
+	assert c.trace == 'Updates by itself · 5 accounts followed'
+	assert panel.summary == '**4** playing now · updated <t:${now.unix()}:R>'
+	assert s.app.live_panel(1, now.add(5 * time.second), en)!.version == panel.version, 'the same minute'
+
+	// The feed: posted once, edited while the game times move, left alone when nothing changes.
+	mut feeds := s.app.feeds
+	feeds.set_feed(store.ChannelFeed{
+		guild_id:   1
+		kind:       store.feed_live
+		channel_id: 10
+		platform:   'kr'
+		locale:     'en-US'
+	})!
+	mut out := &FakeOutbox{}
+	mut p := new_feed_poster(s.app, out)
+	assert p.round(now).posted == 1
+	assert p.round(now.add(5 * time.second)) == FeedReport{}, 'nothing changed'
+	assert p.round(now.add(2 * time.minute)).edited == 1, 'the game times moved'
+	for puuid in ['smurf', 'beto', 'caro', 'dani'] {
+		a, _ := t.account(puuid)!
+		t.save(store.TrackedAccount{ ...a, tier: store.tier_active, game_id: 0 })!
+	}
+	assert p.round(now.add(4 * time.minute)).edited == 1, 'the games ended'
+	quiet := s.app.live_panel(1, now.add(4 * time.minute), en)!
+	assert quiet.card.title == 'Nobody is playing now' && quiet.card.recent.len == 2
+	assert p.round(now.add(10 * time.minute)) == FeedReport{}, 'nothing moves'
+	assert p.round(now.add(20 * time.minute)).edited == 1, 'every half hour it shows it is alive'
+	assert out.sent.len == 4 && out.sent.all(it.message == out.sent[0].message)
+	// A deleted panel is posted again.
+	out.gone = true
+	assert p.round(now.add(21 * time.minute)).failed == 0, 'unchanged: not even tried'
+	assert p.round(now.add(50 * time.minute)).failed == 1
+	out.gone = false
+	assert p.round(now.add(51 * time.minute)).posted == 1
+}
+
+fn test_live_panel_crowd() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut t := s.app.tracking
+	now := time.parse('2026-12-09 21:42:10')!
+	for i in 0 .. 5 {
+		id := 'p${i}'
+		t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: id, created_by: 1 },
+			store.TrackedAccount{ puuid: id, platform: 'kr', game_name: 'P${i}', tag_line: 'KR1' })!
+		a, _ := t.account(id)!
+		t.save(store.TrackedAccount{
+			...a
+			tier:       store.tier_in_game
+			game_id:    i64(100 + i)
+			game_queue: 420
+			game_start: now.add(-(i + 1) * time.minute)
+		})!
+	}
+	c := s.app.live_panel(1, now, i18n.new(i18n.english))!.card
+	assert c.playing.len == 3 && c.more == '+2 more games'
+	assert c.playing.map(it.names) == ['P4', 'P3', 'P2']
+	assert c.title == '5 playing now'
+}

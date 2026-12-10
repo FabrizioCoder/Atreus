@@ -85,15 +85,19 @@ fn (mut w World) count(endpoint string, routing string, puuid string) ! {
 	}
 }
 
-pub fn (mut w World) active_game(platform string, puuid string) !(i64, bool) {
+pub fn (mut w World) active_game(platform string, puuid string) !(LiveGame, bool) {
 	w.count('spectator', 'platform', puuid)!
 	now := w.clock.t
 	for g in w.games[puuid] {
 		if g.start <= now && now < g.end {
-			return g.id, true
+			return LiveGame{
+				id:    g.id
+				queue: g.queue
+				start: g.start
+			}, true
 		}
 	}
-	return 0, false
+	return LiveGame{}, false
 }
 
 pub fn (mut w World) match_ids(platform string, puuid string, count int) ![]string {
@@ -131,6 +135,12 @@ pub fn (mut w World) match_by_id(id string) !riot.Match {
 			game_end_timestamp:   g.end.unix_milli()
 			platform_id:          w.platform.to_upper()
 			queue_id:             g.queue
+			participants:         players.map(riot.Participant{
+				puuid:       it
+				champion_id: 100 + players.index(it)
+				team_id:     if players.index(it) < 5 { 100 } else { 200 }
+				win:         players.index(it) < 5
+			})
 		}
 	}
 }

@@ -36,8 +36,12 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(tables[0], 0).int() == 13
-	// Down one step removes the last migration only (rank roles), then the tracking columns,
-	// then head-to-head (a column), then the feed tables, then the rest.
+	// Down one step removes the last migration only (the live game columns), then rank roles,
+	// then the tracking columns, then head-to-head (a column), then the feed tables, then the
+	// rest.
+	assert migrate_down(mut p, 1)! == 1
+	live := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'tracked_accounts' AND column_name = 'game_champion'")!
+	assert col(live[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	roles := p.query("SELECT count(*) FROM information_schema.tables WHERE table_name = 'rank_roles'")!
 	assert col(roles[0], 0) == '0'
@@ -50,7 +54,7 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_down(mut p, 1)! == 1
 	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(left[0], 0).int() == 10
-	assert migrate_down(mut p, migrations.len)! == migrations.len - 4
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 5
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
 	assert migrate_up(mut p)! == migrations.len
@@ -551,6 +555,9 @@ fn tracking_contract(mut tr Tracking) ! {
 	assert tr.guild_accounts(2)! == 1
 	assert tr.tracked_among(['x', 'b', 'a'])! == ['b', 'a']
 	assert tr.tracked_among([])! == []
+	assert tr.guild_tracked(1)!.map(it.puuid) == ['a', 'b'], 'two channels on one account list it once'
+	assert tr.guild_tracked(2)!.map(it.platform) == ['la1']
+	assert tr.guild_tracked(3)! == []
 	counts := tr.tier_counts()!
 	assert counts[tier_active] == 2 && counts[tier_dormant] == 0
 
@@ -582,10 +589,21 @@ fn tracking_contract(mut tr Tracking) ! {
 		next_check:    t0.add(time.hour)
 		active_at:     t0
 		game_id:       42
+		game_queue:    420
+		game_champion: 103
+		game_start:    t0.add(-5 * time.minute)
 	}
 	tr.save(a)!
 	back, _ := tr.account('a')!
 	assert back.tier == tier_in_game && back.last_match_id == 'LA1_9' && back.game_id == 42
+	assert back.game_queue == 420 && back.game_champion == 103
+	assert back.game_start.unix() == t0.add(-5 * time.minute).unix()
+	assert tr.guild_tracked(1)![0].game_champion == 103, 'the panel reads the live game'
+	// A game still loading has no start.
+	tr.save(TrackedAccount{ ...back, game_start: time.Time{} })!
+	loading, _ := tr.account('a')!
+	assert loading.game_start.unix() <= 0
+	tr.save(back)!
 	assert back.last_checked.unix() == t0.unix() && back.active_at.unix() == t0.unix()
 	assert back.next_check.unix() == t0.add(time.hour).unix()
 	assert tr.tier_counts()![tier_in_game] == 1
@@ -709,4 +727,75 @@ fn test_pg_rank_roles() ! {
 	p.exec('DELETE FROM rank_roles')!
 	mut r := RankRoleStore(new_pg_rank_roles(p))
 	rank_roles_contract(mut r)!
+}
+
+fn matches_contract(mut m Matches) ! {
+	t0 := time.unix(1_765_000_000)
+	early := StoredMatch{
+		match_id:   'LA1_1'
+		platform:   'la1'
+		queue_id:   420
+		game_start: t0
+		duration_s: 1800
+		patch:      '15.24'
+	}
+	// Starts later but ends first.
+	short := StoredMatch{
+		...early
+		match_id:   'LA1_2'
+		queue_id:   440
+		game_start: t0.add(10 * time.minute)
+		duration_s: 900
+	}
+	ana := PlayerGame{
+		match_id:    'LA1_1'
+		puuid:       'ana'
+		team_id:     100
+		champion_id: 103
+		position:    'MIDDLE'
+		win:         true
+		kills:       7
+		deaths:      2
+		assists:     9
+		cs:          210
+		gold:        12000
+		damage:      25000
+		vision:      30
+	}
+	m.save(early, [ana, PlayerGame{ ...ana, puuid: 'bo', win: false, champion_id: 64 }])!
+	m.save(short, [PlayerGame{ ...ana, match_id: 'LA1_2' }])!
+	// Saving again changes nothing; a row missing the first time is added.
+	m.save(early, [PlayerGame{ ...ana, kills: 99 }, PlayerGame{ ...ana, puuid: 'cy' }])!
+
+	got := m.recent(['ana', 'bo', 'nobody'], t0, 10)!
+	assert got.map('${it.game.match_id}/${it.player.puuid}') == ['LA1_1/ana', 'LA1_1/bo', 'LA1_2/ana'], 'the last to end first'
+	first := got[0]
+	assert first.game.platform == 'la1' && first.game.queue_id == 420 && first.game.patch == '15.24'
+	assert first.game.game_start.unix() == t0.unix() && first.game.duration_s == 1800
+	assert first.player.kills == 7, 'the first save stays'
+	assert first.player.win && first.player.champion_id == 103 && first.player.position == 'MIDDLE'
+	assert first.player.cs == 210 && first.player.gold == 12000 && first.player.damage == 25000
+	assert first.player.vision == 30 && first.player.deaths == 2 && first.player.assists == 9
+	assert !got[1].player.win && got[1].player.champion_id == 64
+	assert m.recent(['ana'], t0, 1)!.map(it.game.match_id) == ['LA1_1']
+	// `since` compares with the end of the game.
+	assert m.recent(['ana'], t0.add(26 * time.minute), 10)!.map(it.game.match_id) == ['LA1_1']
+	assert m.recent(['cy'], t0, 10)!.len == 1
+	assert m.recent([], t0, 10)! == []
+}
+
+fn test_memory_matches() ! {
+	mut m := Matches(new_memory_matches())
+	matches_contract(mut m)!
+}
+
+fn test_pg_matches() ! {
+	mut p := pg_for_tests() or { return }
+	defer {
+		p.close()
+	}
+	migrate_up(mut p)!
+	p.exec('DELETE FROM matches')!
+	mut m := Matches(new_pg_matches(p))
+	matches_contract(mut m)!
 }

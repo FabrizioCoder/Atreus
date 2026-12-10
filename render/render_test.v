@@ -416,3 +416,55 @@ fn test_leaderboard_card() ! {
 	}.svg(r).str()
 	assert empty.contains('clasificado todavía')
 }
+
+fn panel_card() LivePanelCard {
+	st := os.getenv('ATREUS_STATIC')
+	sq := fn [st] (c string) string {
+		return if st == '' { '' } else { os.join_path(st, '16.24.1/img/champion/${c}.png') }
+	}
+	return LivePanelCard{
+		channel:      '#en-vivo'
+		updated:      'Actualizado 21:42'
+		title:        '3 jugando ahora'
+		playing_now:  true
+		playing:      [
+			PanelGame{'Sombra Arcana', 'Solo/Dúo', '12:40', sq('Ahri'), true},
+			PanelGame{'Puño Ciego', 'Solo/Dúo', '27:05', sq('LeeSin'), false},
+			PanelGame{'Pólvora · Farol Verde', 'Flex · dúo', '03:18', sq('Jinx'), false},
+		]
+		recent_label: 'Hace poco'
+		recent:       [
+			PanelResult{'Sombra Arcana', 'Victoria · Esmeralda II 67 LP', '+20', true, sq('Thresh')},
+			PanelResult{'Hachazo', 'Derrota · Platino II 12 LP', '-18', false, sq('Darius')},
+			PanelResult{'Cadenas Rotas', 'Victoria · Maestro 287 LP', '+14', true, sq('Lux')},
+		]
+		empty:        'Nadie terminó una partida en las últimas 24 horas'
+		trace:        'Se actualiza solo · 8 cuentas seguidas'
+	}
+}
+
+fn test_live_panel_card() ! {
+	r := renderer()
+	c := panel_card()
+	assert panel_results(3) == 3 && panel_results(1) == 5 && panel_results(0) == 7
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Pólvora · Farol Verde') && text.contains('27:05')
+	assert text.contains('Derrota · Platino II 12 LP') && text.contains(coral)
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_default
+	save('live-panel.png', img)
+	// Nobody playing: a dim dot, and the results move up; no results says so.
+	quiet := LivePanelCard{
+		...c
+		title:       'Nadie juega ahora'
+		playing_now: false
+		playing:     []
+		recent:      []
+	}
+	q := quiet.svg(r).str()
+	assert q.contains('últimas 24 horas') && !q.contains('27:05')
+	assert q.count(coral) == 1, 'only the logo'
+	save('live-panel-quiet.png', quiet.render(r)!)
+}

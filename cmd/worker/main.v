@@ -82,6 +82,7 @@ fn run() ! {
 		feeds:      store.new_pg_feeds(db)
 		snapshots:  store.new_pg_snapshots(db) // the LP change on match alerts
 		tracking:   store.new_pg_tracking(db)
+		matches:    store.new_pg_matches(db) // the live panel's recent games
 		riot:       riot.client_from_env(mut redis, log, metrics)!
 		renderer:   r
 		icons:      syncer
@@ -114,6 +115,7 @@ fn run() ! {
 		log:      log
 		metrics:  metrics
 		batch:    config.int_or('TRACKING_BATCH', 200)!
+		matches:  app.matches
 		slowdown: fn [guard] (platform string) f64 {
 			return guard.slowdown(platform)
 		}

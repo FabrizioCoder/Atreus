@@ -44,6 +44,10 @@ An account idle for weeks is checked every 6 hours, about a third of a call per 
 Every next check gets up to 20% of jitter. Accounts that changed tier at the same moment would
 otherwise stay in step and call Riot in bursts.
 
+While an account is `in_game`, the registry keeps what the spectator API said: the game, its
+queue, its start and the champion. The live panel reads it from there
+([commands.md](commands.md#live-panel)), without calling Riot.
+
 ## Claiming accounts
 
 `next_check_at` is also the lease. A worker claims up to `TRACKING_BATCH` due accounts with
@@ -65,7 +69,9 @@ tracked player in the match, it:
 1. reads the player's ranked standing (ranked queues only) and records it as an LP snapshot;
 2. takes the standing before the game from the last snapshot taken before the game ended. A
    retried job gets the same "before" as the first run;
-3. queues one `notify.match` job per subscribed guild channel. The job's key is guild, channel,
+3. stores the match and the tracked players' rows in `matches` and `match_participants`
+   (remakes are skipped), for the live panel and the recaps;
+4. queues one `notify.match` job per subscribed guild channel. The job's key is guild, channel,
    match and player, so each guild hears about each game once. Its payload is a
    `tracking.Notice`.
 
