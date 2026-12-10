@@ -27,8 +27,11 @@ The commands read the aggregates only: no Riot calls ([commands.md](commands.md#
   read the same player at once), lists its ranked Solo/Duo games since the last one read (a
   week back for a new seed), drops the IDs already stored (`unknown`) and fetches the rest with
   their timelines. A seed is read again after 12 hours.
+- **Fetching.** A seed's new matches are fetched four at a time, each with its timeline, and
+  stored in order.
 - **Pace.** After each step it waits `3600 / STATS_MATCHES_PER_HOUR` seconds for every match
-  it fetched (a minute when nothing was due).
+  it fetched, less the time the step took, so `STATS_MATCHES_PER_HOUR` is the pace it keeps
+  however slowly Riot answers (a minute when nothing was due).
 - **Budget.** Every call goes through `Client.with_class(.crawler)`, which may fill 40% of each
   rate limit window at most, after the slots kept for commands and tracking
   ([riot.md](riot.md)). When no slot comes in time (`riot.is_rate_limited`), the step stops,
