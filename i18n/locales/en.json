@@ -41,5 +41,8 @@
 	"pages.refresh": "Refresh",
 	"pages.not_yours": "These controls belong to whoever ran the command. Run it yourself to page through it.",
 	"pages.expired": "These controls expired. Run the command again for fresh data.",
-	"pages.expired_summary": "Expired answer"
+	"pages.expired_summary": "Expired answer",
+	"riot.unavailable": "Riot is not answering for {region} right now. Try again in {seconds} s.",
+	"riot.busy": "Lots of requests right now. Try again in {seconds} s.",
+	"riot.not_found": "Riot found nothing for that. Check the Riot ID and the region."
 }

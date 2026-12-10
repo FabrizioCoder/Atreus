@@ -3,6 +3,7 @@ module commands
 import i18n
 import input
 import obs
+import riot
 import time
 import veyfert
 import veyfert.testing
@@ -11,7 +12,7 @@ import veyfert.testing
 struct Slow {
 	app   &App
 	delay time.Duration
-	fail  int // 0 ok, 1 input error, 2 internal error
+	fail  int // 0 ok, 1 input error, 2 internal error, 3 Riot down, 4 rate limited
 }
 
 fn (s Slow) run(mut ctx veyfert.CommandContext) ! {
@@ -26,6 +27,21 @@ fn (s Slow) run(mut ctx veyfert.CommandContext) ! {
 				}
 			}
 			2 { return error('upstream exploded') }
+			3 {
+				return riot.RiotError{
+					kind:        .unavailable
+					region:      'la1'
+					method:      'summoner-v4.by-puuid'
+					retry_after: 12 * time.second
+					detail:      'circuit open'
+				}
+			}
+			4 {
+				return riot.RiotError{
+					kind:   .rate_limited
+					status: 429
+				}
+			}
 			else {}
 		}
 		return veyfert.MessageOptions{
@@ -118,4 +134,16 @@ fn test_errors_answer_the_user() {
 	e2 := wait_edits(api2, 1)
 	assert e2[0].contains('Algo salió mal') && e2[0].contains('ref ')
 	assert !e2[0].contains('upstream exploded'), 'internal errors must not leak to users'
+}
+
+// During an outage the user learns which region is down and when to try again (#19).
+fn test_riot_outages_are_explained() {
+	app := slow_app(2 * time.second, 4 * time.second)
+	_, api := run_slow(app, 10 * time.millisecond, 3, 'es-419')
+	e := wait_edits(api, 1)
+	assert e[0].contains('Riot no responde para LA1') && e[0].contains('12 s'), e[0]
+	assert !e[0].contains('circuit'), 'details stay in the logs'
+	_, api2 := run_slow(app, 10 * time.millisecond, 4, 'en-US')
+	e2 := wait_edits(api2, 1)
+	assert e2[0].contains('Try again in 30 s'), e2[0]
 }

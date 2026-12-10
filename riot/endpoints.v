@@ -1,0 +1,90 @@
+module riot
+
+// One method per endpoint Atreus uses (#16). Account and match endpoints go to the regional
+// host, the rest to the platform host.
+
+pub fn (mut c Client) account_by_riot_id(p Platform, game_name string, tag_line string) !Account {
+	r := p.account_region()
+	return c.get[Account](r.host(), '${r}', ep_account_by_riot_id, '/riot/account/v1/accounts/by-riot-id/${esc(game_name)}/${esc(tag_line)}')
+}
+
+pub fn (mut c Client) account_by_puuid(p Platform, puuid string) !Account {
+	r := p.account_region()
+	return c.get[Account](r.host(), '${r}', ep_account_by_puuid, '/riot/account/v1/accounts/by-puuid/${esc(puuid)}')
+}
+
+pub fn (mut c Client) summoner(p Platform, puuid string) !Summoner {
+	return c.get[Summoner](p.host(), '${p}', ep_summoner, '/lol/summoner/v4/summoners/by-puuid/${esc(puuid)}')
+}
+
+// league_entries lists the player's ranked queues; empty when unranked.
+pub fn (mut c Client) league_entries(p Platform, puuid string) ![]LeagueEntry {
+	return c.get[[]LeagueEntry](p.host(), '${p}', ep_league, '/lol/league/v4/entries/by-puuid/${esc(puuid)}')
+}
+
+pub fn (mut c Client) mastery_top(p Platform, puuid string, count int) ![]Mastery {
+	return c.get[[]Mastery](p.host(), '${p}', ep_mastery_top, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}/top?count=${count}')
+}
+
+// mastery_champion is the player's mastery of one champion; not found when never played.
+pub fn (mut c Client) mastery_champion(p Platform, puuid string, champion int) !Mastery {
+	return c.get[Mastery](p.host(), '${p}', ep_mastery_champion, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}/by-champion/${champion}')
+}
+
+// mastery_score is the sum of the player's champion mastery levels.
+pub fn (mut c Client) mastery_score(p Platform, puuid string) !int {
+	return c.get[int](p.host(), '${p}', ep_mastery_score, '/lol/champion-mastery/v4/scores/by-puuid/${esc(puuid)}')
+}
+
+pub fn (mut c Client) match_ids(p Platform, puuid string, q MatchIdsQuery) ![]string {
+	r := p.region()
+	mut query := 'start=${q.start}&count=${q.count}'
+	if queue := q.queue {
+		query += '&queue=${queue}'
+	}
+	if kind := q.kind {
+		query += '&type=${esc(kind)}'
+	}
+	if t := q.start_time {
+		query += '&startTime=${t}'
+	}
+	if t := q.end_time {
+		query += '&endTime=${t}'
+	}
+	return c.get[[]string](r.host(), '${r}', ep_match_ids, '/lol/match/v5/matches/by-puuid/${esc(puuid)}/ids?${query}')
+}
+
+// platform_of_match reads the platform from a match ID such as `LA1_1234567890`.
+pub fn platform_of_match(id string) !Platform {
+	prefix := id.all_before('_')
+	return parse_platform(prefix) or { return error('match id `${id}`: unknown platform') }
+}
+
+pub fn (mut c Client) match_by_id(id string) !Match {
+	r := platform_of_match(id)!.region()
+	return c.get[Match](r.host(), '${r}', ep_match, '/lol/match/v5/matches/${esc(id)}')
+}
+
+pub fn (mut c Client) timeline(id string) !Timeline {
+	r := platform_of_match(id)!.region()
+	return c.get[Timeline](r.host(), '${r}', ep_timeline, '/lol/match/v5/matches/${esc(id)}/timeline')
+}
+
+// active_game is the game the player is in now, and false when they are not in one.
+pub fn (mut c Client) active_game(p Platform, puuid string) !(CurrentGame, bool) {
+	g := c.get[CurrentGame](p.host(), '${p}', ep_active_game, '/lol/spectator/v5/active-games/by-summoner/${esc(puuid)}') or {
+		if is_not_found(err) {
+			return CurrentGame{}, false
+		}
+		return err
+	}
+	return g, true
+}
+
+pub fn (mut c Client) rotation(p Platform) !Rotation {
+	return c.get[Rotation](p.host(), '${p}', ep_rotation, '/lol/platform/v3/champion-rotations')
+}
+
+pub fn (mut c Client) status(p Platform) !PlatformStatus {
+	return c.get[PlatformStatus](p.host(), '${p}', ep_status, '/lol/status/v4/platform-data')
+}

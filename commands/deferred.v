@@ -4,6 +4,7 @@ import i18n
 import input
 import json2
 import obs
+import riot
 import time
 import veyfert
 
@@ -100,6 +101,11 @@ pub fn (a &App) error_text(tr i18n.Translator, err IError, rid string) string {
 	if err is UserError {
 		return tr.t(err.key, err.args)
 	}
+	if err is riot.RiotError {
+		if text := riot_text(tr, err) {
+			return text
+		}
+	}
 	return tr.t('error.generic_ref', {
 		'ref': rid
 	})
@@ -117,9 +123,43 @@ pub fn (e UserError) msg() string {
 	return e.key
 }
 
+// riot_text explains a Riot failure the user can do something about: wait, or check what they
+// typed. Key and request problems are ours, so they get the generic message (#19).
+fn riot_text(tr i18n.Translator, err riot.RiotError) ?string {
+	// The breaker's time left, or Riot's Retry-After; 30 s, the breaker's cooldown, otherwise.
+	wait := if err.retry_after > 0 { err.retry_after } else { 30 * time.second }
+	seconds := int((wait + time.second - 1) / time.second)
+	return match err.kind {
+		.unavailable {
+			tr.t('riot.unavailable', {
+				'region':  err.region.to_upper()
+				'seconds': seconds.str()
+			})
+		}
+		.rate_limited {
+			tr.t('riot.busy', {
+				'seconds': seconds.str()
+			})
+		}
+		.not_found {
+			tr.t('riot.not_found', {})
+		}
+		else {
+			none
+		}
+	}
+}
+
 fn outcome_of(err IError) string {
 	if err is input.InputError || err is UserError {
 		return 'user_error'
+	}
+	if err is riot.RiotError {
+		return match err.kind {
+			.not_found { 'user_error' }
+			.unavailable, .rate_limited { 'riot_unavailable' }
+			else { 'error' }
+		}
 	}
 	return 'error'
 }

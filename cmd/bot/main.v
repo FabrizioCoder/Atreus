@@ -7,6 +7,8 @@ import config
 import edge
 import json2
 import obs
+import render
+import staticdata
 import store
 import time
 import v.vmod
@@ -52,6 +54,20 @@ fn run() ! {
 			topology.ids())
 	}
 	mut metrics := obs.new_metrics()
+	// Static data: the worker keeps it current. A bot that starts on an empty store fetches it
+	// once, so cards have their images (#20).
+	renderer := render.new_renderer()!
+	mut static_store := staticdata.new_store(config.get_or('STATIC_DIR', 'data/static'))
+	if static_store.current() == none {
+		mut syncer := staticdata.new_syncer(mut static_store, staticdata.http_fetch, staticdata.SyncOptions{
+			prepare: fn [renderer] (kind string, data []u8, dst string) ! {
+				renderer.prepare_image(kind, data, dst)!
+			}
+		})
+		spawn fn [mut syncer, log, mut metrics] () {
+			syncer.sync_logged(log, mut metrics)
+		}()
+	}
 	app := &commands.App{
 		version: manifest.version
 		website: config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
