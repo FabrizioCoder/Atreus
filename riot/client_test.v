@@ -302,3 +302,39 @@ fn test_forget_player_drops_cached_answers() ! {
 	assert s.server.calls('/kr/lol/league') == 2
 	assert s.server.calls('/asia/riot/account/v1/accounts/by-riot-id') == 2
 }
+
+// The statistics crawler (#54) reads the response cache but leaves nothing in it, and reads the
+// ladder for its seeds.
+fn test_passing_client_and_ladders() ! {
+	mut s := setup(opts())
+	defer {
+		s.server.close()
+	}
+	mut c := s.client
+	acc := recorded(mut c)!
+	ids := c.match_ids(.kr, acc.puuid, count: 2)!
+	path := '/asia/lol/match/v5/matches/${ids[0]}'
+	mut crawler := c.passing()
+	crawler.match_by_id(ids[0])!
+	crawler.match_by_id(ids[0])!
+	assert s.server.calls(path) == 2, 'nothing kept'
+	c.match_by_id(ids[0])!
+	crawler.match_by_id(ids[0])!
+	assert s.server.calls(path) == 3, 'what others kept is still read'
+	s.server.fail(fake.Fault{
+		prefix: '/kr/lol/league/v4/entries/RANKED_SOLO_5x5/EMERALD'
+		status: 200
+		times:  -1
+		body:   '[{"puuid":"p1","queueType":"RANKED_SOLO_5x5","tier":"EMERALD","rank":"II","leaguePoints":10,"wins":1,"losses":2}]'
+	})
+	page := c.league_page(.kr, 'EMERALD', 'II', 1)!
+	assert page.len == 1 && page[0].puuid == 'p1' && page[0].tier == 'EMERALD'
+	s.server.fail(fake.Fault{
+		prefix: '/kr/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5'
+		status: 200
+		times:  -1
+		body:   '{"tier":"CHALLENGER","entries":[{"puuid":"p2","leaguePoints":900,"rank":"I","wins":1,"losses":1}]}'
+	})
+	apex := c.apex_league(.kr, 'challenger')!
+	assert apex.tier == 'CHALLENGER' && apex.entries.len == 1 && apex.entries[0].puuid == 'p2'
+}

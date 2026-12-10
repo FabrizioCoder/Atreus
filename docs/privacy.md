@@ -8,7 +8,7 @@ users the same summary.
 
 | Data | Where | Kept |
 |---|---|---|
-| Discord user ID, chosen language (`/language`) and head-to-head consent for `/compare` (`/privacy`, off by default) | `users` | Until the user deletes it |
+| Discord user ID, chosen language (`/language`), head-to-head consent for `/compare` (`/privacy`, off by default), Lane Check (`/lanecheck`, off by default) and the last game it was sent for | `users` | Until the user deletes it |
 | Linked Riot accounts: PUUID, region, Riot ID, primary flag | `riot_accounts` | Until `/unlink` or deletion |
 | Open `/link` challenge | `link_challenges` | 20 minutes; the retention job removes expired ones |
 | Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |
@@ -19,6 +19,7 @@ users the same summary.
 | Tracked accounts (`/track`): PUUID, region, Riot ID, polling state, the game they are in (champion, queue, start); which channels follow them and who set it up | `tracked_accounts`, `subscriptions` | Until no channel follows the account, or its linked owner deletes their data |
 | What each feed posted: item and message ID | `feed_posts` | 90 days |
 | Rank roles setup (`/rankroles`): queue, lowest tier, the role IDs Atreus created, who set it up | `rank_roles` | Until turned off or the server removes Atreus |
+| Statistics crawler: seeds (PUUID, region, tier, when to read them again) and crawled ranked games (champions, roles, results, items, runes, skills; no Riot IDs) | `stat_seeds`, `stat_matches`, `stat_players` | Seeds while the crawler is enabled (a reseed refreshes the tier, it does not delete old seeds); games while their patch is one of the two newest ([stats.md](stats.md)) |
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
 | A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |
 | A server's name, for `/leaderboard` | Redis | 6 hours |

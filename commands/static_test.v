@@ -271,3 +271,154 @@ fn test_bravery_page() ! {
 	msg := s.app.page_message('ultimatebravery', args, '7', 0, p, es)!
 	assert json2.encode(msg.components).contains('Otra vez')
 }
+
+// The statistics commands (#56, #57) over 1,200 aggregated sample games: Jinx bottom (60%
+// wins) against champion 51 with champion 412 as support, Ahri mid and banned in a quarter of
+// the games, Wukong top in 500 games only.
+fn sample_stats() &store.MemoryStats {
+	mut st := store.new_memory_stats()
+	for i in 0 .. 1200 {
+		win := i % 5 < 3
+		mut players := [
+			store.StatPlayer{
+				team:     100
+				role:     'BOTTOM'
+				champion: 222
+				win:      win
+				opponent: 51
+				runes:    if i % 3 == 0 {
+					'8100:8112,8126,8137,8135|8000:9111,9105'
+				} else {
+					'8000:8008,9111,9105,8014|8100:8126,8137'
+				}
+				shards:   '5005,5008,5011'
+				spells:   '4,7'
+				core:     if i % 3 == 0 { '3031,3089,3157' } else { '3031,3157,6655' }
+				boots:    '3006'
+				start:    '1001,2003'
+				skills:   'QWEQQRQEQEREEWW'
+				priority: 'QEW'
+			},
+			store.StatPlayer{
+				team:     100
+				role:     'UTILITY'
+				champion: 412
+				win:      win
+			},
+			store.StatPlayer{
+				team:     200
+				role:     'BOTTOM'
+				champion: 51
+				win:      !win
+				opponent: 222
+			},
+			store.StatPlayer{
+				team:     200
+				role:     'MIDDLE'
+				champion: 103
+				win:      !win
+			},
+		]
+		if i < 500 {
+			players << store.StatPlayer{
+				team:     100
+				role:     'TOP'
+				champion: 62
+				win:      win
+			}
+		}
+		st.save(store.StatMatch{
+			match_id: 'KR_${i}'
+			platform: 'kr'
+			patch:    '16.24'
+			tier:     if i % 2 == 0 { 5 } else { 2 }
+			bans:     if i % 4 == 0 { [103] } else { []int{} }
+		}, players) or { panic(err) }
+	}
+	st.aggregate('16.24') or { panic(err) }
+	return st
+}
+
+fn stat_args(role string, champion int) string {
+	return json2.encode(StatArgs{
+		role:     role
+		champion: champion
+	})
+}
+
+fn test_stat_pages() ! {
+	mut s := st_setup()
+	defer { s.close() }
+	en := i18n.new(i18n.english)
+	// Nothing aggregated yet: the cards say so.
+	empty := s.app.tierlist_page(stat_args('', 0), 0, false, en)!
+	assert empty.summary.starts_with('**Top tier list** · All ranks · '), empty.summary
+	assert empty.labels == ['Top', 'Jungle', 'Mid', 'Bot', 'Support']
+	if _ := s.app.build_page(stat_args('', 222), 0, false, en) {
+		assert false, 'no games of Jinx yet'
+	} else {
+		assert err is UserError && (err as UserError).key == 'stats.no_games'
+	}
+	mut app := unsafe { s.app }
+	app.statistics = sample_stats()
+	bot := s.app.tierlist_page(stat_args('', 0), 3, false, en)!
+	assert bot.summary.contains('Bot tier list') && bot.summary.contains('Sample: 1,200 games')
+	assert bot.alt.contains('S+: Jinx 60.0%') && bot.alt.contains('#51 40.0%'), bot.alt
+	assert bot.image.height == render.height_tierlist
+	top := s.app.tierlist_page(stat_args('', 0), 0, false, en)!
+	assert top.summary.contains('1 champion under the minimum is not shown'), top.summary
+	best := s.app.best_page(stat_args('BOTTOM', 0), 0, false, en)!
+	assert best.alt.contains('Jinx 60.0% (Pick 100.0%, 1,200 games)'), best.alt
+	bans := s.app.bans_page(stat_args('', 0), 0, false, en)!
+	assert bans.alt.contains('Ahri 25%'), bans.alt
+	// /build: the role is Jinx's main one; the path, page and skills win or are the most played.
+	summary := s.app.build_page(stat_args('', 222), 0, false, en)!
+	assert summary.labels == ['Summary', 'Runes', 'Matchups']
+	assert summary.summary.starts_with('**Jinx** · Bot · Patch 16.24 · All ranks'), summary.summary
+	assert summary.alt.contains('Win 60.0%')
+	assert summary.alt.contains('Priority Q > E > W'), summary.alt
+	assert summary.alt.contains('Core path Infinity Edge'), summary.alt
+	assert summary.image.height == render.height_build
+	runes := s.app.build_page(stat_args('', 222), 1, false, en)!
+	assert runes.alt.contains('Most winning page · 60.0% · used in 67%'), runes.alt
+	assert runes.alt.contains('Precision: ') && runes.alt.contains('Alternative: '), runes.alt
+	matchups := s.app.build_page(stat_args('', 222), 2, false, en)!
+	assert matchups.alt.contains('Easy against: #51 60.0% (1,200 games)'), matchups.alt
+	assert matchups.alt.contains('Best with: #412 60.0%'), matchups.alt
+	counters := s.app.pairs_page('counters', stat_args('BOTTOM', 222), en)!
+	assert counters.summary.starts_with('**Jinx counters** · Bot'), counters.summary
+	assert counters.alt.contains('Hard against: ·') || counters.alt.contains('Hard against: ')
+	synergies := s.app.pairs_page('synergies', stat_args('', 222), en)!
+	assert synergies.alt.contains('Best with: #412 60.0%'), synergies.alt
+	// Under the minimum sample: no numbers.
+	if _ := s.app.build_page(stat_args('', 62), 0, false, en) {
+		assert false, 'Wukong has 500 games'
+	} else {
+		assert err is UserError && (err as UserError).key == 'stats.too_few'
+	}
+	es := i18n.new(i18n.spanish)
+	es_page := s.app.build_page(stat_args('', 222), 0, false, es)!
+	assert es_page.summary.contains('Parche 16.24 · Todos los rangos'), es_page.summary
+}
+
+fn test_stat_commands_answer() {
+	mut s := st_setup()
+	defer { s.close() }
+	mut app := unsafe { s.app }
+	app.statistics = sample_stats()
+	for name, opts in {
+		'tierlist':  '[{"name":"role","type":3,"value":"adc"}]'
+		'best':      '[{"name":"role","type":3,"value":"adc"}]'
+		'bans':      '[]'
+		'build':     '[{"name":"champion","type":3,"value":"Jinx"}]'
+		'counters':  '[{"name":"champion","type":3,"value":"222"}]'
+		'synergies': '[{"name":"champion","type":3,"value":"jinx"},{"name":"bracket","type":3,"value":"all"}]'
+	} {
+		before := s.api.requests().len
+		first := s.bot.handle_http(testing.command_interaction(name, opts, user_id: '7'),
+			2 * time.second).body
+		assert first.contains('"type":5'), '${name}: ${first}'
+		edit := s.api.wait(before + 1, 20 * time.second) or { panic('${name}: no edit') }.body
+		assert edit.contains('attachment://card.png') && edit.contains('pg:${name}:'), '${name}: ${edit}'
+	}
+}

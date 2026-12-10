@@ -42,8 +42,9 @@ and both call Riot only through the shared client in `riot/`. See
 | `input/` | 4 | Validation and normalization of user input (Riot IDs, regions, numbers), mention safety |
 | `render/` | 4 | Image cards: SVG templates, the rasterizer and the render cache |
 | `tracking/` | 5 | Tracked-account registry, polling, LP snapshots and the events they produce ([tracking.md](tracking.md)) |
-| `stats/` | 5 | Match crawler, aggregates and the queries behind tier lists and builds |
+| `stats/` | 5 | Numbers from matches: player stats, the statistics rows of a crawled match, tiers and builds from the aggregates |
 | `commands/` | 6 | Slash commands, components and their responses |
+| `crawl/` | 6 | The statistics crawler: ladder seeds, match ingestion, the hourly aggregates and patch retention ([stats.md](stats.md)) |
 | `edge/` | 6 | Discord-edge infrastructure: shard topology and health, gateway sessions, command registration, the Discord cache adapter |
 | `cmd/bot`, `cmd/worker` | 7 | Entry points: wiring, flags, lifecycle |
 | `tools/` | 7 | Developer and CI tools; not part of the binaries |

@@ -12,6 +12,7 @@ Start with the [architecture overview](architecture.md); every other page links 
 | [privacy.md](privacy.md) | What Atreus stores, for how long, and what deleting a user removes |
 | [riot.md](riot.md) | The Riot client: routing, errors, cache times, rate limits, breaker, key rotation, static data, fake server |
 | [tracking.md](tracking.md) | Tracked accounts: the registry, polling tiers, match deduplication, fan-out and the call budget per 1000 accounts |
+| [stats.md](stats.md) | Our own statistics: the crawler, the stored rows, aggregates, minimum samples and the stats commands |
 | [cache.md](cache.md) | The shared Discord cache in Redis, what it holds and its memory per type |
 | [toolchain.md](toolchain.md) | The pinned V and veyfert versions, setting up a machine, the upgrade procedure |
 | [security.md](security.md) | Secrets handling, log redaction, key rotation, leaked-secret response |
@@ -20,7 +21,9 @@ Start with the [architecture overview](architecture.md); every other page links 
 | [adr/0001-gateway-with-sharding.md](adr/0001-gateway-with-sharding.md) | ADR-001: the sharded gateway and the HTTP fallback trigger |
 | [adr/0002-postgresql-and-redis.md](adr/0002-postgresql-and-redis.md) | ADR-002: PostgreSQL, Redis and the storage interfaces |
 | [adr/0003-card-renderer.md](adr/0003-card-renderer.md) | ADR-003: resvg linked into the binaries renders the image cards |
+| [adr/0004-own-statistics.md](adr/0004-own-statistics.md) | ADR-004: Atreus crawls ranked games for its own statistics |
 | [spikes/0001-wss-tls-stability.md](spikes/0001-wss-tls-stability.md) | The wss/TLS soak (13 hours, three shard setups) and the mitigation it chose |
+| [spikes/0002-stats-pipeline.md](spikes/0002-stats-pipeline.md) | API budget, sample sizes and storage for our own statistics |
 
 Outside `docs/`: [README](../README.md), [CONTRIBUTING](../CONTRIBUTING.md),
 [SECURITY](../SECURITY.md) and the [issue and PR templates](../.github/).

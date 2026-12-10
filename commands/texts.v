@@ -38,11 +38,27 @@ pub:
 	graph           veyfert.CommandText
 	scout           veyfert.CommandText
 	teams           veyfert.CommandText
+	tierlist        veyfert.CommandText
+	best            veyfert.CommandText
+	bans            veyfert.CommandText
+	build           veyfert.CommandText
+	counters        veyfert.CommandText
+	synergies       veyfert.CommandText
+	lanecheck       veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
 // language.
 const language_names = ['auto']
+
+const role_option = OptionSpec{
+	name:    'role'
+	choices: ['top', 'jungle', 'mid', 'adc', 'support']
+}
+const bracket_option = OptionSpec{
+	name:    'bracket'
+	choices: ['all', 'emerald', 'master']
+}
 
 // OptionSpec names a command's options and the values of its choices, for catalog lookup.
 struct OptionSpec {
@@ -212,6 +228,21 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			'player_5', 'player_6', 'player_7', 'player_8', 'player_9', 'player_10', 'region'].map(OptionSpec{
 			name: it
 		}))
+		tierlist:        command_text(tr, 'tierlist', [role_option, bracket_option])
+		best:            command_text(tr, 'best', [role_option, bracket_option])
+		bans:            command_text(tr, 'bans', [bracket_option])
+		build:           command_text(tr, 'build', [OptionSpec{
+			name: 'champion'
+		}, role_option, bracket_option])
+		counters:        command_text(tr, 'counters', [OptionSpec{
+			name: 'champion'
+		}, role_option, bracket_option])
+		synergies:       command_text(tr, 'synergies', [OptionSpec{
+			name: 'champion'
+		}, role_option, bracket_option])
+		lanecheck:       command_text(tr, 'lanecheck', [OptionSpec{
+			name: 'enabled'
+		}])
 		graph:           command_text(tr, 'graph', [
 			OptionSpec{
 				name:    'lp'

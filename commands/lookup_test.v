@@ -778,3 +778,112 @@ fn test_compare_bars() {
 	tie := compare_stat('CS', 0, 0, '0', '0', false)
 	assert tie.lead == -1 && tie.fill_a == 0
 }
+
+// Lane Check (#58): the fake server's ranked game has Sombra Arcana on Ahri (103) in mid against
+// Sylas (517). With 1,200 aggregated games of that matchup, Ahri winning 60%, the DM names the
+// opponent and the matchup; a game is sent once, and nothing is sent after opting out.
+struct FakeDms {
+mut:
+	sent  []FeedMessage
+	users []u64
+}
+
+fn (mut d FakeDms) dm(user u64, m FeedMessage) ! {
+	d.users << user
+	d.sent << m
+}
+
+fn lane_stats() &store.MemoryStats {
+	mut st := store.new_memory_stats()
+	for i in 0 .. 1200 {
+		win := i % 5 < 3
+		st.save(store.StatMatch{
+			match_id: 'KR_${i}'
+			platform: 'kr'
+			patch:    '16.24'
+		}, [
+			store.StatPlayer{
+				team:     100
+				role:     'MIDDLE'
+				champion: 103
+				win:      win
+				opponent: 517
+				spells:   '4,14'
+			},
+			store.StatPlayer{
+				team:     200
+				role:     'MIDDLE'
+				champion: 517
+				win:      !win
+				opponent: 103
+			},
+		]) or { panic(err) }
+	}
+	st.aggregate('16.24') or { panic(err) }
+	return st
+}
+
+fn test_lane_check() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	mut app := unsafe { s.app }
+	app.statistics = lane_stats()
+	puuid := 'fake-puuid-032-' + 'x'.repeat(75 - 15)
+	mut accounts := app.accounts
+	accounts.link(store.LinkedAccount{
+		discord_id: 5
+		puuid:      puuid
+		platform:   'kr'
+		game_name:  'Sombra Arcana'
+		tag_line:   'FAKE'
+	})!
+	mut dms := &FakeDms{}
+	mut lane := new_lane_checker(app, dms)
+	assert lane.round(10)! == 0, 'nobody turned it on'
+	accounts.set_lane_check(5, true)!
+	assert lane.round(10)! == 1
+	assert dms.users == [u64(5)]
+	m := dms.sent[0]
+	assert m.card.width == 1200 && m.card.height == render.height_default
+	assert m.alt.starts_with('Your game started · Solo/Duo · Mid · '), m.alt
+	assert m.alt.contains('Good matchup') && m.alt.contains('60.0% of 1,200 games'), m.alt
+	assert lane.round(10)! == 0, 'one DM per game'
+	accounts.set_lane_check(5, false)!
+	accounts.set_lane_check(6, true)! // no account: never polled
+	assert lane.round(10)! == 0
+	assert dms.sent.len == 1
+}
+
+fn test_lane_check_command() {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	no_account := s.bot.handle_http(testing.command_interaction('lanecheck',
+		'[{"name":"enabled","type":5,"value":true}]',
+		user_id: '9'
+	), 2 * time.second).body
+	assert no_account.contains('Link a Riot account first'), no_account
+	mut accounts := s.app.accounts
+	accounts.link(store.LinkedAccount{
+		discord_id: 9
+		puuid:      'p9'
+		platform:   'kr'
+		game_name:  'Nine'
+		tag_line:   'KR1'
+	}) or { panic(err) }
+	on := s.bot.handle_http(testing.command_interaction('lanecheck',
+		'[{"name":"enabled","type":5,"value":true}]',
+		user_id: '9'
+	), 2 * time.second).body
+	assert on.contains('Lane Check is on') && on.contains('"flags":64'), on
+	assert accounts.lane_check(9) or { false }
+	off := s.bot.handle_http(testing.command_interaction('lanecheck',
+		'[{"name":"enabled","type":5,"value":false}]',
+		user_id: '9'
+	), 2 * time.second).body
+	assert off.contains('Lane Check is off'), off
+	assert !(accounts.lane_check(9) or { true })
+}

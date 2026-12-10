@@ -84,6 +84,7 @@ fn run() ! {
 		accounts:       store.new_pg_accounts(db)
 		guilds:         store.new_cached_guilds(store.new_pg_guilds(db), store.Kv(redis))
 		snapshots:      store.new_pg_snapshots(db)
+		statistics:     store.new_pg_stats(db)
 		feeds:          store.new_pg_feeds(db)
 		tracking:       store.new_pg_tracking(db)
 		matches:        store.new_pg_matches(db)

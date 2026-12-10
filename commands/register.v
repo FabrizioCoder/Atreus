@@ -76,6 +76,33 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 2, time.minute)
 	})
+	bot.commands.add(TierlistCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(BestCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(BansCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(BuildCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(CountersCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(SynergiesCommand{
+		app: app
+		cd:  cooldown(app, 5, time.minute)
+	})
+	bot.commands.add(LaneCheckCommand{
+		app: app
+	})
 	bot.commands.add(GraphCommand{
 		app: app
 		lp:  GraphLp{
@@ -156,6 +183,24 @@ pub fn register_pagers(app &App) {
 	})
 	pagers.paged('teams', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.teams_page(args, page, fresh, tr)
+	})
+	pagers.paged('tierlist', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.tierlist_page(args, page, fresh, tr)
+	})
+	pagers.paged('best', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.best_page(args, page, fresh, tr)
+	})
+	pagers.paged('bans', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.bans_page(args, page, fresh, tr)
+	})
+	pagers.paged('build', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.build_page(args, page, fresh, tr)
+	})
+	pagers.paged('counters', fn [app] (args string, _ int, _ bool, tr i18n.Translator) !Page {
+		return app.pairs_page('counters', args, tr)
+	})
+	pagers.paged('synergies', fn [app] (args string, _ int, _ bool, tr i18n.Translator) !Page {
+		return app.pairs_page('synergies', args, tr)
 	})
 	pagers.paged('graph', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.graph_page(args, page, fresh, tr)

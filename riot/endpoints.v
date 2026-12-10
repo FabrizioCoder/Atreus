@@ -44,6 +44,22 @@ pub fn (mut c Client) league_entries(p Platform, puuid string) ![]LeagueEntry {
 	return get[[]LeagueEntry](mut c, p.host(), '${p}', ep_league, '/lol/league/v4/entries/by-puuid/${esc(puuid)}')
 }
 
+// league_page is one page (up to 205 players) of a tier and division of the Solo/Duo ladder,
+// for the statistics crawler's seeds.
+pub fn (mut c Client) league_page(p Platform, tier string, division string, page int) ![]LeagueEntry {
+	return get[[]LeagueEntry](mut c, p.host(), '${p}', ep_league_page, '/lol/league/v4/entries/${queue_solo}/${esc(tier)}/${esc(division)}?page=${page}')
+}
+
+// apex_league is the Solo/Duo Master, Grandmaster or Challenger league of the platform.
+pub fn (mut c Client) apex_league(p Platform, tier string) !LeagueList {
+	ep, path := match tier.to_upper() {
+		'CHALLENGER' { ep_league_challenger, 'challengerleagues' }
+		'GRANDMASTER' { ep_league_grandmaster, 'grandmasterleagues' }
+		else { ep_league_master, 'masterleagues' }
+	}
+	return get[LeagueList](mut c, p.host(), '${p}', ep, '/lol/league/v4/${path}/by-queue/${queue_solo}')
+}
+
 // mastery_all is every champion the player has mastery on, most points first.
 pub fn (mut c Client) mastery_all(p Platform, puuid string) ![]Mastery {
 	return get[[]Mastery](mut c, p.host(), '${p}', ep_mastery_all, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}')

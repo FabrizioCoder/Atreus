@@ -36,6 +36,13 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `TRACKING_EVERY_SECONDS` | `15` | Worker: how often due tracked accounts are looked for ([tracking.md](tracking.md)) |
 | `TRACKING_QUOTA` | `25` | Bot: accounts one server may follow with `/track` ([tracking.md](tracking.md#quotas-and-the-budget-guard)) |
 | `TRACKING_BATCH` | `200` | Worker: tracked accounts claimed per round; a full batch starts the next round at once |
+| `LANE_CHECK_EVERY_SECONDS` | `60` | Worker: how often the users with Lane Check on are checked for a game that started ([stats.md](stats.md#lane-check)) |
+| `LANE_CHECK_BATCH` | `100` | Worker: users checked per round |
+| `STATS_CRAWL` | `false` | Worker: run the statistics crawler ([stats.md](stats.md)) |
+| `STATS_PLATFORMS` | `la1` | Worker: platforms the crawler reads, comma separated (`la1,na1,euw1,kr`) |
+| `STATS_MATCHES_PER_HOUR` | `600` | Worker: matches the crawler fetches an hour, per platform; it fetches less when tracking and commands use the budget |
+| `STATS_PATCH_CAP` | `150000` | Worker: matches stored per patch; past it the crawler skips that patch's games |
+| `STATS_TIMELINES` | `true` | Worker: fetch match timelines, for item paths, starting items and skill orders |
 
 ## Shard topology
 

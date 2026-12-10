@@ -81,6 +81,7 @@ fn run() ! {
 		guilds:     store.new_pg_guilds(db)
 		feeds:      store.new_pg_feeds(db)
 		snapshots:  store.new_pg_snapshots(db) // the LP change on match alerts
+		statistics: store.new_pg_stats(db)      // Lane Check's matchups (#58)
 		tracking:   store.new_pg_tracking(db)
 		matches:    store.new_pg_matches(db) // the live panel's recent games
 		riot:       riot.client_from_env(mut redis, log, metrics)!
@@ -130,6 +131,14 @@ fn run() ! {
 	spawn guard.keep_watching(tracking.all_routings(), 10 * time.second, stop_tracking)
 	spawn engine.keep_polling(time.second * config.int_or('TRACKING_EVERY_SECONDS', 15)!,
 		stop_tracking)
+	// Lane Check (#58): a DM when the game of a user who turned it on starts.
+	stop_lane := chan bool{}
+	mut lane := commands.new_lane_checker(app, commands.new_discord_outbox(token.reveal()))
+	lane_every := time.second * config.int_or('LANE_CHECK_EVERY_SECONDS', 60)!
+	lane_batch := config.int_or('LANE_CHECK_BATCH', 100)!
+	spawn keep_lane_checking(mut lane, lane_every, lane_batch, log, stop_lane)
+	// The statistics crawler (#54), off unless STATS_CRAWL is set.
+	stop_crawl := start_crawler(db, riot_client, static_store, log, metrics)!
 	stop_jobs := chan bool{}
 	jobs_done := chan bool{cap: 1}
 	spawn fn [mut runner, stop_jobs, jobs_done] () {
@@ -147,6 +156,8 @@ fn run() ! {
 		}
 	}
 	stop_tracking.close()
+	stop_crawl.close()
+	stop_lane.close()
 	stop_sync.close()
 	stop_retention.close()
 	stop_feeds.close()
@@ -183,5 +194,19 @@ fn keep_retention(mut db store.Pg, every time.Duration, log &obs.Logger, mut met
 			every {
 			}
 		}
+	}
+}
+
+// keep_lane_checking runs a Lane Check round every `every`, until `stop` closes.
+fn keep_lane_checking(mut lane commands.LaneChecker, every time.Duration, batch int, log &obs.Logger, stop chan bool) {
+	for {
+		select {
+			_ := <-stop {
+				return
+			}
+			every {
+			}
+		}
+		lane.round(batch) or { log.warn('lane check round failed', obs.err_fields(err)) }
 	}
 }

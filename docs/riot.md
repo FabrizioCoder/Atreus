@@ -56,6 +56,8 @@ Models decode with `json2`. A missing field reads as zero, since Riot leaves out
 | spectator-v5.active-game | `/lol/spectator/v5/active-games/by-summoner/{puuid}` | 30 s | 30 s |
 | champion-v3.rotation | `/lol/platform/v3/champion-rotations` | 6 h | 1 min |
 | lol-status-v4.platform | `/lol/status/v4/platform-data` | 2 min | 1 min |
+| league-v4.entries | `/lol/league/v4/entries/{queue}/{tier}/{division}` | 30 min | 1 min |
+| league-v4.challenger, .grandmaster, .master | `/lol/league/v4/{challenger,grandmaster,master}leagues/by-queue/{queue}` | 30 min | 1 min |
 
 The reasoning behind these times:
 
