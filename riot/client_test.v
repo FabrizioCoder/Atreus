@@ -263,3 +263,42 @@ struct Box[T] {
 mut:
 	v T
 }
+
+// /link must see the icon the player has now, not a cached one (#25).
+fn test_fresh_summoner_skips_the_cache() ! {
+	mut s := setup(opts())
+	defer {
+		s.server.close()
+	}
+	mut c := s.client
+	acc := recorded(mut c)!
+	before := c.summoner(.kr, acc.puuid)!
+	s.server.fail(fake.Fault{
+		prefix: '/kr/lol/summoner'
+		status: 200
+		times:  -1
+		body:   '{"puuid":"${acc.puuid}","profileIconId":4242,"summonerLevel":1}'
+	})
+	assert c.summoner(.kr, acc.puuid)!.profile_icon_id == before.profile_icon_id, 'cached'
+	assert c.summoner_fresh(.kr, acc.puuid)!.profile_icon_id == 4242
+	assert c.summoner(.kr, acc.puuid)!.profile_icon_id == 4242, 'the fresh answer refreshes the cache'
+}
+
+// Deleting a user's data drops the player's cached answers (#28).
+fn test_forget_player_drops_cached_answers() ! {
+	mut s := setup(opts())
+	defer {
+		s.server.close()
+	}
+	mut c := s.client
+	acc := recorded(mut c)!
+	c.summoner(.kr, acc.puuid)!
+	c.league_entries(.kr, acc.puuid)!
+	c.forget_player(.kr, acc.puuid, acc.game_name, acc.tag_line)
+	c.summoner(.kr, acc.puuid)!
+	c.league_entries(.kr, acc.puuid)!
+	recorded(mut c)!
+	assert s.server.calls('/kr/lol/summoner') == 2
+	assert s.server.calls('/kr/lol/league') == 2
+	assert s.server.calls('/asia/riot/account/v1/accounts/by-riot-id') == 2
+}

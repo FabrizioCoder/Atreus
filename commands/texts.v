@@ -8,8 +8,18 @@ import veyfert
 // catalogs like every other user-facing string.
 pub struct CommandTexts {
 pub:
-	about veyfert.CommandText
+	about    veyfert.CommandText
+	link     veyfert.CommandText
+	accounts veyfert.CommandText
+	unlink   veyfert.CommandText
+	language veyfert.CommandText
+	settings veyfert.CommandText
+	privacy  veyfert.CommandText
 }
+
+// Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
+// language.
+const language_names = ['auto']
 
 // OptionSpec names a command's options and the values of its choices, for catalog lookup.
 struct OptionSpec {
@@ -46,7 +56,33 @@ fn option_texts(tr i18n.Translator, prefix string, options []OptionSpec) map[str
 
 fn texts_for(tr i18n.Translator) CommandTexts {
 	return CommandTexts{
-		about: command_text(tr, 'about', [])
+		about:    command_text(tr, 'about', [])
+		link:     command_text(tr, 'link', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}])
+		accounts: command_text(tr, 'accounts', [])
+		unlink:   command_text(tr, 'unlink', [OptionSpec{
+			name: 'riot_id'
+		}])
+		language: command_text(tr, 'language', [
+			OptionSpec{
+				name:    'language'
+				choices: language_names
+			},
+		])
+		settings: command_text(tr, 'settings', [OptionSpec{
+			name:    'language'
+			choices: language_names
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'feed_channel'
+		}, OptionSpec{
+			name: 'feed_off'
+		}])
+		privacy:  command_text(tr, 'privacy', [])
 	}
 }
 

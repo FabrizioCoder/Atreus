@@ -138,6 +138,30 @@ pub fn (mut c Client) get_raw(host string, region string, ep Endpoint, path stri
 	return body
 }
 
+// get_fresh_raw skips the cache and the coalescing: for checks that must see Riot's state now,
+// such as the /link icon challenge (#25). The answer still refreshes the cache.
+pub fn (mut c Client) get_fresh_raw(host string, region string, ep Endpoint, path string) !string {
+	mut kv := c.kv
+	key := '${c.cache_prefix}:c:${region}:${path}'
+	c.count_cache(ep, 'bypass')
+	body := c.fetch(host, region, ep, path) or {
+		if is_not_found(err) && ep.negative > 0 {
+			kv.set(key, '\0', ep.negative) or {}
+		}
+		return err
+	}
+	if ep.ttl > 0 {
+		kv.set(key, body, ep.ttl) or {}
+	}
+	return body
+}
+
+// forget drops cached answers of `ep` at `path`, such as a player's after /privacy (#28).
+fn (mut c Client) forget(region string, path string) {
+	mut kv := c.kv
+	kv.del('${c.cache_prefix}:c:${region}:${path}') or {}
+}
+
 // cached reads the response cache. A 404 is cached as a NUL byte.
 fn (mut c Client) cached(key string, region string, ep Endpoint) !string {
 	mut kv := c.kv
@@ -330,8 +354,13 @@ fn (c &Client) count_cache(ep Endpoint, result string) {
 	}, 1)
 }
 
-fn (mut c Client) get[T](host string, region string, ep Endpoint, path string) !T {
-	body := c.get_raw(host, region, ep, path)!
+// get is a free function rather than a method: with V's dead code elimination, generic method
+// instances called only from another module were left out of the C output (V e427bdb).
+fn get[T](mut c Client, host string, region string, ep Endpoint, path string) !T {
+	return decode[T](c.get_raw(host, region, ep, path)!, ep)
+}
+
+fn decode[T](body string, ep Endpoint) !T {
 	return json2.decode[T](body) or {
 		return error('riot ${ep.name}: unexpected response: ${err.msg()}')
 	}

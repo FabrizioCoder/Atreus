@@ -170,8 +170,11 @@ pub fn (mut s Syncer) profile_icon(id int) !string {
 	patch := s.store.current() or { return error('static data: not synced yet') }
 	data := (s.fetch)('${s.ddragon}/cdn/${patch}/img/profileicon/${id}.png')!
 	os.mkdir_all(os.dir(dst))!
-	os.write_file(dst + '.tmp', data.bytestr())!
-	os.rename(dst + '.tmp', dst)!
+	// Two cards may fetch the same icon at once: each writes its own file, and the rename is
+	// atomic.
+	tmp := '${dst}.${obs.random_u64()}.tmp'
+	os.write_file(tmp, data.bytestr())!
+	os.rename(tmp, dst)!
 	return dst
 }
 

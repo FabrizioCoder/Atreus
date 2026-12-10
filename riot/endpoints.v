@@ -5,35 +5,57 @@ module riot
 
 pub fn (mut c Client) account_by_riot_id(p Platform, game_name string, tag_line string) !Account {
 	r := p.account_region()
-	return c.get[Account](r.host(), '${r}', ep_account_by_riot_id, '/riot/account/v1/accounts/by-riot-id/${esc(game_name)}/${esc(tag_line)}')
+	return get[Account](mut c, r.host(), '${r}', ep_account_by_riot_id, '/riot/account/v1/accounts/by-riot-id/${esc(game_name)}/${esc(tag_line)}')
 }
 
 pub fn (mut c Client) account_by_puuid(p Platform, puuid string) !Account {
 	r := p.account_region()
-	return c.get[Account](r.host(), '${r}', ep_account_by_puuid, '/riot/account/v1/accounts/by-puuid/${esc(puuid)}')
+	return get[Account](mut c, r.host(), '${r}', ep_account_by_puuid, '/riot/account/v1/accounts/by-puuid/${esc(puuid)}')
 }
 
 pub fn (mut c Client) summoner(p Platform, puuid string) !Summoner {
-	return c.get[Summoner](p.host(), '${p}', ep_summoner, '/lol/summoner/v4/summoners/by-puuid/${esc(puuid)}')
+	return get[Summoner](mut c, p.host(), '${p}', ep_summoner, '/lol/summoner/v4/summoners/by-puuid/${esc(puuid)}')
+}
+
+// summoner_fresh reads the summoner from Riot, not the cache: the icon the player has now.
+pub fn (mut c Client) summoner_fresh(p Platform, puuid string) !Summoner {
+	body := c.get_fresh_raw(p.host(), '${p}', ep_summoner, '/lol/summoner/v4/summoners/by-puuid/${esc(puuid)}')!
+	return decode[Summoner](body, ep_summoner)
+}
+
+// forget_player drops the cached answers about one player that can be named: account,
+// summoner, ranks, mastery score and live game. The rest (mastery lists, matches shared with
+// nine other players) expire with their TTL (docs/riot.md#endpoints-and-cache-times).
+pub fn (mut c Client) forget_player(p Platform, puuid string, game_name string, tag_line string) {
+	r := p.account_region()
+	id := esc(puuid)
+	c.forget('${r}', '/riot/account/v1/accounts/by-puuid/${id}')
+	if game_name != '' {
+		c.forget('${r}', '/riot/account/v1/accounts/by-riot-id/${esc(game_name)}/${esc(tag_line)}')
+	}
+	c.forget('${p}', '/lol/summoner/v4/summoners/by-puuid/${id}')
+	c.forget('${p}', '/lol/league/v4/entries/by-puuid/${id}')
+	c.forget('${p}', '/lol/champion-mastery/v4/scores/by-puuid/${id}')
+	c.forget('${p}', '/lol/spectator/v5/active-games/by-summoner/${id}')
 }
 
 // league_entries lists the player's ranked queues; empty when unranked.
 pub fn (mut c Client) league_entries(p Platform, puuid string) ![]LeagueEntry {
-	return c.get[[]LeagueEntry](p.host(), '${p}', ep_league, '/lol/league/v4/entries/by-puuid/${esc(puuid)}')
+	return get[[]LeagueEntry](mut c, p.host(), '${p}', ep_league, '/lol/league/v4/entries/by-puuid/${esc(puuid)}')
 }
 
 pub fn (mut c Client) mastery_top(p Platform, puuid string, count int) ![]Mastery {
-	return c.get[[]Mastery](p.host(), '${p}', ep_mastery_top, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}/top?count=${count}')
+	return get[[]Mastery](mut c, p.host(), '${p}', ep_mastery_top, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}/top?count=${count}')
 }
 
 // mastery_champion is the player's mastery of one champion; not found when never played.
 pub fn (mut c Client) mastery_champion(p Platform, puuid string, champion int) !Mastery {
-	return c.get[Mastery](p.host(), '${p}', ep_mastery_champion, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}/by-champion/${champion}')
+	return get[Mastery](mut c, p.host(), '${p}', ep_mastery_champion, '/lol/champion-mastery/v4/champion-masteries/by-puuid/${esc(puuid)}/by-champion/${champion}')
 }
 
 // mastery_score is the sum of the player's champion mastery levels.
 pub fn (mut c Client) mastery_score(p Platform, puuid string) !int {
-	return c.get[int](p.host(), '${p}', ep_mastery_score, '/lol/champion-mastery/v4/scores/by-puuid/${esc(puuid)}')
+	return get[int](mut c, p.host(), '${p}', ep_mastery_score, '/lol/champion-mastery/v4/scores/by-puuid/${esc(puuid)}')
 }
 
 pub fn (mut c Client) match_ids(p Platform, puuid string, q MatchIdsQuery) ![]string {
@@ -51,7 +73,7 @@ pub fn (mut c Client) match_ids(p Platform, puuid string, q MatchIdsQuery) ![]st
 	if t := q.end_time {
 		query += '&endTime=${t}'
 	}
-	return c.get[[]string](r.host(), '${r}', ep_match_ids, '/lol/match/v5/matches/by-puuid/${esc(puuid)}/ids?${query}')
+	return get[[]string](mut c, r.host(), '${r}', ep_match_ids, '/lol/match/v5/matches/by-puuid/${esc(puuid)}/ids?${query}')
 }
 
 // platform_of_match reads the platform from a match ID such as `LA1_1234567890`.
@@ -62,17 +84,17 @@ pub fn platform_of_match(id string) !Platform {
 
 pub fn (mut c Client) match_by_id(id string) !Match {
 	r := platform_of_match(id)!.region()
-	return c.get[Match](r.host(), '${r}', ep_match, '/lol/match/v5/matches/${esc(id)}')
+	return get[Match](mut c, r.host(), '${r}', ep_match, '/lol/match/v5/matches/${esc(id)}')
 }
 
 pub fn (mut c Client) timeline(id string) !Timeline {
 	r := platform_of_match(id)!.region()
-	return c.get[Timeline](r.host(), '${r}', ep_timeline, '/lol/match/v5/matches/${esc(id)}/timeline')
+	return get[Timeline](mut c, r.host(), '${r}', ep_timeline, '/lol/match/v5/matches/${esc(id)}/timeline')
 }
 
 // active_game is the game the player is in now, and false when they are not in one.
 pub fn (mut c Client) active_game(p Platform, puuid string) !(CurrentGame, bool) {
-	g := c.get[CurrentGame](p.host(), '${p}', ep_active_game, '/lol/spectator/v5/active-games/by-summoner/${esc(puuid)}') or {
+	g := get[CurrentGame](mut c, p.host(), '${p}', ep_active_game, '/lol/spectator/v5/active-games/by-summoner/${esc(puuid)}') or {
 		if is_not_found(err) {
 			return CurrentGame{}, false
 		}
@@ -82,9 +104,9 @@ pub fn (mut c Client) active_game(p Platform, puuid string) !(CurrentGame, bool)
 }
 
 pub fn (mut c Client) rotation(p Platform) !Rotation {
-	return c.get[Rotation](p.host(), '${p}', ep_rotation, '/lol/platform/v3/champion-rotations')
+	return get[Rotation](mut c, p.host(), '${p}', ep_rotation, '/lol/platform/v3/champion-rotations')
 }
 
 pub fn (mut c Client) status(p Platform) !PlatformStatus {
-	return c.get[PlatformStatus](p.host(), '${p}', ep_status, '/lol/status/v4/platform-data')
+	return get[PlatformStatus](mut c, p.host(), '${p}', ep_status, '/lol/status/v4/platform-data')
 }

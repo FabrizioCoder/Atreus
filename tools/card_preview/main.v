@@ -9,9 +9,11 @@ import net.http
 import os
 import render
 import staticdata
+import time
 
 struct Texts {
 	locale    string
+	link      render.LinkCard
 	not_found render.State
 	no_data   render.State
 	degraded  render.State
@@ -47,7 +49,28 @@ const texts = [
 			body:    'Las APIs de Riot para LAN están fallando. Reintentamos en 30 s; mientras tanto te mostramos datos guardados.'
 			trace:   'Datos de caché · 21:30'
 		}
-		tabs:      ['Resumen', 'Clasificatorias', 'Campeones']
+		link:      render.LinkCard{
+			riot_id:      'Sombra Arcana#LAN'
+			meta:         'Paso 1 de 2 · Expira en 5 min'
+			title:        'Verifica tu cuenta'
+			steps:        [
+				'Abre el cliente y cambia tu icono de invocador por el de la derecha.',
+				'Vuelve aquí y pulsa Verificar debajo de esta imagen.',
+				'Listo: la cuenta queda vinculada a tu usuario de Discord.',
+			]
+			now_label:    'Tu icono ahora'
+			target_label: 'Pon este'
+			icon_word:    'Icono'
+			expires:      'Expira en'
+			trace:        'Solo comprobamos el icono · nunca pedimos tu contraseña'
+			icon_id:      23
+			left:         292 * time.second
+		}
+		tabs:      [
+			'Resumen',
+			'Clasificatorias',
+			'Campeones',
+		]
 		meta:      'LAN · PARCHE 16.24'
 		trace:     'Sombra Arcana#LAN · Datos de Riot Games · 09 dic 21:31'
 	},
@@ -77,7 +100,28 @@ const texts = [
 			body:    'Riot APIs for LAN are failing. We retry in 30 s; meanwhile you see saved data.'
 			trace:   'Cached data · 21:30'
 		}
-		tabs:      ['Summary', 'Ranked', 'Champions']
+		link:      render.LinkCard{
+			riot_id:      'Sombra Arcana#LAN'
+			meta:         'Step 1 of 2 · Expires in 5 min'
+			title:        'Verify your account'
+			steps:        [
+				'Open the client and change your summoner icon to the one on the right.',
+				'Come back and press Verify under this image.',
+				'Done: the account is linked to your Discord user.',
+			]
+			now_label:    'Your icon now'
+			target_label: 'Equip this'
+			icon_word:    'Icon'
+			expires:      'Expires in'
+			trace:        'We only check the icon · we never ask for your password'
+			icon_id:      23
+			left:         292 * time.second
+		}
+		tabs:      [
+			'Summary',
+			'Ranked',
+			'Champions',
+		]
 		meta:      'LAN · PATCH 16.24'
 		trace:     'Sombra Arcana#LAN · Riot Games data · Dec 09 21:31'
 	},
@@ -93,6 +137,8 @@ fn main() {
 		}
 		os.write_file(splash, resp.body) or { panic(err) }
 	}
+	current_icon := fetch_once(out, 'profileicon-4568.png', ddragon_icon(4568))
+	target_icon := fetch_once(out, 'profileicon-23.png', ddragon_icon(23))
 	r := render.new_renderer() or { panic(err) }
 	long_id := 'WWWWWWWWWWWWWWWW#WWWWW'
 	for t in texts {
@@ -111,7 +157,24 @@ fn main() {
 			splash:  os.real_path(splash)
 		}
 		write(out, 'frame-${t.locale}.png', r.png(frame.draw(r).str()) or { panic(err) })
+		link := render.LinkCard{
+			...t.link
+			current_icon: os.real_path(current_icon)
+			target_icon:  os.real_path(target_icon)
+		}
+		write(out, 'link-${t.locale}.png', link.render(r) or { panic(err) })
 	}
+	// The longest Riot ID, a first-time icon (none yet) and the last seconds.
+	link_long := render.LinkCard{
+		...texts[0].link
+		riot_id:     long_id
+		title:       'Verifica tu cuenta de League of Legends ahora mismo, por favor'
+		steps:       texts[0].link.steps.map(it.repeat(3))
+		target_icon: os.real_path(target_icon)
+		icon_id:     28
+		left:        9 * time.second
+	}
+	write(out, 'link-overflow.png', link_long.render(r) or { panic(err) })
 	// Longest Riot ID and long text: cut with an ellipsis, never overlapping.
 	overflow := render.State{
 		command: '/profile'
@@ -123,6 +186,25 @@ fn main() {
 	}
 	write(out, 'state-overflow.png', overflow.render(r) or { panic(err) })
 	emblems(r, out)
+}
+
+fn ddragon_icon(id int) string {
+	versions := http.get('https://ddragon.leagueoflegends.com/api/versions.json') or { panic(err) }
+	patch := versions.body.all_after('"').all_before('"')
+	return 'https://ddragon.leagueoflegends.com/cdn/${patch}/img/profileicon/${id}.png'
+}
+
+// fetch_once downloads `url` into the output directory the first time.
+fn fetch_once(out string, name string, url string) string {
+	dst := os.join_path(out, name)
+	if !os.exists(dst) {
+		resp := http.get(url) or { panic(err) }
+		if resp.status_code != 200 {
+			panic('${url}: HTTP ${resp.status_code}')
+		}
+		os.write_file(dst, resp.body) or { panic(err) }
+	}
+	return dst
 }
 
 // emblems draws the stored rank emblems on a card background, as the sync left them (#20).

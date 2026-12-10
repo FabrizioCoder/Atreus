@@ -93,11 +93,7 @@ pub fn (a &App) page_message(command string, args string, owner string, page int
 }
 
 fn page_png(img render.Image) discord.File {
-	return discord.File{
-		name:         page_file
-		data:         img.png
-		content_type: 'image/png'
-	}
+	return card_file(page_file, img)
 }
 
 fn page_components(command string, hash string, owner string, page int, p Page, tr i18n.Translator, expired bool) []discord.Component {
@@ -168,10 +164,7 @@ pub struct Pager {
 
 pub fn (h Pager) run(mut ctx veyfert.ComponentContext) ! {
 	app := h.app
-	tr := app.translator(InteractionInfo{
-		locale:  ctx.interaction.locale
-		user_id: ctx.author().id.str()
-	})
+	tr := app.translator(info_of_interaction(ctx.InteractionContext))
 	pid := parse_page_id(ctx.custom_id) or { return }
 	// Only who ran the command turns its pages: a click never edits someone else's answer.
 	if ctx.author().id.str() != pid.owner {
@@ -205,12 +198,12 @@ pub fn (h Pager) run(mut ctx veyfert.ComponentContext) ! {
 		private(mut ctx.InteractionContext, app.error_text(tr, err, ''))!
 		return
 	}
-	replace_page(mut ctx.InteractionContext, PageEdit{
+	replace_message(mut ctx.InteractionContext, MessageEdit{
 		components:  page_components(pid.command, pid.hash, pid.owner, target, p, tr, false)
 		attachments: [AttachmentRef{
 			id:          0
 			filename:    page_file
 			description: p.alt
 		}]
-	}, p.image)!
+	}, page_png(p.image))!
 }

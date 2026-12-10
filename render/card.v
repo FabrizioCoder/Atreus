@@ -69,7 +69,8 @@ fn (f Frame) header(mut s Svg, r &Renderer) {
 	}
 	mut right := mark_x - 24
 	if f.meta != '' {
-		meta := r.fonts.fit(f.meta, meta_style, 380)
+		// Single-page cards have no tabs, so the metadata may take the whole header.
+		meta := r.fonts.fit(f.meta, meta_style, if f.tabs.len == 0 { right - x } else { 380 })
 		s.text(right, header_y, meta, TextStyle{ ...meta_style, anchor: .end })
 		right -= r.fonts.width(meta, meta_style) + 40
 	}

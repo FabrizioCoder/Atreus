@@ -10,7 +10,8 @@ import os
 import sync
 import time
 
-// Fault makes the next `times` requests whose path starts with `prefix` fail.
+// Fault makes the next `times` requests whose path starts with `prefix` fail, or, with a
+// `body`, answer something other than the fixture (a player who changed their icon).
 pub struct Fault {
 pub:
 	prefix  string // '/la1/' fails a platform; '/asia/lol/match' one endpoint
@@ -18,6 +19,7 @@ pub:
 	times   int = 1 // -1: until cleared
 	headers map[string]string
 	delay   time.Duration
+	body    string // replaces the error body
 }
 
 @[heap]
@@ -164,7 +166,12 @@ fn (mut s Server) handle(mut conn net.TcpConn) {
 		for k, v in f.headers {
 			h[k] = v
 		}
-		write(mut conn, f.status, h, '{"status":{"message":"fake fault","status_code":${f.status}}}')
+		body := if f.body != '' {
+			f.body
+		} else {
+			'{"status":{"message":"fake fault","status_code":${f.status}}}'
+		}
+		write(mut conn, f.status, h, body)
 		return
 	}
 	status, body := s.answer(target)

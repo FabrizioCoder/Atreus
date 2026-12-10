@@ -1,0 +1,10 @@
+DROP TABLE jobs;
+DROP TABLE match_participants;
+DROP TABLE matches;
+DROP TABLE lp_snapshots;
+DROP TABLE subscriptions;
+DROP TABLE tracked_accounts;
+DROP TABLE guild_settings;
+DROP TABLE link_challenges;
+DROP TABLE riot_accounts;
+DROP TABLE users;
