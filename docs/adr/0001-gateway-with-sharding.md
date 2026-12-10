@@ -26,8 +26,17 @@ the largest technical risk of the project.
 - The wss/TLS mitigation is the one chosen by the spike; see **Mitigation**.
 
 ### Mitigation
-Pending the end of the 24-hour soak (started 2026-12-09 16:00 UTC). This section is filled in
-with the measurements and the choice before this ADR is merged.
+**Resume, nothing more.** The soak ran shards with concurrent writes for 13 hours: with TLS in
+V, alone and two per process under message load, and behind a TLS-terminating proxy
+([spike 0001](../spikes/0001-wss-tls-stability.md)). It had:
+
+- no crash;
+- 36 disconnects, all closed by Discord (4000, 1006, 1001), all resumed in under a second;
+- no re-identify;
+- the same disconnect rate with and without the proxy.
+
+So Atreus connects with wss directly. Several shards per process are fine. The proxy is not part
+of the deployment. Sessions are saved in Redis (#9), so restarts resume too.
 
 ### Trigger to switch to the HTTP fallback
 Switch interactions to HTTP (#69) and keep the gateway only for events if, in production or in
@@ -49,5 +58,5 @@ a soak, **any** of these happens with the chosen mitigation in place:
 - The bot gets every gateway event it needs and scales by adding processes with shard ranges.
 - Gateway sessions are stored in Redis ([#9](https://github.com/FabrizioCoder/Atreus/issues/9))
   so restarts resume instead of re-identifying.
-- Until the TLS issue is fixed upstream, the mitigation is part of the deployment and must be
-  kept in the Docker and compose files.
+- The mitigation is resuming, which veyfert does, so the deployment needs nothing extra for
+  it. If production disconnects start to look different from the soak's, check the trigger above.
