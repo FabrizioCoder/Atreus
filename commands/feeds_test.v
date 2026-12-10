@@ -1169,3 +1169,52 @@ fn test_recaps() ! {
 	assert old.version == recap_nothing
 	assert out.sent.len == 1
 }
+
+fn test_graph_lp() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut t := s.app.tracking
+	mut snaps := s.app.snapshots
+	t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: 'ana', created_by: 1 },
+		store.TrackedAccount{ puuid: 'ana', platform: 'kr', game_name: 'Ana', tag_line: 'KR1' })!
+	now := time.now()
+	for i, st in [['PLATINUM', 'I', '80'], ['EMERALD', 'IV', '10'], ['EMERALD', 'III', '40'],
+		['EMERALD', 'IV', '70']] {
+		snaps.record(store.LpSnapshot{
+			puuid:    'ana'
+			queue:    riot.queue_solo
+			taken_at: now.add_days(-40 + i * 10)
+			tier:     st[0]
+			division: st[1]
+			lp:       st[2].int()
+			wins:     20 + i * 3
+			losses:   10
+		})!
+	}
+	en := i18n.new(i18n.english)
+	args := json2.encode(GraphArgs{
+		platform:  'kr'
+		game_name: 'Ana'
+		tag_line:  'KR1'
+		puuid:     'ana'
+		queue:     riot.queue_solo
+	})
+	page := s.app.graph_page(args, 1, false, en)!
+	assert page.labels == ['30 days', '90 days', 'Season']
+	assert page.summary == '**Ana#KR1** · +90 LP net in 90 days · peak Emerald III', page.summary
+	// 30 days back sees the last two snapshots: down 70.
+	month := s.app.graph_page(args, 0, false, en)!
+	assert month.summary == '**Ana#KR1** · -70 LP net in 30 days · peak Emerald III', month.summary
+	// Nobody follows Bo: Atreus has no history and says why.
+	bo := s.app.graph_page(json2.encode(GraphArgs{ ...json2.decode[GraphArgs](args)!, puuid: 'bo', game_name: 'Bo' }),
+		1, false, en)!
+	assert bo.summary == '**Bo#KR1** · No LP history: Atreus records it for players a server follows with /track.'
+	// Ticks: four dates for 30 days, month starts for longer.
+	to := time.parse('2026-12-09 12:00:00')!
+	assert graph_ticks(to.add_days(-30), to, en).map(it.label) == ['9 Nov', '19 Nov', '29 Nov',
+		'9 Dec']
+	assert graph_ticks(to.add_days(-90), to, en).map(it.label) == ['Oct', 'Nov', 'Dec']
+	assert period_start(.season, to) == time.parse('2026-01-01 00:00:00')!
+}

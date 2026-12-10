@@ -186,6 +186,21 @@ After a ranked game, a change of rank gets its own card in the same channel
 - **Once per guild,** after the game's alert. The announcement is claimed in `feed_posts`
   (`rank`, per player, queue and game), so a restart or a retried job never posts it twice.
 
+## LP graph
+
+`/graph lp` draws a player's LP over time ([#49](https://github.com/FabrizioCoder/Atreus/issues/49)):
+the Riot ID typed, the member picked, or the caller's linked account, in Solo/Duo or Flex.
+
+- **Data:** the LP snapshots tracking records whenever a standing changes (after each ranked
+  game). Riot keeps no LP history, so a player no server follows with `/track` has none, and
+  the card says so. The only Riot call resolves a typed Riot ID. Snapshots are kept 400 days
+  ([privacy.md](privacy.md)).
+- **Card:** the net LP, the peak and the games in the period; the line over tier bands, on one
+  scale where each division is 100 LP, so a promotion reads as crossing a band. The peak is
+  coral, now is white, and each tier promotion is marked.
+- **Periods:** 30 days, 90 days (the default) and the season, the current year. The menu under
+  the card switches between them.
+
 ## Leaderboard
 
 `/leaderboard` ranks the players the server tracks with `/track`

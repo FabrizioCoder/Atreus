@@ -526,3 +526,55 @@ fn test_recap_card() ! {
 	}.svg(r).str()
 	assert empty.contains('Nadie jugó')
 }
+
+fn graph_card() LpGraphCard {
+	from := i64(1_756_684_800) // 1 Sep 2025
+	day := i64(86400)
+	// A climb from Platinum I to Diamond IV and back a little, one point every two days.
+	mut points := []GraphPoint{}
+	for i in 0 .. 45 {
+		trend := 1580.0 + f64(i) * 21
+		wiggle := if i % 3 == 1 { -35.0 } else { 0.0 }
+		v := if i > 37 { 2420.0 - f64(i - 37) * 28 } else { trend + wiggle }
+		points << GraphPoint{from + 4 * day + i64(i) * 2 * day, v}
+	}
+	return LpGraphCard{
+		command: '/graph lp'
+		meta:    'Solo/Dúo · 90 días'
+		name:    'Sombra Arcana'
+		pills:   ['+312 LP netos', 'Pico: Diamante IV', '214 partidas']
+		points:  points
+		from:    from
+		to:      from + 98 * day
+		bands:   [
+			GraphBand{1200, 1600, 'PLATINUM', 'Platino'},
+			GraphBand{1600, 2000, 'EMERALD', 'Esmeralda'},
+			GraphBand{2000, 2400, 'DIAMOND', 'Diamante'},
+			GraphBand{2800, 1e9, 'MASTER', 'Maestro'},
+		]
+		peak:    'Diamante IV'
+		marks:   [GraphMark{1, 'Esmeralda IV'}]
+		ticks:   [GraphTick{from, 'Sep'}, GraphTick{from + 30 * day, 'Oct'},
+			GraphTick{from + 61 * day, 'Nov'}, GraphTick{from + 91 * day, 'Dic'}]
+		empty:   'Atreus no tiene historial de LP de este jugador todavía'
+		trace:   'Instantáneas de LP guardadas por Atreus en cada cambio'
+	}
+}
+
+fn test_graph_card() ! {
+	r := renderer()
+	c := graph_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('+312 LP NETOS') && text.contains('ESMERALDA') && text.contains('DIAMANTE IV')
+	assert !text.contains('MAESTRO'), 'a band outside the range is not drawn'
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_default
+	save('graph-lp.png', img)
+	empty := LpGraphCard{
+		...c
+		points: c.points[..1]
+	}.svg(r).str()
+	assert empty.contains('todavía') && !empty.contains('<circle')
+}

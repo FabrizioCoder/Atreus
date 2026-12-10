@@ -315,3 +315,30 @@ fn test_recaps() {
 	assert lp_moved('EMERALD', 'II', 80, 'EMERALD', 'I', 10) or { 0 } == 30
 	assert lp_moved('', '', 0, 'EMERALD', 'I', 10) == none
 }
+
+fn test_lp_history() {
+	t0 := time.unix(1_765_000_000)
+	snap := fn [t0] (day int, tier string, division string, lp int, games int) store.LpSnapshot {
+		return store.LpSnapshot{
+			taken_at: t0.add_days(day)
+			tier:     tier
+			division: division
+			lp:       lp
+			wins:     games
+			losses:   10
+		}
+	}
+	h := lp_history([snap(0, 'PLATINUM', 'I', 80, 20), snap(1, 'EMERALD', 'IV', 10, 22),
+		snap(2, 'EMERALD', 'III', 30, 25), snap(3, '', '', 0, 25), snap(4, 'EMERALD', 'IV', 90, 27),
+		snap(5, 'DIAMOND', 'IV', 0, 30), snap(6, 'EMERALD', 'I', 60, 31)])
+	assert h.points.len == 6, 'unranked left out'
+	assert h.net == (5 * 400 + 360) - (4 * 400 + 380)
+	assert h.points[h.peak].tier == 'DIAMOND'
+	assert h.games == 11
+	assert h.promotions == [1, 4], 'tiers only, not divisions'
+	assert lp_history([]).points.len == 0
+	// A demotion and back: both promotions count; the peak is the latest equal high.
+	again := lp_history([snap(0, 'GOLD', 'I', 50, 1), snap(1, 'SILVER', 'I', 90, 2),
+		snap(2, 'GOLD', 'I', 50, 3)])
+	assert again.promotions == [2] && again.peak == 2 && again.net == 0
+}

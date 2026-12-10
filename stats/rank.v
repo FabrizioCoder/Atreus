@@ -170,3 +170,70 @@ pub fn rank_move(before_tier string, before_division string, after_tier string, 
 	}
 	return .none
 }
+
+// LpPoint is one recorded standing on the ladder line.
+pub struct LpPoint {
+pub:
+	at       time.Time
+	value    f64
+	tier     string
+	division string
+	lp       int
+}
+
+// LpHistory sums up recorded standings for /graph lp (#49).
+pub struct LpHistory {
+pub:
+	points     []LpPoint // oldest first; unranked snapshots are left out
+	net        int       // LP from the first point to the last
+	peak       int       // the index of the highest point, the latest among equals
+	games      int       // ranked games between the first and the last point
+	promotions []int     // indexes of the points where the tier went up
+}
+
+fn tier_order(tier string) int {
+	t := tier.to_upper()
+	i := divided_tiers.index(t)
+	return if i >= 0 { i } else { divided_tiers.len + apex_tiers.index(t) }
+}
+
+// lp_history reads snapshots, oldest first.
+pub fn lp_history(snaps []store.LpSnapshot) LpHistory {
+	mut points := []LpPoint{}
+	mut first_games := -1
+	mut last_games := 0
+	for s in snaps {
+		v := ladder_value(s.tier, s.division, s.lp) or { continue }
+		points << LpPoint{
+			at:       s.taken_at
+			value:    v
+			tier:     s.tier.to_upper()
+			division: s.division
+			lp:       s.lp
+		}
+		if first_games < 0 {
+			first_games = s.wins + s.losses
+		}
+		last_games = s.wins + s.losses
+	}
+	if points.len == 0 {
+		return LpHistory{}
+	}
+	mut peak := 0
+	mut promotions := []int{}
+	for i, p in points {
+		if p.value >= points[peak].value {
+			peak = i
+		}
+		if i > 0 && tier_order(p.tier) > tier_order(points[i - 1].tier) {
+			promotions << i
+		}
+	}
+	return LpHistory{
+		points:     points
+		net:        int(points.last().value - points[0].value)
+		peak:       peak
+		games:      if last_games > first_games { last_games - first_games } else { 0 }
+		promotions: promotions
+	}
+}
