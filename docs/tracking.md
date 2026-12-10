@@ -143,9 +143,9 @@ per routing value, without and with the guard:
 | | Without guard | With guard |
 |---|---:|---:|
 | Platform calls per hour | 1,206 | 747 |
-| 10 s windows over the 70% ceiling (of 8,640) | 889 | 88 |
+| 10 s windows over the 70% ceiling (8,640 per routing value, platform and region added) | 889 | 88 |
 | Games announced | all | all |
-| Fetched within (p95, active players) | under 5 min | 46 min |
+| Fetched within (p95, active players) | 4.75 min | 46 min |
 
 ### Simulation: 1000 accounts
 

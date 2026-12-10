@@ -307,7 +307,7 @@ fn test_simulated_budget_guard() {
 	free := simulate(opts)!
 	guarded := simulate(SimOptions{ ...opts, guard: true })!
 	free_over := free.over_platform + free.over_region
-	println('without guard: ${free.per_hour(free.platform_calls):.0f}/h platform, ${free_over} windows over; with guard: ${guarded.per_hour(guarded.platform_calls):.0f}/h, ${guarded.over_platform + guarded.over_region} over, p95 ${guarded.p95_latency.minutes()} min')
+	println('without guard: ${free.per_hour(free.platform_calls):.0f}/h platform, ${free_over} windows over, p95 ${free.p95_latency.minutes()} min; with guard: ${guarded.per_hour(guarded.platform_calls):.0f}/h, ${guarded.over_platform + guarded.over_region} over, p95 ${guarded.p95_latency.minutes()} min')
 	assert guarded.matches_found == guarded.games, 'every game is still found'
 	assert guarded.notices == guarded.expected_notice
 	assert guarded.platform_calls < free.platform_calls
