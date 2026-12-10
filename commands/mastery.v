@@ -235,7 +235,10 @@ fn (a &App) lastplayed_page(raw string, _ int, fresh bool, tr i18n.Translator) !
 			labels:  [tr.t('lastplayed.tab', {})]
 		}
 	}
-	when := long_ago(time.now() - played_at(m.last_play_time), tr)
+	// The card shows the date: the message above it carries Discord's relative time, which
+	// rounds differently ('2 years ago' for 18 months), so a relative time here could disagree.
+	at := played_at(m.last_play_time)
+	when := '${at.day} ${tr.t('month.short.${at.month}', {})} ${at.year}'
 	// The last game with the champion, among the recent games other commands also read.
 	ids := rc.match_ids(p, pa.puuid, count: lastplayed_games) or { []string{} }
 	mut games := []stats.Game{}

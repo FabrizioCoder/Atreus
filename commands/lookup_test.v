@@ -545,6 +545,9 @@ fn test_lastplayed_page() ! {
 	played := f('{"player":${s.player_args()},"champion":7}', 0, false, es)!
 	assert played.image.width == 1200 && played.image.height == 480
 	assert played.summary.contains('<t:') && played.summary.contains(':R>'), played.summary
+	// The card has the date; only the message has a relative time.
+	assert played.alt.contains(' el ') && played.alt.contains(' 20'), played.alt
+	assert !played.alt.contains('hace'), played.alt
 	never := f('{"player":${s.player_args()},"champion":103}', 0, false, es)!
 	assert never.image.height == 480
 	assert never.summary.contains('nunca'), never.summary

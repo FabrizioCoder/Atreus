@@ -639,7 +639,7 @@
 		"one": "{count} of the last {games}",
 		"other": "{count} of the last {games}"
 	},
-	"lastplayed.alt": "{riot_id} last played {champion} {when}",
+	"lastplayed.alt": "{riot_id} last played {champion} on {when}",
 	"lastplayed.summary": "**{riot_id}** last played **{champion}** {time}",
 	"lastplayed.never_alt": "{riot_id} has never played {champion}",
 	"lastplayed.never_summary": "**{riot_id}** has never played **{champion}**",

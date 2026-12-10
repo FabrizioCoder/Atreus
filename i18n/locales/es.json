@@ -639,7 +639,7 @@
 		"one": "{count} de las últimas {games}",
 		"other": "{count} de las últimas {games}"
 	},
-	"lastplayed.alt": "{riot_id} jugó a {champion} por última vez {when}",
+	"lastplayed.alt": "{riot_id} jugó a {champion} por última vez el {when}",
 	"lastplayed.summary": "**{riot_id}** jugó a **{champion}** por última vez {time}",
 	"lastplayed.never_alt": "{riot_id} nunca ha jugado a {champion}",
 	"lastplayed.never_summary": "**{riot_id}** nunca ha jugado a **{champion}**",
