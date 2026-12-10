@@ -81,7 +81,46 @@ fn test_a_new_patch_is_ingested_and_works_offline() ! {
 	assert os.exists(store.emblem('GOLD'))
 	assert os.exists(store.item_icon('16.24.1', 1001))
 	assert os.exists(store.rune_icon('16.24.1', es.tree(8100)?.icon))
-	assert !os.exists(os.join_path(dir, '16.24.1.tmp'))
+	assert os.ls(dir)!.filter(it.ends_with('.tmp')) == []
+}
+
+@[heap]
+struct Once {
+mut:
+	mu   &sync.Mutex = sync.new_mutex()
+	done bool
+}
+
+// The bot and the worker start on an empty volume together: whoever finishes second must not
+// remove the patch the other installed.
+fn test_two_processes_ingesting_at_once_keep_the_patch() ! {
+	mut cdn := &Cdn{}
+	mut first, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	mut once := &Once{}
+	mut store := new_store(dir)
+	// The second process is halfway through its images when the first one finishes.
+	mut second := new_syncer(mut store, fn [mut cdn, mut first, mut once] (url string) ![]u8 {
+		if url.contains('/img/champion/') {
+			once.mu.lock()
+			run := !once.done
+			once.done = true
+			once.mu.unlock()
+			if run {
+				first.sync()!
+			}
+		}
+		return cdn.fetch(url)
+	}, SyncOptions{})
+	res := second.sync()!
+	assert res.failed.len == 0, res.failed.str()
+	assert once.done
+	assert store.current()? == '16.24.1'
+	ahri := store.data('', 'en_US')!.champion(103)?
+	assert os.exists(store.champion_square('16.24.1', ahri))
+	assert os.ls(dir)!.filter(it.ends_with('.tmp')) == []
 }
 
 fn test_a_second_sync_downloads_nothing_new() ! {
