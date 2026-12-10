@@ -48,14 +48,17 @@ pub:
 	metrics &obs.Metrics = obs.new_metrics()
 	// base_url maps a host such as 'americas.api.riotgames.com' to the URL to call; the fake
 	// server (#21) replaces it.
-	base_url     fn (host string) string = fn (host string) string {
+	base_url fn (host string) string = fn (host string) string {
 		return 'https://${host}'
 	}
-	timeout      time.Duration = 10 * time.second
-	attempts     int           = 3
-	max_wait     time.Duration = 10 * time.second // longest wait for a rate limit slot
-	backoff      time.Duration = 250 * time.millisecond
-	breaker      Breaker
+	timeout  time.Duration = 10 * time.second
+	attempts int           = 3
+	max_wait time.Duration = 10 * time.second // longest wait for a rate limit slot
+	backoff  time.Duration = 250 * time.millisecond
+	breaker  Breaker
+	// class is who this client's calls are for (#60): the bot's commands are interactive; the
+	// worker makes one client per background class over the same limiter.
+	class        Class
 	cache_prefix string = 'atreus:riot'
 }
 
@@ -93,6 +96,14 @@ pub fn new_client(transport Transport, limiter Limiter, kv store.Kv, o ClientOpt
 		kv:            kv
 		breaker:       b
 	}
+}
+
+// with_class is a client for another class (#60) over the same limiter, cache and breakers.
+pub fn (c &Client) with_class(class Class) &Client {
+	return new_client(c.transport, c.limiter, c.kv, ClientOptions{
+		...c.ClientOptions
+		class: class
+	})
 }
 
 fn esc(s string) string {
@@ -241,7 +252,7 @@ fn (mut c Client) fetch(host string, region string, ep Endpoint, path string) !s
 				detail:      'circuit open'
 			}
 		}
-		take(mut c.limiter, region, ep.name, c.max_wait)!
+		take_class(mut c.limiter, region, ep.name, c.class, c.max_wait)!
 		start := time.now()
 		resp := c.transport.get(url, {
 			'X-Riot-Token': c.key()
@@ -261,6 +272,9 @@ fn (mut c Client) fetch(host string, region string, ep Endpoint, path string) !s
 		c.observe(region, ep, resp.status, start)
 		if limits := resp.headers['x-method-rate-limit'] {
 			c.limiter.learn(region, ep.name, parse_limits(limits) or { [] }) or {}
+		}
+		if limits := resp.headers['x-app-rate-limit'] {
+			c.limiter.learn_app(region, parse_limits(limits) or { [] }) or {}
 		}
 		kind := kind_of(resp.status) or {
 			c.breaker.success(region, state)

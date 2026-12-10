@@ -95,13 +95,38 @@ and each method has its own limits. Every call takes a slot from both before it 
 | `RIOT_MAX_WAIT` | `10s` | Longest a call waits for a slot; after that it fails as `rate_limited` |
 
 Method limits are not configured. The client learns them from `X-Method-Rate-Limit` on the
-first response and stores them in Redis for the other processes. Development keys allow
+first response and stores them in Redis for the other processes. The application limits Riot
+reports in `X-App-Rate-Limit` replace the configured ones the same way, per routing value. Development keys allow
 `20/1s` and `100/2m`; set the two variables to those when you use one.
 
 The limiter is a sliding window kept in Redis: one sorted set per routing value, limit and
 method. A Lua script checks every window and records the call atomically, using Redis `TIME`.
 Processes with skewed clocks therefore still share one view of the windows. The tests run
 several limiters against one Redis and check that no window ever goes over.
+
+### Priority classes
+
+Every client has a class ([#60](https://github.com/FabrizioCoder/Atreus/issues/60)). The bot's
+commands are `interactive`. The worker makes `tracking` and `crawler` clients over the same
+limiter with `Client.with_class`.
+
+All classes share the same windows, but each fills them only up to its ceiling:
+
+| Class | Ceiling of every window | So |
+|---|---|---|
+| `interactive` | 100% | Commands can always use the 30% the others leave |
+| `tracking` | 70% | Tracking keeps 30% free for commands |
+| `crawler` | 40% | The crawler only runs while tracking leaves room; once tracking holds more than 40% of a window, the crawler gets nothing |
+
+The shares are `riot.Reserve` (30% kept for commands, 30% more for tracking). They apply to
+every window: application limits and method limits, on every routing value. The regional
+values (`americas`, `europe`, `asia`, `sea`) are budgets of their own, separate from the
+platforms, so `match-v5` on `americas` is limited per class like any other.
+
+`Limiter.usage(routing)` says how full the fullest application window is, from 0 to 1. The
+tracking budget guard ([#52](https://github.com/FabrizioCoder/Atreus/issues/52)) uses it.
+`riot/limiter_test.v` has the load test: four background threads take every slot they can for
+two seconds, and commands still get theirs at once.
 
 A 429 response pauses calls for `Retry-After` seconds:
 

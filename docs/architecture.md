@@ -36,9 +36,9 @@ and both call Riot only through the shared client in `riot/`. See
 | `obs/` | 1 | Structured JSON logs, request ids, metrics, health |
 | `i18n/` | 2 | Message catalogs (es, en), locale resolution, plurals and number formatting |
 | `store/` | 2 | Storage interfaces, their PostgreSQL and Redis implementations, migrations and fakes |
-| `riot/` | 3 | Riot API client: routing, models, errors, rate limiter, cache, retries, breaker |
+| `riot/` | 3 | Riot API client: routing, models, errors, rate limiter with priority classes, cache, retries, breaker |
 | `staticdata/` | 3 | Data Dragon and CommunityDragon sync and the local asset store |
-| `jobs/` | 3 | PostgreSQL job queue and the request-budget scheduler |
+| `jobs/` | 3 | PostgreSQL job queue: claiming, retries, dead letters |
 | `input/` | 4 | Validation and normalization of user input (Riot IDs, regions, numbers), mention safety |
 | `render/` | 4 | Image cards: SVG templates, the rasterizer and the render cache |
 | `tracking/` | 5 | Tracked-account registry, polling, LP snapshots and the events they produce |
