@@ -16,7 +16,7 @@ import veyfert.discord
 
 const link_prefix = 'lk:'
 const link_file = 'link.png'
-const link_lifetime = 5 * time.minute
+const link_lifetime = 20 * time.minute
 // Every account owns the starter icons 0 to 28, so any of them can be asked for.
 const starter_icons = 29
 // Verify reads Riot without the cache; a user gets this many reads a minute.
@@ -250,12 +250,14 @@ pub fn (h LinkButtons) run(mut ctx veyfert.ComponentContext) ! {
 	}
 }
 
-// fail_link tells the user privately what went wrong, with a button to start over.
+// fail_link tells the user privately what went wrong, with a button to start over. The message
+// is Components V2 like the challenge it turns into: Discord refuses to edit a plain message
+// into one.
 fn fail_link(mut ctx veyfert.ComponentContext, user u64, text string, tr i18n.Translator) ! {
 	followup(mut ctx.InteractionContext,
-		content:    text
 		ephemeral:  true
 		components: [
+			discord.text_display(text),
 			discord.action_row(discord.button(
 				style:     .primary
 				label:     tr.t('link.new', {})

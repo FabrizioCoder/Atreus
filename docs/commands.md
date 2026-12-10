@@ -61,7 +61,7 @@ Commands about a player take an optional `riot_id` and `region` (`commands.Regio
 | Any other Riot ID | That ID in the region given, else the server's default (`/settings`), else `link.region_needed` |
 
 Users link accounts with `/link` (an icon challenge: they equip a starter icon picked at random
-and press **Verify**; the challenge lasts 5 minutes, works once, and Verify reads Riot without
+and press **Verify**; the challenge lasts 20 minutes, works once, and Verify reads Riot without
 the cache, 6 times a minute at most), list them and pick the primary one with `/accounts`, and
 remove them with `/unlink`. A Riot account belongs to one Discord user; a user has 10 at most.
 

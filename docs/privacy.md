@@ -10,7 +10,7 @@ users the same summary.
 |---|---|---|
 | Discord user ID, chosen language (`/language`) and head-to-head consent for `/compare` (`/privacy`, off by default) | `users` | Until the user deletes it |
 | Linked Riot accounts: PUUID, region, Riot ID, primary flag | `riot_accounts` | Until `/unlink` or deletion |
-| Open `/link` challenge | `link_challenges` | 5 minutes; the retention job removes expired ones |
+| Open `/link` challenge | `link_challenges` | 20 minutes; the retention job removes expired ones |
 | Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |
 | LP snapshots of tracked accounts | `lp_snapshots` | 400 days |
 | Match statistics | `matches`, `match_participants` | 365 days after the game |
