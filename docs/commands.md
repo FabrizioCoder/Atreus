@@ -201,6 +201,21 @@ the Riot ID typed, the member picked, or the caller's linked account, in Solo/Du
 - **Periods:** 30 days, 90 days (the default) and the season, the current year. The menu under
   the card switches between them.
 
+## Scouting
+
+`/scout` reads a team from up to five Riot IDs, for Clash and customs
+([#50](https://github.com/FabrizioCoder/Atreus/issues/50)). Repeated IDs count once.
+
+- **Per player:** the Solo/Duo rank and their last 20 ranked games (any game when they have
+  no ranked ones): the role they play most, their three most played champions and a tag:
+  *One-trick* (60% or more of 8+ games on one champion), *On a streak* (3+ wins in a row) or
+  *Aggressive* (8+ kills a game on average).
+- **Suggested bans:** up to three, one-tricks first, then a champion on a win streak, then the
+  others' mains, the most played first.
+- **Calls:** per player one account lookup, one league call, one or two match ID lists and at
+  most 20 matches, most of them cached. A player whose lookups fail is drawn as *No data*, and
+  the summary counts the incomplete players, also those with some matches missing.
+
 ## Leaderboard
 
 `/leaderboard` ranks the players the server tracks with `/track`

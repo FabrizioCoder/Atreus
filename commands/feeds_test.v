@@ -1218,3 +1218,26 @@ fn test_graph_lp() ! {
 	assert graph_ticks(to.add_days(-90), to, en).map(it.label) == ['Oct', 'Nov', 'Dec']
 	assert period_start(.season, to) == time.parse('2026-01-01 00:00:00')!
 }
+
+fn test_scout() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	args := json2.encode(ScoutArgs{
+		platform: 'kr'
+		players:  ['Player 1#FAKE', 'Nobody#NONE']
+		team:     'Los Cuervos'
+	})
+	page := s.app.scout_page(args, 0, false, en)!
+	assert page.labels == ['Los Cuervos']
+	assert page.summary.starts_with('**Los Cuervos** · Average '), page.summary
+	// The unknown Riot ID has no data; the fixtures list matches that were never recorded, so
+	// Player 1 is incomplete too.
+	assert page.summary.ends_with(' · 2 incomplete'), page.summary
+	assert page.summary.contains('Average Diamond I · 50% WR'), 'Player 1 is still read'
+	assert page.image.width == 1200 && page.image.height == render.height_scout
+	// Bounded: per player an account, a league, at most two match lists and the matches.
+	assert s.server.calls('/') <= 2 * (4 + scout_games), '${s.server.calls('/')} calls'
+}

@@ -342,3 +342,39 @@ fn test_lp_history() {
 		snap(2, 'GOLD', 'I', 50, 3)])
 	assert again.promotions == [2] && again.peak == 2 && again.net == 0
 }
+
+fn sg(champion int, win bool, kills int, position string) Game {
+	return Game{
+		champion: champion
+		win:      win
+		kills:    kills
+		position: position
+	}
+}
+
+fn test_scout() {
+	// Newest first: three wins on 64 and 11, then a long pool of 64.
+	mut lee := [sg(64, true, 5, 'JUNGLE'), sg(11, true, 3, 'JUNGLE'), sg(64, true, 4, 'JUNGLE')]
+	for i in 0 .. 9 {
+		lee << sg(64, i % 3 != 0, 4, if i == 0 { 'TOP' } else { 'JUNGLE' })
+	}
+	r := scout_read(lee)
+	assert r.games == 12 && r.role == 'JUNGLE'
+	assert r.pool.map('${it.champion}:${it.games}') == ['64:11', '11:1']
+	assert r.tag == .one_trick, '11 of 12 on Lee Sin'
+	assert r.streak == 3 && r.streak_champion == 64
+	hot := scout_read([sg(1, true, 2, 'MIDDLE'), sg(2, true, 2, 'MIDDLE'), sg(3, true, 2, 'MIDDLE'),
+		sg(1, false, 2, 'MIDDLE')])
+	assert hot.tag == .streak && hot.streak == 3
+	assert hot.pool.map(it.champion) == [1, 2, 3], 'ties: the latest played first'
+	wild := scout_read([sg(5, false, 12, 'BOTTOM'), sg(6, true, 9, 'BOTTOM')])
+	assert wild.tag == .aggressive && wild.kills == 10.5
+	calm := scout_read([sg(5, false, 1, 'UTILITY'), sg(6, true, 2, 'UTILITY')])
+	assert calm.tag == .no
+	assert scout_read([]).pool.len == 0
+	bans := suggest_bans([calm, hot, ScoutRead{}, r, wild], 3)
+	assert bans.map('${it.player}:${it.champion}:${it.reason}') == ['3:64:one_trick', '1:1:streak',
+		'0:5:main'], 'one-trick, streak, then mains by games'
+	// One champion is banned once, even when two players lean on it.
+	assert suggest_bans([r, r], 3).len == 1
+}

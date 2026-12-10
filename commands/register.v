@@ -68,6 +68,10 @@ pub fn add_all(mut bot veyfert.Client, app &App) {
 		app: app
 		cd:  cooldown(app, 3, time.minute)
 	})
+	bot.commands.add(ScoutCommand{
+		app: app
+		cd:  cooldown(app, 2, time.minute)
+	})
 	bot.commands.add(GraphCommand{
 		app: app
 		lp:  GraphLp{
@@ -142,6 +146,9 @@ pub fn register_pagers(app &App) {
 	})
 	pagers.paged('leaderboard', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.leaderboard_page(args, page, fresh, tr)
+	})
+	pagers.paged('scout', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
+		return app.scout_page(args, page, fresh, tr)
 	})
 	pagers.paged('graph', fn [app] (args string, page int, fresh bool, tr i18n.Translator) !Page {
 		return app.graph_page(args, page, fresh, tr)

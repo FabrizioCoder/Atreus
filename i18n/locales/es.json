@@ -950,5 +950,49 @@
 	"graph.empty_tracked": "Aún no hay historial suficiente: se llena con cada partida clasificatoria.",
 	"graph.empty_untracked": "Sin historial de LP: Atreus lo registra de los jugadores que un servidor sigue con /track.",
 	"graph.trace": "Instantáneas de LP guardadas por Atreus en cada cambio",
-	"graph.summary": "**{riot_id}** · {net} en {period} · pico {peak}"
+	"graph.summary": "**{riot_id}** · {net} en {period} · pico {peak}",
+	"cmd.scout.name": "scout",
+	"cmd.scout.description": "Analiza un equipo a partir de hasta cinco Riot IDs",
+	"cmd.scout.opt.team.name": "equipo",
+	"cmd.scout.opt.team.description": "El nombre del equipo que muestra la tarjeta",
+	"scout.title": "Equipo analizado",
+	"scout.meta": {
+		"one": "{count} jugador · {region}",
+		"other": "{count} jugadores · {region}"
+	},
+	"scout.sub": "Promedio {rank} · {rate} WR últimas {n}",
+	"scout.unranked": "Sin clasificar",
+	"scout.no_data": "Sin datos",
+	"scout.head.player": "Rol · jugador",
+	"scout.head.rank": "Rango",
+	"scout.head.pool": "Más jugados",
+	"scout.head.tag": "Etiqueta",
+	"scout.tag.one_trick": "One-trick",
+	"scout.tag.streak": "En racha",
+	"scout.tag.aggressive": "Agresivo",
+	"scout.bans": "Bans sugeridos",
+	"scout.games": {
+		"one": "{count} partida",
+		"other": "{count} partidas"
+	},
+	"scout.ban.one_trick": "{games}, {rate}",
+	"scout.ban.streak": "en racha de {n}",
+	"scout.ban.main": "el principal de {name}",
+	"scout.trace": "{ids} Riot IDs · últimas {n} clasificatorias por jugador",
+	"scout.incomplete": {
+		"one": "{count} incompleto",
+		"other": "{count} incompletos"
+	},
+	"cmd.scout.opt.player_1.name": "jugador_1",
+	"cmd.scout.opt.player_1.description": "Un Riot ID, como Nombre#TAG",
+	"cmd.scout.opt.player_2.name": "jugador_2",
+	"cmd.scout.opt.player_2.description": "Un Riot ID, como Nombre#TAG",
+	"cmd.scout.opt.player_3.name": "jugador_3",
+	"cmd.scout.opt.player_3.description": "Un Riot ID, como Nombre#TAG",
+	"cmd.scout.opt.player_4.name": "jugador_4",
+	"cmd.scout.opt.player_4.description": "Un Riot ID, como Nombre#TAG",
+	"cmd.scout.opt.player_5.name": "jugador_5",
+	"cmd.scout.opt.player_5.description": "Un Riot ID, como Nombre#TAG",
+	"cmd.scout.opt.region.name": "región",
+	"cmd.scout.opt.region.description": "Su servidor; si lo omites, el predeterminado del servidor"
 }

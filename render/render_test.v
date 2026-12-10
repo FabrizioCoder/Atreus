@@ -578,3 +578,59 @@ fn test_graph_card() ! {
 	}.svg(r).str()
 	assert empty.contains('todavía') && !empty.contains('<circle')
 }
+
+fn scout_card() ScoutCard {
+	st := os.getenv('ATREUS_STATIC')
+	img := fn [st] (path string) string {
+		return if st == '' { '' } else { os.join_path(st, path) }
+	}
+	sq := fn [img] (c string) string {
+		return img('16.24.1/img/champion/${c}.png')
+	}
+	return ScoutCard{
+		command:   '/scout'
+		meta:      '5 jugadores · LAN'
+		title:     'Los Cinco Cuervos'
+		sub:       'Promedio Diamante IV · 58% WR últimas 20'
+		headers:   ['Rol · jugador', 'Rango', 'Más jugados', 'Etiqueta']
+		rows:      [
+			ScoutRow{'Top', 'Muralla', img('emblems/emerald.png'), 'E1 · 45 LP', [
+				sq('KSante'),
+				sq('Darius'),
+				sq('Garen'),
+			], '9 · 4 · 2', '', .coral, ''},
+			ScoutRow{'Jungla', 'Puño Ciego', img('emblems/master.png'), 'M · 120 LP', [
+				sq('LeeSin'),
+				sq('Viego'),
+				sq('Zed'),
+			], '14 · 4 · 2', 'One-trick', .coral, ''},
+			ScoutRow{'Mid', 'Vacío', img('emblems/diamond.png'), 'D3 · 22 LP', [
+				sq('Syndra'),
+				sq('Lux'),
+				sq('Ahri'),
+			], '8 · 6 · 3', 'En racha', .green, ''},
+			ScoutRow{'ADC', 'Cuervo Azul', '', '', [], '', '', .coral, 'Sin datos'},
+			ScoutRow{'Support', 'Ancla Pesada', img('emblems/platinum.png'), 'P1 · 90 LP', [
+				sq('Blitzcrank'),
+				sq('Leona'),
+				sq('Rakan'),
+			], '10 · 5 · 2', 'Agresivo', .violet, ''},
+		]
+		ban_label: 'Bans sugeridos'
+		bans:      [ScoutBan{sq('LeeSin'), '14 partidas, 62%'},
+			ScoutBan{sq('Syndra'), 'en racha de 6'}, ScoutBan{sq('Blitzcrank'), 'su principal'}]
+		trace:     '5 Riot IDs · últimas 20 partidas por jugador · 1 incompleto'
+	}
+}
+
+fn test_scout_card() ! {
+	r := renderer()
+	c := scout_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Puño Ciego') && text.contains('Sin datos') && text.contains('ONE-TRICK')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_scout
+	save('scout.png', img)
+}
