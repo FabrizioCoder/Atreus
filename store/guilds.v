@@ -100,6 +100,7 @@ pub fn (mut p PgGuilds) forget(guild_id u64) ! {
 	p.db.exec('DELETE FROM guild_settings WHERE guild_id = $1', guild_id.str())!
 	p.db.exec('DELETE FROM channel_feeds WHERE guild_id = $1', guild_id.str())!
 	p.db.exec('DELETE FROM feed_posts WHERE guild_id = $1', guild_id.str())!
+	p.db.exec('DELETE FROM rank_roles WHERE guild_id = $1', guild_id.str())!
 }
 
 // CachedGuilds keeps a copy of each guild's settings in Kv for 60 s, since every command reads

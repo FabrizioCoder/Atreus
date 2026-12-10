@@ -56,23 +56,66 @@ fn parse_window(s string) !time.Duration {
 	}
 }
 
-// Limiter hands out request slots. Every call to Riot takes one first, for the application
-// limits of its routing value and the limits of its method (#17).
-pub interface Limiter {
-	// acquire takes a slot, or says how long to wait before trying again.
-mut:
-	acquire(region string, method string) !time.Duration
-	// learn records the method limits Riot reports in X-Method-Rate-Limit.
-	learn(region string, method string, limits []Limit) !
-	// pause stops a region, or one method in it, after a 429.
-	pause(region string, method string, d time.Duration) !
+// Class is who a call is for (#60). Every class shares the same windows, but each may only fill
+// them up to its ceiling: interactive commands up to the whole limit, tracking up to what the
+// commands' reservation leaves, and the crawler only what both reservations leave. So background
+// work never takes the slots commands need, and a busy tracker starves the crawler first.
+pub enum Class {
+	interactive
+	tracking
+	crawler
 }
 
-// take waits for a slot, up to `max_wait`.
+// Reserve is the share of every window kept for the classes above: `interactive` is kept from
+// tracking and the crawler, `tracking` from the crawler.
+pub struct Reserve {
+pub:
+	interactive f64 = 0.3
+	tracking    f64 = 0.3
+}
+
+// ceiling is the share of a window `c` may fill.
+pub fn (r Reserve) ceiling(c Class) f64 {
+	return match c {
+		.interactive { 1.0 }
+		.tracking { 1.0 - r.interactive }
+		.crawler { 1.0 - r.interactive - r.tracking }
+	}
+}
+
+// capped is a limit as one class sees it; a class always gets at least one slot per window.
+fn capped(l Limit, ceiling f64) Limit {
+	n := int(f64(l.count) * ceiling + 1e-9) // 1 - 0.3 - 0.3 is 0.39999…
+	return Limit{if n < 1 { 1 } else { n }, l.window}
+}
+
+// Limiter hands out request slots. Every call to Riot takes one first, for the application
+// limits of its routing value and the limits of its method (#17), within its class' share (#60).
+// Routing values are platforms (`la1`) and regions (`americas`): each has its own windows.
+pub interface Limiter {
+	// acquire_class takes a slot, or says how long to wait before trying again.
+mut:
+	acquire_class(region string, method string, class Class) !time.Duration
+	// learn records the method limits Riot reports in X-Method-Rate-Limit.
+	learn(region string, method string, limits []Limit) !
+	// learn_app records the application limits Riot reports in X-App-Rate-Limit.
+	learn_app(region string, limits []Limit) !
+	// pause stops a region, or one method in it, after a 429.
+	pause(region string, method string, d time.Duration) !
+	// usage is how full the region's fullest application window is, 0..1 (the budget guard, #52).
+	usage(region string) !f64
+}
+
+// take waits for an interactive slot, up to `max_wait`.
 pub fn take(mut l Limiter, region string, method string, max_wait time.Duration) ! {
+	take_class(mut l, region, method, .interactive, max_wait)!
+}
+
+// take_class waits for a slot of `class`, up to `max_wait`.
+pub fn take_class(mut l Limiter, region string, method string, class Class, max_wait time.Duration) ! {
 	deadline := time.now().add(max_wait)
 	for {
-		wait := l.acquire(region, method)!
+		wait := l.acquire_class(region, method, class)!
 		if wait <= 0 {
 			return
 		}
@@ -92,13 +135,15 @@ pub fn take(mut l Limiter, region string, method string, max_wait time.Duration)
 // RedisLimiter keeps sliding windows in Redis, so every process shares the key's budget.
 pub struct RedisLimiter {
 pub:
-	app    []Limit
-	prefix string = 'atreus:rl'
+	app     []Limit
+	prefix  string = 'atreus:rl'
+	reserve Reserve
 mut:
 	redis &store.RedisStore
 	// Method limits learned from headers, cached here and stored in Redis for other processes.
 	mu      &sync.RwMutex = sync.new_rwmutex()
 	methods map[string][]Limit
+	apps    map[string][]Limit // learned application limits per region
 }
 
 pub fn new_redis_limiter(mut redis store.RedisStore, app []Limit) &RedisLimiter {
@@ -151,11 +196,42 @@ pub fn (mut l RedisLimiter) acquire(region string, method string) !time.Duration
 	return wait
 }
 
+pub fn (mut l RedisLimiter) acquire_class(region string, method string, class Class) !time.Duration {
+	wait, _ := l.acquire_class_at(region, method, class)!
+	return wait
+}
+
 // acquire_at also returns Redis' time when the slot was taken, for the load test.
 pub fn (mut l RedisLimiter) acquire_at(region string, method string) !(time.Duration, i64) {
+	return l.acquire_class_at(region, method, .interactive)
+}
+
+// app_limits are the limits Riot reported for the region, or the configured ones.
+fn (mut l RedisLimiter) app_limits(region string) []Limit {
+	l.mu.rlock()
+	learned := l.apps[region] or { []Limit{} }
+	l.mu.runlock()
+	if learned.len > 0 {
+		return learned
+	}
+	got := l.redis.get('${l.prefix}:${region}:app:limits') or { return l.app }
+	if got.found {
+		if limits := parse_limits(got.value) {
+			l.mu.lock()
+			l.apps[region] = limits
+			l.mu.unlock()
+			return limits
+		}
+	}
+	return l.app
+}
+
+pub fn (mut l RedisLimiter) acquire_class_at(region string, method string, class Class) !(time.Duration, i64) {
+	ceiling := l.reserve.ceiling(class)
 	mut keys := []string{}
 	mut args := ['${time.now().unix_nano()}-${obs.random_u64()}']
-	for i, lim in l.app {
+	for i, full in l.app_limits(region) {
+		lim := capped(full, ceiling)
 		keys << '${l.prefix}:${region}:app:${i}'
 		args << lim.count.str()
 		args << lim.window.milliseconds().str()
@@ -164,7 +240,8 @@ pub fn (mut l RedisLimiter) acquire_at(region string, method string) !(time.Dura
 	if methods.len == 0 {
 		methods = l.load_method(region, method)
 	}
-	for i, lim in methods {
+	for i, full in methods {
+		lim := capped(full, ceiling)
 		keys << '${l.prefix}:${region}:m:${method}:${i}'
 		args << lim.count.str()
 		args << lim.window.milliseconds().str()
@@ -201,6 +278,43 @@ pub fn (mut l RedisLimiter) learn(region string, method string, limits []Limit) 
 		time.hour)!
 }
 
+pub fn (mut l RedisLimiter) learn_app(region string, limits []Limit) ! {
+	if limits.len == 0 || l.app_limits(region).map(it.str()) == limits.map(it.str()) {
+		return
+	}
+	l.mu.lock()
+	l.apps[region] = limits
+	l.mu.unlock()
+	l.redis.set('${l.prefix}:${region}:app:limits', limits.map(it.str()).join(','), time.hour)!
+}
+
+// usage counts the requests in each application window on Redis' clock.
+const usage_script = "
+local t = redis.call('TIME')
+local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+local most = 0
+for i = 1, #KEYS do
+	local n = redis.call('ZCOUNT', KEYS[i], now - tonumber(ARGV[2 * i]), '+inf')
+	local share = n * 1000 / tonumber(ARGV[2 * i - 1])
+	if share > most then most = share end
+end
+return math.floor(most)
+"
+
+pub fn (mut l RedisLimiter) usage(region string) !f64 {
+	mut keys := []string{}
+	mut args := []string{}
+	for i, lim in l.app_limits(region) {
+		keys << '${l.prefix}:${region}:app:${i}'
+		args << lim.count.str()
+		args << lim.window.milliseconds().str()
+	}
+	if keys.len == 0 {
+		return 0
+	}
+	return f64(store.value_int(l.redis.eval(usage_script, keys, args)!)) / 1000.0
+}
+
 pub fn (mut l RedisLimiter) pause(region string, method string, d time.Duration) ! {
 	key := if method == '' {
 		'${l.prefix}:${region}:pause'
@@ -213,11 +327,13 @@ pub fn (mut l RedisLimiter) pause(region string, method string, d time.Duration)
 // MemoryLimiter is the same algorithm in one process, for tests and single-process setups.
 pub struct MemoryLimiter {
 pub:
-	app []Limit
+	app     []Limit
+	reserve Reserve
 mut:
 	mu      &sync.Mutex = sync.new_mutex()
 	windows map[string][]i64 // key -> request times, ms
 	methods map[string][]Limit
+	apps    map[string][]Limit
 	pauses  map[string]i64 // key -> until, ms
 	now     fn () i64 = fn () i64 {
 		return time.now().unix_milli()
@@ -231,6 +347,11 @@ pub fn new_memory_limiter(app []Limit) &MemoryLimiter {
 }
 
 pub fn (mut l MemoryLimiter) acquire(region string, method string) !time.Duration {
+	return l.acquire_class(region, method, .interactive)
+}
+
+pub fn (mut l MemoryLimiter) acquire_class(region string, method string, class Class) !time.Duration {
+	ceiling := l.reserve.ceiling(class)
 	l.mu.lock()
 	defer {
 		l.mu.unlock()
@@ -244,13 +365,14 @@ pub fn (mut l MemoryLimiter) acquire(region string, method string) !time.Duratio
 	}
 	mut windows := []string{}
 	mut limits := []Limit{}
-	for i, lim in l.app {
+	app := l.apps[region] or { l.app }
+	for i, lim in app {
 		windows << '${region}:app:${i}'
-		limits << lim
+		limits << capped(lim, ceiling)
 	}
 	for i, lim in l.methods['${region}:${method}'] or { []Limit{} } {
 		windows << '${region}:m:${method}:${i}'
-		limits << lim
+		limits << capped(lim, ceiling)
 	}
 	mut wait := i64(0)
 	for i, key in windows {
@@ -277,6 +399,33 @@ pub fn (mut l MemoryLimiter) learn(region string, method string, limits []Limit)
 	l.mu.lock()
 	l.methods['${region}:${method}'] = limits
 	l.mu.unlock()
+}
+
+pub fn (mut l MemoryLimiter) learn_app(region string, limits []Limit) ! {
+	if limits.len == 0 {
+		return
+	}
+	l.mu.lock()
+	l.apps[region] = limits
+	l.mu.unlock()
+}
+
+pub fn (mut l MemoryLimiter) usage(region string) !f64 {
+	l.mu.lock()
+	defer {
+		l.mu.unlock()
+	}
+	now := l.now()
+	mut most := 0.0
+	for i, lim in l.apps[region] or { l.app } {
+		win := lim.window.milliseconds()
+		n := (l.windows['${region}:app:${i}'] or { []i64{} }).filter(it > now - win).len
+		share := f64(n) / f64(lim.count)
+		if share > most {
+			most = share
+		}
+	}
+	return most
 }
 
 pub fn (mut l MemoryLimiter) pause(region string, method string, d time.Duration) ! {

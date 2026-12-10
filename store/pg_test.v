@@ -1,6 +1,7 @@
 module store
 
 import os
+import sync
 import time
 
 // The PostgreSQL tests need ATREUS_TEST_DATABASE_URL (CI has a service container). They migrate
@@ -34,16 +35,26 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert applied(mut p)! == migrations.map(it.version)
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
-	assert col(tables[0], 0).int() == 12
-	// Down one step removes the last migration only (a column), two steps the feed tables too,
-	// then the rest.
+	assert col(tables[0], 0).int() == 13
+	// Down one step removes the last migration only (the live game columns), then rank roles,
+	// then the tracking columns, then head-to-head (a column), then the feed tables, then the
+	// rest.
+	assert migrate_down(mut p, 1)! == 1
+	live := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'tracked_accounts' AND column_name = 'game_champion'")!
+	assert col(live[0], 0) == '0'
+	assert migrate_down(mut p, 1)! == 1
+	roles := p.query("SELECT count(*) FROM information_schema.tables WHERE table_name = 'rank_roles'")!
+	assert col(roles[0], 0) == '0'
+	assert migrate_down(mut p, 1)! == 1
+	tier := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'tracked_accounts' AND column_name = 'tier'")!
+	assert col(tier[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	h2h := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'head_to_head'")!
 	assert col(h2h[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(left[0], 0).int() == 10
-	assert migrate_down(mut p, migrations.len)! == migrations.len - 2
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 5
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
 	assert migrate_up(mut p)! == migrations.len
@@ -332,6 +343,12 @@ fn snapshots_contract(mut s Snapshots) ! {
 	assert got[0].tier == 'EMERALD' && got[0].division == 'II' && got[0].losses == 8
 	assert s.history('p', 'RANKED_SOLO_5x5', t0.add(time.hour))!.len == 1
 	assert s.history('other', 'RANKED_SOLO_5x5', t0)!.len == 0
+	last, ok := s.latest_before('p', 'RANKED_SOLO_5x5', t0.add(3 * time.hour))!
+	assert ok && last.lp == 61 && last.taken_at.unix() == t0.add(2 * time.hour).unix()
+	earlier, _ := s.latest_before('p', 'RANKED_SOLO_5x5', t0.add(2 * time.hour))!
+	assert earlier.lp == 40, 'strictly before'
+	_, none_yet := s.latest_before('p', 'RANKED_SOLO_5x5', t0)!
+	assert !none_yet
 }
 
 fn test_memory_snapshots() ! {
@@ -408,4 +425,377 @@ fn test_pg_feeds() ! {
 	mut g := new_pg_guilds(p)
 	g.forget(1)!
 	assert f.feeds(1)!.len == 0 && f.post_of(1, feed_status, 'incident-5')!.message_id == 0
+}
+
+// The job queue (#59): keys, leases, lost leases, retries and dead letters.
+fn jobs_contract(mut j Jobs) ! {
+	assert j.enqueue(kind: 'a', key: 'a-1', payload: '{"n":1}')!
+	assert !j.enqueue(kind: 'a', key: 'a-1')!, 'the key is taken'
+	assert j.enqueue(kind: 'b')!
+	assert j.enqueue(kind: 'later', run_at: time.now().add(time.hour))!
+	first, ok := j.claim('w1', ['a'], 300 * time.millisecond)!
+	assert ok && first.kind == 'a' && first.key == 'a-1' && first.attempts == 1
+	assert first.payload.contains('"n"')
+	_, busy := j.claim('w2', ['a'], 300 * time.millisecond)!
+	assert !busy, 'leased to w1'
+	assert !j.complete(first.id, 'w2')!, 'not w2s job'
+	assert j.extend(first.id, 'w1', 300 * time.millisecond)!
+	// w1 dies: its lease runs out and w2 takes the job again.
+	time.sleep(450 * time.millisecond)
+	again, ok2 := j.claim('w2', ['a'], time.minute)!
+	assert ok2 && again.id == first.id && again.attempts == 2
+	assert !j.complete(first.id, 'w1')!, 'w1 lost the lease'
+	assert !j.extend(first.id, 'w1', time.minute)!
+	assert j.complete(first.id, 'w2')!
+	assert j.pending('a')! == 0
+	_, none_due := j.claim('w1', ['later'], time.minute)!
+	assert !none_due, 'not due yet'
+	b, okb := j.claim('w1', ['a', 'b'], time.minute)!
+	assert okb && b.kind == 'b'
+	assert j.complete(b.id, 'w1')!
+	// Failures retry, then the job is a dead letter.
+	assert j.enqueue(kind: 'f', max_attempts: 2)!
+	f1, _ := j.claim('w1', ['f'], time.minute)!
+	assert !j.fail(f1.id, 'w1', 'boom 1', 0)!
+	f2, okf := j.claim('w1', ['f'], time.minute)!
+	assert okf && f2.attempts == 2
+	assert j.fail(f2.id, 'w1', 'boom 2', 0)!
+	_, gone := j.claim('w1', ['f'], time.minute)!
+	assert !gone
+	// A worker that dies on the last attempt leaves a dead letter too.
+	assert j.enqueue(kind: 'z', max_attempts: 1)!
+	_, okz := j.claim('w1', ['z'], 100 * time.millisecond)!
+	assert okz
+	time.sleep(250 * time.millisecond)
+	_, zz := j.claim('w2', ['z'], time.minute)!
+	assert !zz
+	dead := j.dead(10)!
+	assert dead.len == 2, dead.str()
+	assert dead.any(it.kind == 'f' && it.last_error == 'boom 2' && it.attempts == 2)
+	assert dead.any(it.kind == 'z' && it.last_error == 'lease expired')
+	assert j.pending('f')! == 0 && j.pending('later')! == 1
+}
+
+fn test_memory_jobs() ! {
+	mut j := new_memory_jobs()
+	jobs_contract(mut j)!
+}
+
+fn test_pg_jobs() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut j := new_pg_jobs(p)
+	jobs_contract(mut j)!
+}
+
+// Four workers on their own connections drain 40 jobs: every job is claimed exactly once.
+fn test_pg_jobs_skip_locked() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut q := new_pg_jobs(p)
+	for i in 0 .. 40 {
+		q.enqueue(kind: 'n', key: 'n-${i}')!
+	}
+	mut seen := &[]i64{}
+	mut mu := sync.new_mutex()
+	mut wg := sync.new_waitgroup()
+	for w in 0 .. 4 {
+		wg.add(1)
+		spawn fn [w, mut seen, mut mu, mut wg] () {
+			mut conn := pg_for_tests() or { panic('no db') }
+			mut mine := new_pg_jobs(conn)
+			for {
+				job, ok := mine.claim('w${w}', ['n'], time.minute) or { panic(err) }
+				if !ok {
+					break
+				}
+				mu.lock()
+				seen << job.id
+				mu.unlock()
+				mine.complete(job.id, 'w${w}') or { panic(err) }
+			}
+			conn.close()
+			wg.done()
+		}()
+	}
+	wg.wait()
+	assert seen.len == 40
+	mut unique := map[i64]bool{}
+	for id in seen {
+		unique[*id] = true
+	}
+	assert unique.len == 40, 'no job ran twice'
+}
+
+fn tracking_contract(mut tr Tracking) ! {
+	sub := Subscription{
+		guild_id:   1
+		channel_id: 10
+		puuid:      'a'
+		created_by: 7
+	}
+	who := TrackedAccount{
+		platform:  'la1'
+		game_name: 'Ana'
+		tag_line:  'LAN'
+	}
+	assert tr.track(sub, who)!
+	assert !tr.track(sub, who)!, 'the same subscription twice'
+	// Another guild follows the same account: still one account in the registry.
+	assert tr.track(Subscription{ ...sub, guild_id: 2, channel_id: 20 }, TrackedAccount{ platform: 'la1' })!
+	assert tr.track(Subscription{ ...sub, channel_id: 11 }, TrackedAccount{ platform: 'la1' })!
+	assert tr.track(Subscription{ ...sub, puuid: 'b' }, TrackedAccount{ platform: 'kr' })!
+	assert tr.subscriptions('a')!.map('${it.guild_id}/${it.channel_id}') == ['1/10', '1/11', '2/20']
+	assert tr.guild_subscriptions(1)!.len == 3
+	assert tr.guild_accounts(1)! == 2, 'two channels on one account count once'
+	assert tr.guild_accounts(2)! == 1
+	assert tr.tracked_among(['x', 'b', 'a'])! == ['b', 'a']
+	assert tr.tracked_among([])! == []
+	assert tr.guild_tracked(1)!.map(it.puuid) == ['a', 'b'], 'two channels on one account list it once'
+	assert tr.guild_tracked(2)!.map(it.platform) == ['la1']
+	assert tr.guild_tracked(3)! == []
+	counts := tr.tier_counts()!
+	assert counts[tier_active] == 2 && counts[tier_dormant] == 0
+
+	// Claiming: due accounts only, oldest first, and a claimed account is not due again until
+	// its lease runs out.
+	t0 := time.unix(time.now().unix() + 60)
+	mut a, found := tr.account('a')!
+	assert found && a.platform == 'la1' && a.tier == tier_active && a.last_match_id == ''
+	assert a.game_name == 'Ana' && a.tag_line == 'LAN'
+	assert a.last_checked.unix() <= 0 && a.active_at.unix() <= 0
+	a.next_check = t0.add(-time.minute)
+	tr.save(a)!
+	mut b, _ := tr.account('b')!
+	b.next_check = t0.add(-2 * time.minute)
+	tr.save(b)!
+	got := tr.claim_due(t0, 10, 5 * time.minute)!
+	assert got.map(it.puuid) == ['b', 'a']
+	assert got[1].next_check.unix() == t0.add(-time.minute).unix(), 'when it was due'
+	assert tr.claim_due(t0, 10, 5 * time.minute)!.len == 0
+	// Both leases ran out at the same time: the tie goes by PUUID.
+	assert tr.claim_due(t0.add(6 * time.minute), 1, 5 * time.minute)!.map(it.puuid) == ['a']
+
+	// save keeps the polling state.
+	a = TrackedAccount{
+		...a
+		tier:          tier_in_game
+		last_match_id: 'LA1_9'
+		last_checked:  t0
+		next_check:    t0.add(time.hour)
+		active_at:     t0
+		game_id:       42
+		game_queue:    420
+		game_champion: 103
+		game_start:    t0.add(-5 * time.minute)
+	}
+	tr.save(a)!
+	back, _ := tr.account('a')!
+	assert back.tier == tier_in_game && back.last_match_id == 'LA1_9' && back.game_id == 42
+	assert back.game_queue == 420 && back.game_champion == 103
+	assert back.game_start.unix() == t0.add(-5 * time.minute).unix()
+	assert tr.guild_tracked(1)![0].game_champion == 103, 'the panel reads the live game'
+	// A game still loading has no start.
+	tr.save(TrackedAccount{ ...back, game_start: time.Time{} })!
+	loading, _ := tr.account('a')!
+	assert loading.game_start.unix() <= 0
+	tr.save(back)!
+	assert back.last_checked.unix() == t0.unix() && back.active_at.unix() == t0.unix()
+	assert back.next_check.unix() == t0.add(time.hour).unix()
+	assert tr.tier_counts()![tier_in_game] == 1
+
+	// The account stays while anyone follows it.
+	assert tr.untrack(1, 10, 'a')!
+	assert !tr.untrack(1, 10, 'a')!
+	assert tr.untrack(1, 11, 'a')!
+	_, still := tr.account('a')!
+	assert still, 'guild 2 follows it'
+	assert tr.untrack(2, 20, 'a')!
+	_, gone := tr.account('a')!
+	assert !gone
+	assert tr.tracked_among(['a', 'b'])! == ['b']
+}
+
+fn test_memory_tracking() ! {
+	mut tr := new_memory_tracking()
+	tracking_contract(mut tr)!
+}
+
+fn test_pg_tracking() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut tr := new_pg_tracking(p)
+	tracking_contract(mut tr)!
+}
+
+// Two workers claiming at once never poll the same account.
+fn test_pg_tracking_claims_skip_locked() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut tr := new_pg_tracking(p)
+	for i in 0 .. 40 {
+		tr.track(Subscription{ guild_id: 1, channel_id: 1, puuid: 'p${i}', created_by: 1 },
+			TrackedAccount{ platform: 'la1' })!
+	}
+	now := time.now().add(time.minute) // past every insert, whatever the clocks say
+	mut wg := sync.new_waitgroup()
+	mut mu := sync.new_mutex()
+	mut seen := &[]string{}
+	for _ in 0 .. 4 {
+		wg.add(1)
+		spawn fn [now, mut wg, mut mu, mut seen] () {
+			defer {
+				wg.done()
+			}
+			url := os.getenv('ATREUS_TEST_DATABASE_URL')
+			mut q := connect_pg(url, 1) or { panic(err) }
+			defer {
+				q.close()
+			}
+			mut t := new_pg_tracking(q)
+			for {
+				got := t.claim_due(now, 3, time.minute) or { panic(err) }
+				if got.len == 0 {
+					return
+				}
+				mu.lock()
+				seen << got.map(it.puuid)
+				mu.unlock()
+			}
+		}()
+	}
+	wg.wait()
+	assert seen.len == 40
+	mut unique := map[string]bool{}
+	for id in seen {
+		unique[*id] = true
+	}
+	assert unique.len == 40
+}
+
+fn rank_roles_contract(mut r RankRoleStore) ! {
+	_, none_yet := r.rank_roles(1)!
+	assert !none_yet
+	// Role IDs past 2^53 keep every digit.
+	big := u64(1450000000000000123)
+	r.save_rank_roles(RankRoles{
+		guild_id:   1
+		queue:      'RANKED_SOLO_5x5'
+		min_tier:   'GOLD'
+		roles:      {
+			'GOLD':    big
+			'DIAMOND': 7
+		}
+		created_by: 9
+	})!
+	got, found := r.rank_roles(1)!
+	assert found && got.queue == 'RANKED_SOLO_5x5' && got.min_tier == 'GOLD' && got.created_by == 9
+	assert got.roles['GOLD'] == big && got.roles['DIAMOND'] == 7
+	r.save_rank_roles(RankRoles{
+		...got
+		queue: 'RANKED_FLEX_SR'
+		roles: {
+			'GOLD': big
+		}
+	})!
+	again, _ := r.rank_roles(1)!
+	assert again.queue == 'RANKED_FLEX_SR' && again.roles.len == 1
+	r.remove_rank_roles(1)!
+	_, kept := r.rank_roles(1)!
+	assert !kept
+}
+
+fn test_memory_rank_roles() ! {
+	mut r := RankRoleStore(new_memory_rank_roles())
+	rank_roles_contract(mut r)!
+}
+
+fn test_pg_rank_roles() ! {
+	mut p := pg_for_tests() or { return }
+	defer {
+		p.close()
+	}
+	migrate_up(mut p)!
+	p.exec('DELETE FROM rank_roles')!
+	mut r := RankRoleStore(new_pg_rank_roles(p))
+	rank_roles_contract(mut r)!
+}
+
+fn matches_contract(mut m Matches) ! {
+	t0 := time.unix(1_765_000_000)
+	early := StoredMatch{
+		match_id:   'LA1_1'
+		platform:   'la1'
+		queue_id:   420
+		game_start: t0
+		duration_s: 1800
+		patch:      '15.24'
+	}
+	// Starts later but ends first.
+	short := StoredMatch{
+		...early
+		match_id:   'LA1_2'
+		queue_id:   440
+		game_start: t0.add(10 * time.minute)
+		duration_s: 900
+	}
+	ana := PlayerGame{
+		match_id:    'LA1_1'
+		puuid:       'ana'
+		team_id:     100
+		champion_id: 103
+		position:    'MIDDLE'
+		win:         true
+		kills:       7
+		deaths:      2
+		assists:     9
+		cs:          210
+		gold:        12000
+		damage:      25000
+		vision:      30
+	}
+	m.save(early, [ana, PlayerGame{ ...ana, puuid: 'bo', win: false, champion_id: 64 }])!
+	m.save(short, [PlayerGame{ ...ana, match_id: 'LA1_2' }])!
+	// Saving again changes nothing; a row missing the first time is added.
+	m.save(early, [PlayerGame{ ...ana, kills: 99 }, PlayerGame{ ...ana, puuid: 'cy' }])!
+
+	got := m.recent(['ana', 'bo', 'nobody'], t0, 10)!
+	assert got.map('${it.game.match_id}/${it.player.puuid}') == ['LA1_1/ana', 'LA1_1/bo', 'LA1_2/ana'], 'the last to end first'
+	first := got[0]
+	assert first.game.platform == 'la1' && first.game.queue_id == 420 && first.game.patch == '15.24'
+	assert first.game.game_start.unix() == t0.unix() && first.game.duration_s == 1800
+	assert first.player.kills == 7, 'the first save stays'
+	assert first.player.win && first.player.champion_id == 103 && first.player.position == 'MIDDLE'
+	assert first.player.cs == 210 && first.player.gold == 12000 && first.player.damage == 25000
+	assert first.player.vision == 30 && first.player.deaths == 2 && first.player.assists == 9
+	assert !got[1].player.win && got[1].player.champion_id == 64
+	assert m.recent(['ana'], t0, 1)!.map(it.game.match_id) == ['LA1_1']
+	// `since` compares with the end of the game.
+	assert m.recent(['ana'], t0.add(26 * time.minute), 10)!.map(it.game.match_id) == ['LA1_1']
+	assert m.recent(['cy'], t0, 10)!.len == 1
+	assert m.recent([], t0, 10)! == []
+}
+
+fn test_memory_matches() ! {
+	mut m := Matches(new_memory_matches())
+	matches_contract(mut m)!
+}
+
+fn test_pg_matches() ! {
+	mut p := pg_for_tests() or { return }
+	defer {
+		p.close()
+	}
+	migrate_up(mut p)!
+	p.exec('DELETE FROM matches')!
+	mut m := Matches(new_pg_matches(p))
+	matches_contract(mut m)!
 }

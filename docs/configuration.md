@@ -33,6 +33,9 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `RIOT_MAX_WAIT` | `10s` | Longest a Riot call waits for a rate limit slot |
 | `STATIC_DIR` | `data/static` | Data Dragon store: data per patch, icons, splash art, emblems ([riot.md](riot.md#static-data)). Share it between bot and worker |
 | `FEEDS_EVERY_SECONDS` | `120` | Worker: how often the `/alerts` posts are checked (Riot status, patch notes, free rotation) |
+| `TRACKING_EVERY_SECONDS` | `15` | Worker: how often due tracked accounts are looked for ([tracking.md](tracking.md)) |
+| `TRACKING_QUOTA` | `25` | Bot: accounts one server may follow with `/track` ([tracking.md](tracking.md#quotas-and-the-budget-guard)) |
+| `TRACKING_BATCH` | `200` | Worker: tracked accounts claimed per round; a full batch starts the next round at once |
 
 ## Shard topology
 
@@ -62,3 +65,12 @@ Atreus asks Discord for the **`guilds`** intent only. It is not privileged.
 | `guild_messages` | no | The bot never reads messages |
 
 A feature that needs another intent must update this table and justify it in its pull request.
+
+## Permissions
+
+What Atreus needs in a server, beyond answering commands:
+
+| Permission | Why |
+|---|---|
+| View Channel, Send Messages, Attach Files | Posting the cards of `/alerts`, `/track` and the weekly leaderboard in their channels |
+| Manage Roles | Only for rank roles (`/rankroles`): creating one role per tier and giving members theirs. Atreus's own role must sit above the rank roles, which it creates at the bottom |

@@ -113,10 +113,12 @@ fn test_link_succeeds_only_after_the_icon_matches() ! {
 	c, live := accounts.challenge(7)!
 	assert live && c.puuid == s.puuid && c.platform == 'kr'
 	assert c.icon_id >= 0 && c.icon_id < starter_icons && c.icon_id != 6, 'a starter icon the player lacks'
-	assert c.expires_at > time.now().add(4 * time.minute)
+	assert c.expires_at > time.now().add(19 * time.minute)
 	// Still the old icon: refused, with a way to start over.
 	_, wrong := s.lt_click('lk:v:7', '7')
 	assert wrong.contains('Riot still shows icon #6') && wrong.contains('lk:n:7'), wrong
+	// Components V2, so New challenge can turn it into a challenge.
+	assert wrong.contains('"flags":32832') && wrong.contains('{"type":10,'), wrong
 	assert accounts.accounts(7)!.len == 0
 	// Equipped: linked, and the challenge is spent.
 	s.equip(c.icon_id)

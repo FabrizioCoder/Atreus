@@ -26,11 +26,21 @@ pub mut:
 	guilds    store.Guilds    = store.new_memory_guilds()
 	snapshots store.Snapshots = store.new_memory_snapshots() // LP history (#49)
 	feeds     store.Feeds     = store.new_memory_feeds()     // /alerts channels and their posts
+	tracking  store.Tracking  = store.new_memory_tracking()  // /track: who each server follows (#42)
+	matches   store.Matches   = store.new_memory_matches()   // tracked players' games (#47, #48)
 	riot      ?&riot.Client
 	renderer  ?&render.Renderer
 	icons     ?&staticdata.Syncer // profile icons, fetched on first use
 	pagers    map[string]PageFn   // commands with page controls, by name
+	// tracking_quota is how many accounts one server may follow with /track (#52).
+	tracking_quota int = 25
+	// guild_name finds a server's name for cards that show it (/leaderboard); '' when unknown.
+	guild_name ?GuildName
+	rank_roles store.RankRoleStore = store.new_memory_rank_roles() // /rankroles setups (#46)
+	role_api   ?RoleApi // Discord's role endpoints, for rank roles
 }
+
+pub type GuildName = fn (guild_id u64) string
 
 // NotConfigured: a dependency the command needs was not set up in this process.
 struct NotConfigured {

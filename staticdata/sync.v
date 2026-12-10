@@ -104,8 +104,12 @@ pub fn (mut s Syncer) sync() !SyncResult {
 }
 
 fn (mut s Syncer) ingest(patch string) !(int, []string) {
-	tmp := os.join_path(s.store.dir, '${patch}.tmp')
-	os.rmdir_all(tmp) or {}
+	// The bot and the worker share the directory, and on a fresh volume both ingest at once:
+	// each works in its own temporary directory, and a patch already installed is kept.
+	tmp := os.join_path(s.store.dir, '${patch}.${obs.random_u64()}.tmp')
+	defer {
+		os.rmdir_all(tmp) or {}
+	}
 	for locale in locales {
 		os.mkdir_all(os.join_path(tmp, locale))!
 		for f in ['champion', 'item', 'runesReforged', 'summoner'] {
@@ -145,8 +149,16 @@ fn (mut s Syncer) ingest(patch string) !(int, []string) {
 		return error('static data ${patch}: ${failed.len} images failed, first ${failed[0]}')
 	}
 	final := os.join_path(s.store.dir, patch)
+	if s.store.current() or { '' } == patch && os.is_dir(final) {
+		return n, failed
+	}
 	os.rmdir_all(final) or {}
-	os.rename(tmp, final)!
+	os.rename(tmp, final) or {
+		// Another process installed it between the two calls.
+		if !os.is_dir(final) {
+			return err
+		}
+	}
 	cur := os.join_path(s.store.dir, 'current')
 	os.write_file(cur + '.tmp', patch)!
 	os.rename(cur + '.tmp', cur)!
@@ -251,6 +263,14 @@ fn (s &Syncer) prune() {
 	for i, p in s.store.patches() {
 		if i >= 2 {
 			os.rmdir_all(os.join_path(s.store.dir, p)) or {}
+		}
+	}
+	// Left by a process that stopped mid-ingest; an ingest in progress is younger.
+	stale := time.now().add(-6 * time.hour).unix()
+	for f in os.ls(s.store.dir) or { [] } {
+		path := os.join_path(s.store.dir, f)
+		if f.ends_with('.tmp') && os.is_dir(path) && os.file_last_mod_unix(path) < stale {
+			os.rmdir_all(path) or {}
 		}
 	}
 }

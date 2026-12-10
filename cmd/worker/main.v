@@ -4,13 +4,16 @@ module main
 
 import commands
 import config
+import jobs
 import json2
 import obs
+import os
 import render
 import riot
 import staticdata
 import store
 import time
+import tracking
 import v.vmod
 
 const manifest = vmod.decode(@VMOD_FILE) or { vmod.Manifest{} }
@@ -65,25 +68,85 @@ fn run() ! {
 	stop_retention := chan bool{}
 	spawn keep_retention(mut db, time.hour, log, mut metrics, stop_retention)
 
-	// Channel feeds (/alerts): Riot status, patch notes and the free rotation, posted over
-	// Discord's REST API with the cards the bot draws (#37, #38, #41).
+	// Server names for the cards that show them (/leaderboard), over Discord's REST API.
+	mut names := commands.new_discord_outbox(token.reveal())
+	// Channel feeds (/alerts): Riot status, patch notes, the free rotation and the weekly
+	// leaderboard, posted over Discord's REST API with the cards the bot draws (#37, #38, #41,
+	// #45).
 	app := &commands.App{
-		version:  manifest.version
-		log:      log
-		metrics:  metrics
-		kv:       store.Kv(redis)
-		guilds:   store.new_pg_guilds(db)
-		feeds:    store.new_pg_feeds(db)
-		riot:     riot.client_from_env(mut redis, log, metrics)!
-		renderer: r
-		icons:    syncer
+		version:    manifest.version
+		log:        log
+		metrics:    metrics
+		kv:         store.Kv(redis)
+		guilds:     store.new_pg_guilds(db)
+		feeds:      store.new_pg_feeds(db)
+		snapshots:  store.new_pg_snapshots(db) // the LP change on match alerts
+		tracking:   store.new_pg_tracking(db)
+		matches:    store.new_pg_matches(db) // the live panel's recent games
+		riot:       riot.client_from_env(mut redis, log, metrics)!
+		renderer:   r
+		icons:      syncer
+		guild_name: fn [mut names] (id u64) string {
+			return names.guild_name(id)
+		}
+		rank_roles: store.new_pg_rank_roles(db)
+		role_api:   commands.RoleApi(names)
 	}
 	mut poster := commands.new_feed_poster(app, commands.new_discord_outbox(token.reveal()))
 	stop_feeds := chan bool{}
 	spawn poster.keep_posting(time.second * config.int_or('FEEDS_EVERY_SECONDS', 120)!,
 		stop_feeds)
 
+	// The job queue (#59): handlers come from tracking (#42) and the scheduled work after it.
+	mut runner := jobs.new_runner(store.new_pg_jobs(db), jobs.RunnerOptions{
+		worker:  '${os.hostname() or { 'worker' }}-${os.getpid()}'
+		log:     log
+		metrics: metrics
+	})
+	// Tracking (#42): due accounts are polled in their tier with the tracking share of the
+	// request budget (#60); new matches and the notices they fan out to are jobs.
+	riot_client := app.riot or { return error('worker: no Riot client') }
+	// The budget guard (#52) stretches polling while a routing value's windows run full.
+	mut guard := tracking.new_guard(fn [riot_client] (routing string) !f64 {
+		return riot_client.usage(routing)!
+	})
+	mut engine := tracking.new_engine(store.new_pg_tracking(db), store.new_pg_snapshots(db),
+		store.new_pg_jobs(db), tracking.new_riot_source(riot_client),
+		log:      log
+		metrics:  metrics
+		batch:    config.int_or('TRACKING_BATCH', 200)!
+		matches:  app.matches
+		slowdown: fn [guard] (platform string) f64 {
+			return guard.slowdown(platform)
+		}
+	)
+	engine.register(mut runner)
+	// Match alerts (#43): one notice job per guild channel, posted with the /match card.
+	mut alerts := commands.new_match_alerts(app, commands.new_discord_outbox(token.reveal()))
+	runner.handle(tracking.notice_match, fn [mut alerts] (j store.Job) ! {
+		alerts.handle(j)!
+	})
+	stop_tracking := chan bool{}
+	spawn guard.keep_watching(tracking.all_routings(), 10 * time.second, stop_tracking)
+	spawn engine.keep_polling(time.second * config.int_or('TRACKING_EVERY_SECONDS', 15)!,
+		stop_tracking)
+	stop_jobs := chan bool{}
+	jobs_done := chan bool{cap: 1}
+	spawn fn [mut runner, stop_jobs, jobs_done] () {
+		runner.keep_running(2 * time.second, stop_jobs)
+		jobs_done <- true
+	}()
+
 	reason := obs.wait_shutdown()
+	// A job in progress finishes first; past 30 s its lease runs out and another worker takes it.
+	stop_jobs.close()
+	select {
+		_ := <-jobs_done {
+		}
+		30 * time.second {
+		}
+	}
+	stop_tracking.close()
 	stop_sync.close()
 	stop_retention.close()
 	stop_feeds.close()

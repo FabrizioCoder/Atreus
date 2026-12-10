@@ -61,7 +61,7 @@ Commands about a player take an optional `riot_id` and `region` (`commands.Regio
 | Any other Riot ID | That ID in the region given, else the server's default (`/settings`), else `link.region_needed` |
 
 Users link accounts with `/link` (an icon challenge: they equip a starter icon picked at random
-and press **Verify**; the challenge lasts 5 minutes, works once, and Verify reads Riot without
+and press **Verify**; the challenge lasts 20 minutes, works once, and Verify reads Riot without
 the cache, 6 times a minute at most), list them and pick the primary one with `/accounts`, and
 remove them with `/unlink`. A Riot account belongs to one Discord user; a user has 10 at most.
 
@@ -115,9 +115,163 @@ then in English, so suggestions never wait on the network.
 ## Channel feeds
 
 `/alerts` (Manage Server) picks one channel per kind of automatic post: `status` (incidents
-and maintenance of a region), `patchnotes` (patch day) and `rotation` (every Tuesday). The
-channel is proven with a short notice, as `/settings` does. The worker posts them
+and maintenance of a region), `patchnotes` (patch day), `rotation` (every Tuesday) and
+`leaderboard` (posted at once, then the same message edited every Monday at 09:00 UTC) and
+`live` (the live panel, below) and `recap` (daily and weekly recaps, below). The channel is
+proven with a short notice, as `/settings` does. The worker posts them
 ([architecture.md](architecture.md)); the bot only stores the choice in `channel_feeds`.
+
+### Live panel
+
+The `live` feed keeps one message per server
+([#47](https://github.com/FabrizioCoder/Atreus/issues/47)):
+
+- **Playing now:** who is in a game, longest running first, with the champion, queue and game
+  time. A member's linked accounts are one person, named after their primary account; players
+  in the same game share a row (`Ana · Beto`, `Flex · duo`). Rows of linked members are
+  outlined. Three games fit; the rest are counted (`+2 more games`).
+- **Recently:** the games tracked players finished in the last 24 hours, with the rank after
+  the game and the LP it moved, from the LP snapshots.
+- **Cost:** the panel asks Riot nothing. It reads what tracking stored: the live game of each
+  account and the games it handled. A game shows up once tracking sees it (every 3 minutes in
+  game, longer while the budget guard stretches polling). The worker checks the panel every
+  feed round (2 minutes) and edits the message only when what it shows changed, or after
+  half an hour, so the "updated" time shows it is alive.
+- A deleted panel message is posted again.
+
+### Recaps
+
+The `recap` feed posts a server's week every Monday from 09:00 UTC (Monday to Sunday, UTC) and
+its day at 23:00 UTC ([#48](https://github.com/FabrizioCoder/Atreus/issues/48)):
+
+- **Four awards:** the biggest climber (Solo/Duo LP), the most games, the best KDA (3 games or
+  more) and the worst losing streak (2 losses in a row or more). An award nobody earned says so.
+- **LP race:** the Solo/Duo LP each person moved, gains right and losses left. A week shows six
+  people, a day four; when there are more, the top ones and the two biggest losses.
+- A member's linked accounts count as one person, their LP and games added up.
+- Everything comes from what tracking stored, the games it handled and the LP snapshots; no
+  Riot call is made. A period without games or LP changes posts nothing. The week is posted
+  only on Monday and the day only until 01:00 UTC, so turning the feed on mid-week posts
+  nothing old.
+
+## Tracking and match alerts
+
+`/track` (Manage Server) follows a player by Riot ID or linked member. The worker posts each of
+their games in the chosen channel, or in the channel where the command ran
+([#43](https://github.com/FabrizioCoder/Atreus/issues/43)). The channel is proven with a short
+notice. `/track` alone lists who the server follows and how much of its quota that uses; `off`
+stops following a player. A server follows at most `TRACKING_QUOTA` accounts (25); past that
+`/track` says so and how to make room. How accounts are polled is in [tracking.md](tracking.md).
+
+The alert is the `/match` summary card, with the LP change from the snapshots tracking
+records:
+
+- **Scoreboard and Timeline buttons** answer privately, so the shared post never changes. They
+  work for 7 days.
+- **One alert per player:** two tracked players in the same game get one card each, each drawn
+  from that player's side.
+- **Once per guild:** a guild gets each game once, even when it follows the player in several
+  channels or the job runs twice. `feed_posts` claims it first.
+- **A channel that is gone** (deleted, or access lost) stops following the player.
+
+After a ranked game, a change of rank gets its own card in the same channel
+([#44](https://github.com/FabrizioCoder/Atreus/issues/44)):
+
+- **What is announced:** a promotion or demotion (a new tier or division), the first rank of the
+  season, and, for Master and above, a new best past each hundred LP. A promotion series
+  announces nothing until it is won, since only the division counts.
+- **The card:** the new tier and its emblem, where the player came from, the last three steps of
+  the climb with their dates, and the week's games, all from the LP snapshots. A demotion keeps
+  the layout without the glow or coral.
+- **Once per guild,** after the game's alert. The announcement is claimed in `feed_posts`
+  (`rank`, per player, queue and game), so a restart or a retried job never posts it twice.
+
+## LP graph
+
+`/graph lp` draws a player's LP over time ([#49](https://github.com/FabrizioCoder/Atreus/issues/49)):
+the Riot ID typed, the member picked, or the caller's linked account, in Solo/Duo or Flex.
+
+- **Data:** the LP snapshots tracking records whenever a standing changes (after each ranked
+  game). Riot keeps no LP history, so a player no server follows with `/track` has none, and
+  the card says so. The only Riot call resolves a typed Riot ID. Snapshots are kept 400 days
+  ([privacy.md](privacy.md)).
+- **Card:** the net LP, the peak and the games in the period; the line over tier bands, on one
+  scale where each division is 100 LP, so a promotion reads as crossing a band. The peak is
+  coral, now is white, and each tier promotion is marked.
+- **Periods:** 30 days, 90 days (the default) and the season, the current year. The menu under
+  the card switches between them.
+
+## Scouting
+
+`/scout` reads a team from up to five Riot IDs, for Clash and customs
+([#50](https://github.com/FabrizioCoder/Atreus/issues/50)). Repeated IDs count once.
+
+- **Per player:** the Solo/Duo rank and their last 20 ranked games (any game when they have
+  no ranked ones): the role they play most, their three most played champions and a tag:
+  *One-trick* (60% or more of 8+ games on one champion), *On a streak* (3+ wins in a row) or
+  *Aggressive* (8+ kills a game on average).
+- **Suggested bans:** up to three, one-tricks first, then a champion on a win streak, then the
+  others' mains, the most played first.
+- **Calls:** per player one account lookup, one league call, one or two match ID lists and at
+  most 20 matches, most of them cached. A player whose lookups fail is drawn as *No data*, and
+  the summary counts the incomplete players, also those with some matches missing.
+
+## Custom teams
+
+`/teams` splits ten players into two balanced teams for a custom game
+([#51](https://github.com/FabrizioCoder/Atreus/issues/51)). Each player is a member with a
+linked account (their primary one) or a Riot ID, optionally followed by the roles they want:
+`@Ana mid`, `Sombra Arcana#LAN adc/sup`, `Beto#LAN fill`. Roles: top, jungle (jungla, jg),
+mid, adc (bot), support (sup, soporte); fill or none means any.
+
+- **Score:** the Solo/Duo standing on one ladder line (100 points a division, Iron IV at 0,
+  Master at 2800) moved by the win rate of the last 10 ranked games, up to ±200 at 100% or 0%,
+  less with fewer games. A player without a rank gets the median of the ranked ones.
+- **Split:** every split of the ten into two teams of five and every way to give out the roles
+  is tried. The best has the smallest score difference in percent plus 3 points for each
+  player outside the roles they asked for (a later choice of theirs counts a quarter of that).
+  Ties go to a fixed order, so the same players in the same order give the same teams.
+- **Why it is fair:** the card shows both totals, the difference (green up to 5%), how many
+  got a role they asked for and who did not. The menu under the card shows the next four best
+  splits.
+- **Calls:** per player one account lookup, one league call, one or two match ID lists and at
+  most 10 matches, the same bound as two `/scout` cards, most of them cached.
+
+## Leaderboard
+
+`/leaderboard` ranks the players the server tracks with `/track`
+([#45](https://github.com/FabrizioCoder/Atreus/issues/45)), from the LP snapshots tracking records.
+It takes no Riot calls beyond each shown player's top mastery champion, for the splash and the
+square.
+
+- **Queue:** Solo/Duo (default) or Flex.
+- **Board:** rank (default); win rate, which needs at least 10 games; or games in the last
+  7 days.
+- **Movement:** each player's place against their place a week ago, from the snapshots then. A
+  player tracked during the week compares with their first snapshot; one with no place a week
+  ago shows "new". The games board has no movement, since it starts from zero.
+- **Ties** share a place and the next one skips it (1, 2, 2, 4). **Unranked players** and those
+  short of games have no place; the subtitle counts them.
+- **Pages:** the first has the top three on the podium and places 4 to 8; the next ones have 11
+  rows each.
+- The **server name** is read from Discord and cached in Redis for 6 hours.
+
+## Rank roles
+
+`/rankroles` gives members a role for their rank in one queue
+([#46](https://github.com/FabrizioCoder/Atreus/issues/46)).
+
+- **Setting up** (Manage Server): `queue` and `from`, the lowest tier with a role. Atreus creates
+  one role per tier from there up, named in the server's language and colored like the tier,
+  and deletes the ones below a raised `from`. It needs **Manage Roles**. It refuses when the
+  server lacks room under Discord's limit of 250 roles, and says how much room is left.
+- **Who gets one:** a member's primary linked account decides their role. Members get it when
+  rank roles are set up (every member who owns an account the server tracks), after any of their
+  tracked ranked games (the rank-up card then says the role was given), and when they run
+  `/rankroles` themselves, which reads their rank from Riot.
+- **Changes are minimal:** Atreus reads the member's roles and adds or removes only what
+  differs. A member who left, or a role Atreus can no longer manage, is skipped and logged.
+- **`off`** deletes the roles Atreus created and forgets the setup.
 
 ## Language
 

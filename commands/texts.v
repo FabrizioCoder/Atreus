@@ -32,6 +32,12 @@ pub:
 	lastplayed      veyfert.CommandText
 	live            veyfert.CommandText
 	compare         veyfert.CommandText
+	track           veyfert.CommandText
+	leaderboard     veyfert.CommandText
+	rankroles       veyfert.CommandText
+	graph           veyfert.CommandText
+	scout           veyfert.CommandText
+	teams           veyfert.CommandText
 }
 
 // Only `auto` is translated: region names (LAN, EUW…) and language names are the same in every
@@ -159,7 +165,7 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 		}])
 		alerts:          command_text(tr, 'alerts', [OptionSpec{
 			name:    'feed'
-			choices: ['status', 'patchnotes', 'rotation']
+			choices: ['status', 'patchnotes', 'rotation', 'leaderboard', 'live', 'recap']
 		}, OptionSpec{
 			name: 'channel'
 		}, OptionSpec{
@@ -187,6 +193,60 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 			name: 'user'
 		}, OptionSpec{
 			name: 'region'
+		}])
+		rankroles:       command_text(tr, 'rankroles', [OptionSpec{
+			name:    'queue'
+			choices: ['solo', 'flex']
+		}, OptionSpec{
+			name:    'from'
+			choices: ['iron', 'bronze', 'silver', 'gold', 'platinum', 'emerald', 'diamond', 'master',
+				'grandmaster', 'challenger']
+		}, OptionSpec{
+			name: 'off'
+		}])
+		scout:           command_text(tr, 'scout', ['player_1', 'player_2', 'player_3', 'player_4',
+			'player_5', 'team', 'region'].map(OptionSpec{
+			name: it
+		}))
+		teams:           command_text(tr, 'teams', ['player_1', 'player_2', 'player_3', 'player_4',
+			'player_5', 'player_6', 'player_7', 'player_8', 'player_9', 'player_10', 'region'].map(OptionSpec{
+			name: it
+		}))
+		graph:           command_text(tr, 'graph', [
+			OptionSpec{
+				name:    'lp'
+				options: [OptionSpec{
+					name: 'riot_id'
+				}, OptionSpec{
+					name: 'region'
+				}, OptionSpec{
+					name: 'user'
+				}, OptionSpec{
+					name:    'queue'
+					choices: ['solo', 'flex']
+				}, OptionSpec{
+					name:    'period'
+					choices: ['d30', 'd90', 'season']
+				}]
+			},
+		])
+		leaderboard:     command_text(tr, 'leaderboard', [OptionSpec{
+			name:    'queue'
+			choices: ['solo', 'flex']
+		}, OptionSpec{
+			name:    'board'
+			choices: ['rank', 'winrate', 'games']
+		}])
+		track:           command_text(tr, 'track', [OptionSpec{
+			name: 'riot_id'
+		}, OptionSpec{
+			name: 'region'
+		}, OptionSpec{
+			name: 'user'
+		}, OptionSpec{
+			name: 'channel'
+		}, OptionSpec{
+			name: 'off'
 		}])
 		live:            command_text(tr, 'live', [OptionSpec{
 			name: 'riot_id'

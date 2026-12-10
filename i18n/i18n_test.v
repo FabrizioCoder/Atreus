@@ -98,3 +98,24 @@ fn test_number_formatting() {
 	assert en.percent(0.5234, 1) == '52.3%'
 	assert es.percent(0.5, 0) == '50 %'
 }
+
+// Discord refuses the whole command list when one localized text breaks its limits: names of
+// at most 32 lowercase characters without spaces, descriptions and choice names of 1 to 100.
+fn test_command_texts_fit_discord_limits() {
+	for lang in [Lang.en, .es] {
+		for key in keys(lang) {
+			if !key.starts_with('cmd.') {
+				continue
+			}
+			text := (catalogs[lang].messages[key] or { panic(key) }).text
+			n := text.runes().len
+			if key.contains('.choice.') {
+				assert n >= 1 && n <= 100, '${lang} ${key}: ${n} characters'
+			} else if key.ends_with('.description') {
+				assert n >= 1 && n <= 100, '${lang} ${key}: ${n} characters, at most 100'
+			} else if key.ends_with('.name') {
+				assert n >= 1 && n <= 32 && text == text.to_lower() && !text.contains(' '), '${lang} ${key}: `${text}`'
+			}
+		}
+	}
+}

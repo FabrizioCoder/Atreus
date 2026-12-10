@@ -1,5 +1,6 @@
 module stats
 
+import math
 import riot
 import store
 import time
@@ -186,4 +187,255 @@ fn test_compare_totals_and_meetings() {
 	shares := role_shares(a)
 	assert shares['MIDDLE'] == 0.5 && shares['TOP'] == 0.25 && shares[''] == 0.25
 	assert role_shares([]Game{}).len == 0
+}
+
+fn test_rank_moves() {
+	assert rank_step('IRON', 'IV')? == 0 && rank_step('DIAMOND', 'I')? == 27
+	assert rank_step('CHALLENGER', 'I')? == 30 && rank_step('', '') == none
+	assert rank_move('EMERALD', 'I', 'DIAMOND', 'IV', 0, -1) == .promotion
+	assert rank_move('GOLD', 'II', 'GOLD', 'I', 12, -1) == .promotion
+	assert rank_move('DIAMOND', 'IV', 'EMERALD', 'I', 75, -1) == .demotion
+	assert rank_move('', '', 'SILVER', 'III', 40, -1) == .placement
+	// A series in progress, or LP within a division: nothing.
+	assert rank_move('GOLD', 'I', 'GOLD', 'I', 100, -1) == .none
+	assert rank_move('MASTER', 'I', 'GRANDMASTER', 'I', 210, -1) == .promotion
+	// Apex: a new hundred above the best so far, not a return to it.
+	assert rank_move('MASTER', 'I', 'MASTER', 'I', 312, 287) == .peak
+	assert rank_move('MASTER', 'I', 'MASTER', 'I', 290, 287) == .none
+	assert rank_move('MASTER', 'I', 'MASTER', 'I', 312, 340) == .none
+	assert rank_move('MASTER', 'I', 'MASTER', 'I', 60, 20) == .none
+	// Unranked after (a reset): nothing to announce.
+	assert rank_move('GOLD', 'I', '', '', 0, -1) == .none
+}
+
+fn bs(tier string, division string, lp int, wins int, losses int) BoardStanding {
+	return BoardStanding{tier, division, lp, wins, losses}
+}
+
+fn test_leaderboards() {
+	players := [
+		BoardPlayer{'a', 'Ana', bs('EMERALD', 'II', 40, 30, 20), bs('EMERALD', 'III', 80, 25, 18)},
+		BoardPlayer{'b', 'beto', bs('DIAMOND', 'IV', 0, 40, 30), bs('EMERALD', 'I', 90, 35, 29)},
+		BoardPlayer{'c', 'Caro', bs('EMERALD', 'II', 40, 8, 1), none},
+		BoardPlayer{'d', 'Dani', bs('', '', 0, 0, 0), none},
+		BoardPlayer{'e', 'Eva', bs('MASTER', 'I', 120, 60, 50), bs('MASTER', 'I', 200, 50, 45)},
+	]
+	rows, left := rank_board(players, .rank)
+	assert rows.map(it.player.name) == ['Eva', 'beto', 'Ana', 'Caro']
+	// Ana and Caro tie: the same place, and nobody is fourth.
+	assert rows.map(it.position) == [1, 2, 3, 3]
+	assert left == 1, 'unranked Dani is left off'
+	// A week ago: Eva 1st, beto 2nd, Ana 3rd; Caro had no place.
+	assert rows[0].moved? == 0 && rows[2].moved? == 0
+	assert rows[3].moved == none
+	// Win rate needs ten games: Caro's 8-1 does not count.
+	wr, wr_left := rank_board(players, .winrate)
+	assert wr.map(it.player.name) == ['Ana', 'beto', 'Eva'] && wr_left == 2
+	// Games this week, from the record a week ago; no movement on this board.
+	games, _ := rank_board(players, .games)
+	assert games.map(it.player.name) == ['Eva', 'Ana', 'beto'], games.map(it.player.name).str()
+	assert games.map(int(it.score)) == [15, 7, 6] && games.all(it.moved == none)
+	// Someone who climbed past another moves up, the other down.
+	swap := [
+		BoardPlayer{'x', 'X', bs('GOLD', 'I', 10, 10, 10), bs('GOLD', 'II', 10, 5, 5)},
+		BoardPlayer{'y', 'Y', bs('GOLD', 'II', 50, 10, 10), bs('GOLD', 'I', 50, 5, 5)},
+	]
+	moved, _ := rank_board(swap, .rank)
+	assert moved[0].player.name == 'X' && moved[0].moved? == 1 && moved[1].moved? == -1
+}
+
+fn rg(minute int, win bool, k int, d int, a int, champion int) RecapGame {
+	return RecapGame{
+		ended:    time.unix(1_765_000_000 + minute * 60)
+		win:      win
+		kills:    k
+		deaths:   d
+		assists:  a
+		champion: champion
+	}
+}
+
+fn test_recaps() {
+	players := [
+		RecapPlayer{
+			key:   'a'
+			name:  'Sombra'
+			games: [rg(1, true, 10, 2, 5, 103), rg(40, true, 3, 3, 3, 103), rg(80, true, 5, 1, 0, 1)]
+			lp:    142
+		},
+		RecapPlayer{
+			key:   'b'
+			name:  'Hachazo'
+			// Four losses in a row out of order, then a win: the streak is four.
+			games: [rg(30, false, 1, 5, 1, 122), rg(10, false, 0, 4, 2, 122),
+				rg(20, false, 2, 6, 0, 122), rg(5, false, 1, 1, 1, 122), rg(50, true, 9, 0, 9, 122)]
+			lp:    -64
+		},
+		RecapPlayer{
+			key:   'c'
+			name:  'Pólvora'
+			games: [rg(3, true, 30, 0, 30, 222)] // a great KDA, but one game
+			lp:    0
+		},
+		RecapPlayer{
+			key:  'd'
+			name: 'Sin rango'
+			// No snapshot in the period: not in the race.
+		},
+		RecapPlayer{
+			key:   'e'
+			name:  'Farol'
+			games: [rg(7, true, 1, 1, 1, 412), rg(8, false, 1, 1, 1, 412), rg(9, true, 1, 1, 1, 412)]
+			lp:    96
+		},
+	]
+	r := recap(players)
+	assert r.games == 12
+	climber := r.climber or { panic('a climber') }
+	assert climber.name == 'Sombra' && climber.value == 142 && climber.champion == 103
+	most := r.most_games or { panic('most games') }
+	assert most.name == 'Hachazo' && most.value == 5 && most.champion == 122
+	kda := r.best_kda or { panic('best kda') }
+	assert kda.name == 'Sombra' && kda.value == (18.0 + 8) / 6, 'Pólvora played one game'
+	tilter := r.tilter or { panic('a tilter') }
+	assert tilter.name == 'Hachazo' && tilter.value == 4
+	assert r.race.map('${it.name}:${it.lp}') == ['Sombra:142', 'Farol:96', 'Pólvora:0', 'Hachazo:-64']
+	// Nobody climbed or tilted: no award.
+	calm := recap([RecapPlayer{
+		key:   'x'
+		name:  'X'
+		games: [rg(1, true, 1, 1, 1, 1)]
+		lp:    -3
+	}])
+	assert calm.climber == none && calm.tilter == none && calm.best_kda == none
+	assert main_champion([rg(1, true, 0, 0, 0, 5), rg(2, true, 0, 0, 0, 7)]) == 7, 'ties: the latest'
+	rows := [RaceRow{'a', 9, 0}, RaceRow{'b', 8, 0}, RaceRow{'c', 7, 0}, RaceRow{'d', 6, 0},
+		RaceRow{'e', -1, 0}, RaceRow{'f', -2, 0}, RaceRow{'g', -3, 0}]
+	assert race_rows(rows, 5).map(it.name) == ['a', 'b', 'c', 'f', 'g'], 'the biggest losses stay'
+	assert race_rows(rows, 9).len == 7
+	assert lp_moved('EMERALD', 'II', 80, 'EMERALD', 'I', 10) or { 0 } == 30
+	assert lp_moved('', '', 0, 'EMERALD', 'I', 10) == none
+}
+
+fn test_lp_history() {
+	t0 := time.unix(1_765_000_000)
+	snap := fn [t0] (day int, tier string, division string, lp int, games int) store.LpSnapshot {
+		return store.LpSnapshot{
+			taken_at: t0.add_days(day)
+			tier:     tier
+			division: division
+			lp:       lp
+			wins:     games
+			losses:   10
+		}
+	}
+	h := lp_history([snap(0, 'PLATINUM', 'I', 80, 20), snap(1, 'EMERALD', 'IV', 10, 22),
+		snap(2, 'EMERALD', 'III', 30, 25), snap(3, '', '', 0, 25), snap(4, 'EMERALD', 'IV', 90, 27),
+		snap(5, 'DIAMOND', 'IV', 0, 30), snap(6, 'EMERALD', 'I', 60, 31)])
+	assert h.points.len == 6, 'unranked left out'
+	assert h.net == (5 * 400 + 360) - (4 * 400 + 380)
+	assert h.points[h.peak].tier == 'DIAMOND'
+	assert h.games == 11
+	assert h.promotions == [1, 4], 'tiers only, not divisions'
+	assert lp_history([]).points.len == 0
+	// A demotion and back: both promotions count; the peak is the latest equal high.
+	again := lp_history([snap(0, 'GOLD', 'I', 50, 1), snap(1, 'SILVER', 'I', 90, 2),
+		snap(2, 'GOLD', 'I', 50, 3)])
+	assert again.promotions == [2] && again.peak == 2 && again.net == 0
+}
+
+fn sg(champion int, win bool, kills int, position string) Game {
+	return Game{
+		champion: champion
+		win:      win
+		kills:    kills
+		position: position
+	}
+}
+
+fn test_scout() {
+	// Newest first: three wins on 64 and 11, then a long pool of 64.
+	mut lee := [sg(64, true, 5, 'JUNGLE'), sg(11, true, 3, 'JUNGLE'), sg(64, true, 4, 'JUNGLE')]
+	for i in 0 .. 9 {
+		lee << sg(64, i % 3 != 0, 4, if i == 0 { 'TOP' } else { 'JUNGLE' })
+	}
+	r := scout_read(lee)
+	assert r.games == 12 && r.role == 'JUNGLE'
+	assert r.pool.map('${it.champion}:${it.games}') == ['64:11', '11:1']
+	assert r.tag == .one_trick, '11 of 12 on Lee Sin'
+	assert r.streak == 3 && r.streak_champion == 64
+	hot := scout_read([sg(1, true, 2, 'MIDDLE'), sg(2, true, 2, 'MIDDLE'), sg(3, true, 2, 'MIDDLE'),
+		sg(1, false, 2, 'MIDDLE')])
+	assert hot.tag == .streak && hot.streak == 3
+	assert hot.pool.map(it.champion) == [1, 2, 3], 'ties: the latest played first'
+	wild := scout_read([sg(5, false, 12, 'BOTTOM'), sg(6, true, 9, 'BOTTOM')])
+	assert wild.tag == .aggressive && wild.kills == 10.5
+	calm := scout_read([sg(5, false, 1, 'UTILITY'), sg(6, true, 2, 'UTILITY')])
+	assert calm.tag == .no
+	assert scout_read([]).pool.len == 0
+	bans := suggest_bans([calm, hot, ScoutRead{}, r, wild], 3)
+	assert bans.map('${it.player}:${it.champion}:${it.reason}') == ['3:64:one_trick', '1:1:streak',
+		'0:5:main'], 'one-trick, streak, then mains by games'
+	// One champion is banned once, even when two players lean on it.
+	assert suggest_bans([r, r], 3).len == 1
+}
+
+fn test_balance() {
+	mut players := []TeamPlayer{}
+	for i in 0 .. 10 {
+		players << TeamPlayer{
+			score: 2000 - 100 * i
+		}
+	}
+	splits := balance(players, 5)
+	assert splits.len == 5
+	best := splits[0]
+	assert best.teams.len == 2 && best.teams[0].len == 5 && best.teams[1].len == 5
+	assert 0 in best.teams[0], 'the first player is always on team 1'
+	assert math.abs(best.totals[0] - best.totals[1]) == 100, 'the closest totals: 7,800 and 7,700'
+	assert best.satisfied() == 10 && best.off.len == 0
+	for i in 1 .. splits.len {
+		assert splits[i].cost >= splits[i - 1].cost
+		assert splits[i].mask != splits[i - 1].mask
+	}
+	// The same input gives the same teams.
+	again := balance(players, 5)
+	assert again.map(it.mask) == splits.map(it.mask)
+	assert again.map(it.roles) == splits.map(it.roles)
+	assert balance(players[..9], 5).len == 0
+	assert balance(players, 0).len == 0
+}
+
+fn test_balance_roles() {
+	mut players := []TeamPlayer{}
+	for i in 0 .. 10 {
+		players << TeamPlayer{
+			score: 1500
+		}
+	}
+	// Two ADCs end up on opposite teams, both at ADC; three who only play top cannot all.
+	players[1] = TeamPlayer{1500, ['BOTTOM']}
+	players[2] = TeamPlayer{1500, ['BOTTOM']}
+	players[3] = TeamPlayer{1500, ['TOP']}
+	players[4] = TeamPlayer{1500, ['TOP']}
+	players[5] = TeamPlayer{1500, ['TOP']}
+	players[6] = TeamPlayer{1500, ['UTILITY', 'MIDDLE']}
+	best := balance(players, 3)[0]
+	assert best.roles[1] == 'BOTTOM' && best.roles[2] == 'BOTTOM'
+	assert (best.mask & 0b110) in [0b010, 0b100], 'the ADCs are split'
+	assert best.roles[6] == 'UTILITY'
+	assert best.off.len == 1 && best.off[0] in [3, 4, 5]
+	assert best.satisfied() == 9
+	assert best.percent() == 0
+	// A team gives out each role once.
+	for team in best.teams {
+		assert team.map(best.roles[it]) == scout_roles
+	}
+}
+
+fn test_team_score() {
+	assert team_score(2000, 10, 10, 10) == 2200
+	assert team_score(2000, 0, 10, 10) == 1800
+	assert team_score(2000, 5, 5, 10) == 2100, 'five games weigh half'
+	assert team_score(2000, 0, 0, 10) == 2000
 }

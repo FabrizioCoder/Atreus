@@ -10,15 +10,18 @@ users the same summary.
 |---|---|---|
 | Discord user ID, chosen language (`/language`) and head-to-head consent for `/compare` (`/privacy`, off by default) | `users` | Until the user deletes it |
 | Linked Riot accounts: PUUID, region, Riot ID, primary flag | `riot_accounts` | Until `/unlink` or deletion |
-| Open `/link` challenge | `link_challenges` | 5 minutes; the retention job removes expired ones |
+| Open `/link` challenge | `link_challenges` | 20 minutes; the retention job removes expired ones |
 | Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |
 | LP snapshots of tracked accounts | `lp_snapshots` | 400 days |
-| Match statistics | `matches`, `match_participants` | 365 days after the game |
+| Match statistics of tracked players: the match, and each tracked player's champion, role, result, KDA, CS, gold, damage and vision (not the other players) | `matches`, `match_participants` | 365 days after the game |
 | Background jobs | `jobs` | 7 days after they finish |
 | Server alert feeds (`/alerts`): channel, region, language, who set it up | `channel_feeds` | Until turned off or the server removes Atreus |
+| Tracked accounts (`/track`): PUUID, region, Riot ID, polling state, the game they are in (champion, queue, start); which channels follow them and who set it up | `tracked_accounts`, `subscriptions` | Until no channel follows the account, or its linked owner deletes their data |
 | What each feed posted: item and message ID | `feed_posts` | 90 days |
+| Rank roles setup (`/rankroles`): queue, lowest tier, the role IDs Atreus created, who set it up | `rank_roles` | Until turned off or the server removes Atreus |
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
 | A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |
+| A server's name, for `/leaderboard` | Redis | 6 hours |
 
 Atreus never asks for passwords: `/link` proves ownership with a profile icon. It does not read
 messages or store Discord profile data.

@@ -8,13 +8,16 @@ import veyfert
 import veyfert.discord
 
 // /alerts: a server's automatic posts (#38, #41, #37). Each kind goes to one channel: Riot
-// status alerts (once per incident, edited as it changes), the patch notes on patch day, and
-// the free rotation every Tuesday. Only members with Manage Server change them.
+// status alerts (once per incident, edited as it changes), the patch notes on patch day, the
+// free rotation every Tuesday, and the weekly leaderboard (#45), edited every Monday. Only members with Manage Server change them.
 
 pub enum FeedChoice {
-	status      @[veyfert.Label: 'Riot status']
-	patchnotes  @[veyfert.Label: 'Patch notes']
-	rotation    @[veyfert.Label: 'Free rotation']
+	status       @[veyfert.Label: 'Riot status']
+	patchnotes   @[veyfert.Label: 'Patch notes']
+	rotation     @[veyfert.Label: 'Free rotation']
+	leaderboard  @[veyfert.Label: 'Weekly leaderboard']
+	live         @[veyfert.Label: 'Live panel']
+	recap        @[veyfert.Label: 'Daily and weekly recaps']
 }
 
 fn (f FeedChoice) kind() string {
@@ -22,11 +25,14 @@ fn (f FeedChoice) kind() string {
 		.status { store.feed_status }
 		.patchnotes { store.feed_patch }
 		.rotation { store.feed_rotation }
+		.leaderboard { store.feed_leaderboard }
+		.live { store.feed_live }
+		.recap { store.feed_recap }
 	}
 }
 
 @[veyfert.Contexts('guild')]
-@[veyfert.Declare(name: 'alerts', description: 'Automatic posts: Riot status, patch notes, free rotation')]
+@[veyfert.Declare(name: 'alerts', description: 'Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel, recaps')]
 @[veyfert.Locale('alerts')]
 @[veyfert.Perms('manage_guild')]
 pub struct Alerts {

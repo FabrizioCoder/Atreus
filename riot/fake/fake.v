@@ -34,6 +34,7 @@ mut:
 	headers  map[string]string // added to every answer, such as X-Method-Rate-Limit
 	delay    time.Duration
 	closed   bool
+	stopped  chan bool = chan bool{cap: 1}
 }
 
 // start serves `dir` on a free local port.
@@ -98,26 +99,56 @@ pub fn (mut s Server) calls(prefix string) int {
 	return n
 }
 
+// close stops the server. Only the accept loop closes the listener: closed from here while
+// the loop waits in accept, its descriptor could go to the next test's server, and this loop
+// would then take that server's requests. So close wakes the loop with a connection and
+// waits for it to stop.
 pub fn (mut s Server) close() {
 	s.mu.lock()
+	was := s.closed
 	s.closed = true
 	s.mu.unlock()
-	s.listener.close() or {}
+	if was {
+		return
+	}
+	addr := s.listener.addr() or {
+		s.listener.close() or {}
+		return
+	}
+	mut wake := net.dial_tcp(addr.str()) or {
+		s.listener.close() or {}
+		return
+	}
+	wake.close() or {}
+	_ := <-s.stopped
 }
 
 fn (mut s Server) accept_loop() {
 	for {
 		mut conn := s.listener.accept() or {
-			s.mu.lock()
-			closed := s.closed
-			s.mu.unlock()
-			if closed {
+			if s.is_closed() {
+				s.listener.close() or {}
+				s.stopped <- true
 				return
 			}
 			continue
 		}
+		if s.is_closed() {
+			conn.close() or {}
+			s.listener.close() or {}
+			s.stopped <- true
+			return
+		}
 		spawn s.handle(mut conn)
 	}
+}
+
+fn (mut s Server) is_closed() bool {
+	s.mu.lock()
+	defer {
+		s.mu.unlock()
+	}
+	return s.closed
 }
 
 fn (mut s Server) handle(mut conn net.TcpConn) {

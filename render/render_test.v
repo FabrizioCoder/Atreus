@@ -306,3 +306,376 @@ fn test_rank_card() ! {
 	}.svg(r).str()
 	assert !one.contains('Arena')
 }
+
+fn rank_up_card(kind RankUpKind) RankUpCard {
+	emblem := os.getenv('ATREUS_EMBLEM') // a cropped emblem file, to look at the preview
+	return RankUpCard{
+		kind:    kind
+		channel: '#ascensos'
+		label:   if kind == .demotion { 'Descenso' } else { '¡Ascenso!' }
+		player:  'Sombra Arcana'
+		tier:    if kind == .demotion { 'Esmeralda I' } else { 'Diamante IV' }
+		from:    if kind == .demotion {
+			'desde Diamante IV · 0 LP'
+		} else {
+			'desde Esmeralda I · 100 LP'
+		}
+		emblem:  emblem
+		glow:    tier_color('DIAMOND')
+		ladder:  if kind == .demotion {
+			[LadderStep{'Esmeralda I', 'hace 12 días'}, LadderStep{'Diamante IV', 'hace 3 días'},
+				LadderStep{'Esmeralda I', 'hoy'}]
+		} else {
+			[LadderStep{'Esmeralda III', 'hace 15 días'}, LadderStep{'Esmeralda II', 'hace 9 días'},
+				LadderStep{'Esmeralda I', 'hace 4 días'}, LadderStep{'Diamante IV', 'hoy'}]
+		}
+		week:    '23 partidas · 16V 7D · 69.6% esta semana'
+		trace:   '@Sombra Arcana · Solo/Dúo · LAN'
+	}
+}
+
+fn test_rank_up_card() ! {
+	r := renderer()
+	up := rank_up_card(.promotion)
+	svg := up.svg(r)
+	text := svg.str()
+	// The last three steps of the climb; the oldest is dropped.
+	assert text.contains('Esmeralda II') && !text.contains('Esmeralda III')
+	assert text.contains(coral) && text.contains('radialGradient')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := up.render(r)!
+	assert img.width == 1200 && img.height == height_default
+	save('rank-up.png', img)
+	// A demotion: no glow, no coral pill or step (the logo keeps its chevron), a red chevron.
+	down := rank_up_card(.demotion)
+	dtext := down.svg(r).str()
+	assert !dtext.contains('radialGradient') && dtext.contains(loss)
+	assert dtext.count(coral) == text.count(coral) - 2, 'the pill and the current step'
+	save('rank-down.png', down.render(r)!)
+	// A long apex tier shrinks instead of being cut.
+	gm := RankUpCard{
+		...up
+		tier: 'Gran Maestro'
+	}.svg(r).str()
+	assert gm.contains('>Gran Maestro<')
+	assert tier_color('grandmaster') != violet && tier_color('UNRANKED') == violet
+}
+
+// A leaderboard of the design's sample players. With ATREUS_STATIC set to a synced store, the
+// preview gets the real emblems, splash art and squares.
+fn board_card() LeaderboardCard {
+	st := os.getenv('ATREUS_STATIC')
+	img := fn [st] (path string) string {
+		return if st == '' { '' } else { os.join_path(st, path) }
+	}
+	sq := fn [img] (c string) string {
+		return img('16.24.1/img/champion/${c}.png')
+	}
+	return LeaderboardCard{
+		command: '/leaderboard'
+		meta:    'Solo/Dúo · semana 48'
+		title:   'La Grieta de los Panas'
+		sub:     '24 jugadores rastreados · cambio vs semana anterior'
+		podium:  [
+			BoardEntry{1, 'Cadenas Rotas', 'Maestro', '287 LP', '', '', .same, '= pos', img('emblems/master.png'), img('splash/Yasuo_0.jpg'), ''},
+			BoardEntry{2, 'Puño Ciego', 'Maestro', '120 LP', '', '', .up, '+3', img('emblems/master.png'), img('splash/LeeSin_0.jpg'), ''},
+			BoardEntry{3, 'Sombra Arcana', 'Diamante IV', '0 LP', '', '', .up, '+5', img('emblems/diamond.png'), img('splash/Ahri_0.jpg'), ''},
+		]
+		rows:    [
+			BoardEntry{4, 'Pólvora', '', '', 'Diamante IV · 0 LP', 'WR 61%', .down, '-1', '', '', sq('Jinx')},
+			BoardEntry{5, 'Farol Verde', '', '', 'Esmeralda I · 88 LP', 'WR 58%', .up, '+2', '', '', sq('Thresh')},
+			BoardEntry{6, 'Raíz Torcida', '', '', 'Esmeralda II · 40 LP', 'WR 52%', .down, '-2', '', '', sq('Ivern')},
+			BoardEntry{7, 'Muralla', '', '', 'Esmeralda III · 71 LP', 'WR 49%', .same, '=', '', '', sq('Braum')},
+			BoardEntry{8, 'Hachazo', '', '', 'Platino I · 34 LP', 'WR 55%', .new, 'nuevo', '', '', sq('Darius')},
+		]
+		empty:   'Nadie de este servidor está clasificado todavía.'
+		trace:   'Se publica cada lunes 09:00 UTC · /leaderboard para verlo cuando quieras'
+	}
+}
+
+fn test_leaderboard_card() ! {
+	r := renderer()
+	c := board_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Cadenas Rotas') && text.contains('Hachazo')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_leaderboard
+	save('leaderboard.png', img)
+	// A next page is rows only; an empty board says so.
+	next := LeaderboardCard{
+		...c
+		podium: []
+	}.svg(r).str()
+	assert !next.contains('Cadenas Rotas') && next.contains('Pólvora')
+	empty := LeaderboardCard{
+		...c
+		podium: []
+		rows:   []
+	}.svg(r).str()
+	assert empty.contains('clasificado todavía')
+}
+
+fn panel_card() LivePanelCard {
+	st := os.getenv('ATREUS_STATIC')
+	sq := fn [st] (c string) string {
+		return if st == '' { '' } else { os.join_path(st, '16.24.1/img/champion/${c}.png') }
+	}
+	return LivePanelCard{
+		channel:      '#en-vivo'
+		updated:      'Actualizado 21:42'
+		title:        '3 jugando ahora'
+		playing_now:  true
+		playing:      [
+			PanelGame{'Sombra Arcana', 'Solo/Dúo', '12:40', sq('Ahri'), true},
+			PanelGame{'Puño Ciego', 'Solo/Dúo', '27:05', sq('LeeSin'), false},
+			PanelGame{'Pólvora · Farol Verde', 'Flex · dúo', '03:18', sq('Jinx'), false},
+		]
+		recent_label: 'Hace poco'
+		recent:       [
+			PanelResult{'Sombra Arcana', 'Victoria · Esmeralda II 67 LP', '+20', true, sq('Thresh')},
+			PanelResult{'Hachazo', 'Derrota · Platino II 12 LP', '-18', false, sq('Darius')},
+			PanelResult{'Cadenas Rotas', 'Victoria · Maestro 287 LP', '+14', true, sq('Lux')},
+		]
+		empty:        'Nadie terminó una partida en las últimas 24 horas'
+		trace:        'Se actualiza solo · 8 cuentas seguidas'
+	}
+}
+
+fn test_live_panel_card() ! {
+	r := renderer()
+	c := panel_card()
+	assert panel_results(3) == 3 && panel_results(1) == 5 && panel_results(0) == 7
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Pólvora · Farol Verde') && text.contains('27:05')
+	assert text.contains('Derrota · Platino II 12 LP') && text.contains(coral)
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_default
+	save('live-panel.png', img)
+	// Nobody playing: a dim dot, and the results move up; no results says so.
+	quiet := LivePanelCard{
+		...c
+		title:       'Nadie juega ahora'
+		playing_now: false
+		playing:     []
+		recent:      []
+	}
+	q := quiet.svg(r).str()
+	assert q.contains('últimas 24 horas') && !q.contains('27:05')
+	assert q.count(coral) == 1, 'only the logo'
+	save('live-panel-quiet.png', quiet.render(r)!)
+}
+
+fn recap_card() RecapCard {
+	st := os.getenv('ATREUS_STATIC')
+	sq := fn [st] (c string) string {
+		return if st == '' { '' } else { os.join_path(st, '16.24.1/img/champion/${c}.png') }
+	}
+	return RecapCard{
+		command:    'La Grieta de los Panas'
+		meta:       'Semana 48 · 23 – 29 nov'
+		title:      'La semana en la Grieta'
+		tiles:      [
+			RecapTile{'Más subió', '+142 LP', 'Sombra Arcana', sq('Ahri'), .climb},
+			RecapTile{'Más partidas', '61', 'Pólvora', sq('Jinx'), .plain},
+			RecapTile{'Mejor KDA', '5.8', 'Farol Verde', sq('Thresh'), .plain},
+			RecapTile{'Racha trágica', '7 D seguidas', 'Hachazo', sq('Darius'), .tilt},
+		]
+		race_label: 'Carrera de LP · ganados esta semana'
+		race:       [
+			RaceBar{'Sombra Arcana', 142, sq('Ahri')},
+			RaceBar{'Cadenas Rotas', 96, sq('Yasuo')},
+			RaceBar{'Farol Verde', 71, sq('Thresh')},
+			RaceBar{'Puño Ciego', 38, sq('LeeSin')},
+			RaceBar{'Pólvora', -12, sq('Jinx')},
+			RaceBar{'Hachazo', -64, sq('Darius')},
+		]
+		empty:      'Nadie jugó clasificatorias esta semana'
+		trace:      'Cada lunes 09:00 UTC · resumen diario a las 23:00 UTC'
+	}
+}
+
+fn test_recap_card() ! {
+	r := renderer()
+	c := recap_card()
+	assert recap_height(recap_week_rows) == 800
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('+142') && text.contains('-64') && text.contains('7 D seguidas')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == 800
+	save('recap-week.png', img)
+	// The daily recap: fewer rows, a shorter card.
+	day := RecapCard{
+		...c
+		meta:       'Martes 9 dic'
+		title:      'El día en la Grieta'
+		race_label: 'Carrera de LP · ganados hoy'
+		race:       c.race[..3]
+	}
+	dimg := day.render(r)!
+	assert dimg.height == recap_height(3) && dimg.height < 800
+	save('recap-day.png', dimg)
+	empty := RecapCard{
+		...c
+		race: []
+	}.svg(r).str()
+	assert empty.contains('Nadie jugó')
+}
+
+fn graph_card() LpGraphCard {
+	from := i64(1_756_684_800) // 1 Sep 2025
+	day := i64(86400)
+	// A climb from Platinum I to Diamond IV and back a little, one point every two days.
+	mut points := []GraphPoint{}
+	for i in 0 .. 45 {
+		trend := 1580.0 + f64(i) * 21
+		wiggle := if i % 3 == 1 { -35.0 } else { 0.0 }
+		v := if i > 37 { 2420.0 - f64(i - 37) * 28 } else { trend + wiggle }
+		points << GraphPoint{from + 4 * day + i64(i) * 2 * day, v}
+	}
+	return LpGraphCard{
+		command: '/graph lp'
+		meta:    'Solo/Dúo · 90 días'
+		name:    'Sombra Arcana'
+		pills:   ['+312 LP netos', 'Pico: Diamante IV', '214 partidas']
+		points:  points
+		from:    from
+		to:      from + 98 * day
+		bands:   [
+			GraphBand{1200, 1600, 'PLATINUM', 'Platino'},
+			GraphBand{1600, 2000, 'EMERALD', 'Esmeralda'},
+			GraphBand{2000, 2400, 'DIAMOND', 'Diamante'},
+			GraphBand{2800, 1e9, 'MASTER', 'Maestro'},
+		]
+		peak:    'Diamante IV'
+		marks:   [GraphMark{1, 'Esmeralda IV'}]
+		ticks:   [GraphTick{from, 'Sep'}, GraphTick{from + 30 * day, 'Oct'},
+			GraphTick{from + 61 * day, 'Nov'}, GraphTick{from + 91 * day, 'Dic'}]
+		empty:   'Atreus no tiene historial de LP de este jugador todavía'
+		trace:   'Instantáneas de LP guardadas por Atreus en cada cambio'
+	}
+}
+
+fn test_graph_card() ! {
+	r := renderer()
+	c := graph_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('+312 LP NETOS') && text.contains('ESMERALDA') && text.contains('DIAMANTE IV')
+	assert !text.contains('MAESTRO'), 'a band outside the range is not drawn'
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_default
+	save('graph-lp.png', img)
+	empty := LpGraphCard{
+		...c
+		points: c.points[..1]
+	}.svg(r).str()
+	assert empty.contains('todavía') && !empty.contains('<circle')
+}
+
+fn scout_card() ScoutCard {
+	st := os.getenv('ATREUS_STATIC')
+	img := fn [st] (path string) string {
+		return if st == '' { '' } else { os.join_path(st, path) }
+	}
+	sq := fn [img] (c string) string {
+		return img('16.24.1/img/champion/${c}.png')
+	}
+	return ScoutCard{
+		command:   '/scout'
+		meta:      '5 jugadores · LAN'
+		title:     'Los Cinco Cuervos'
+		sub:       'Promedio Diamante IV · 58% WR últimas 20'
+		headers:   ['Rol · jugador', 'Rango', 'Más jugados', 'Etiqueta']
+		rows:      [
+			ScoutRow{'Top', 'Muralla', img('emblems/emerald.png'), 'E1 · 45 LP', [
+				sq('KSante'),
+				sq('Darius'),
+				sq('Garen'),
+			], '9 · 4 · 2', '', .coral, ''},
+			ScoutRow{'Jungla', 'Puño Ciego', img('emblems/master.png'), 'M · 120 LP', [
+				sq('LeeSin'),
+				sq('Viego'),
+				sq('Zed'),
+			], '14 · 4 · 2', 'One-trick', .coral, ''},
+			ScoutRow{'Mid', 'Vacío', img('emblems/diamond.png'), 'D3 · 22 LP', [
+				sq('Syndra'),
+				sq('Lux'),
+				sq('Ahri'),
+			], '8 · 6 · 3', 'En racha', .green, ''},
+			ScoutRow{'ADC', 'Cuervo Azul', '', '', [], '', '', .coral, 'Sin datos'},
+			ScoutRow{'Support', 'Ancla Pesada', img('emblems/platinum.png'), 'P1 · 90 LP', [
+				sq('Blitzcrank'),
+				sq('Leona'),
+				sq('Rakan'),
+			], '10 · 5 · 2', 'Agresivo', .violet, ''},
+		]
+		ban_label: 'Bans sugeridos'
+		bans:      [ScoutBan{sq('LeeSin'), '14 partidas, 62%'},
+			ScoutBan{sq('Syndra'), 'en racha de 6'}, ScoutBan{sq('Blitzcrank'), 'su principal'}]
+		trace:     '5 Riot IDs · últimas 20 partidas por jugador · 1 incompleto'
+	}
+}
+
+fn test_scout_card() ! {
+	r := renderer()
+	c := scout_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Puño Ciego') && text.contains('Sin datos') && text.contains('ONE-TRICK')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_scout
+	save('scout.png', img)
+}
+
+fn teams_card() TeamsCard {
+	st := os.getenv('ATREUS_STATIC')
+	em := fn [st] (tier string) string {
+		return if st == '' { '' } else { os.join_path(st, 'emblems/${tier}.png') }
+	}
+	return TeamsCard{
+		command: '/teams'
+		meta:    'Personalizada · 10 jugadores'
+		title:   'Equipos equilibrados'
+		pill:    'Diferencia 1.4%'
+		close:   true
+		columns: [
+			TeamColumn{'Equipo 1', '9,214', [
+				TeamRow{'Top', 'Muralla', em('emerald'), '1,842', false},
+				TeamRow{'Jungla', 'Puño Ciego', em('master'), '2,310', false},
+				TeamRow{'Mid', 'Sombra Arcana', em('emerald'), '1,905', true},
+				TeamRow{'ADC', 'Pólvora', em('diamond'), '2,020', false},
+				TeamRow{'Soporte', 'Ancla Pesada', em('gold'), '1,137', false},
+			]},
+			TeamColumn{'Equipo 2', '9,086', [
+				TeamRow{'Top', 'Hachazo', em('platinum'), '1,650', false},
+				TeamRow{'Jungla', 'Raíz Torcida', em('emerald'), '1,880', false},
+				TeamRow{'Mid', 'Cadenas Rotas', em('master'), '2,350', false},
+				TeamRow{'ADC', 'Niebla', em('emerald'), '1,796', false},
+				TeamRow{'Soporte', 'Farol Verde', em('emerald'), '1,410', false},
+			]},
+		]
+		why:     '9 de 10 en su rol preferido · Ancla Pesada pidió ADC'
+		trace:   'Puntuación: rango y últimas 10 partidas · el menú muestra otros repartos'
+	}
+}
+
+fn test_teams_card() ! {
+	r := renderer()
+	c := teams_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('Sombra Arcana') && text.contains('9,214') && text.contains('DIFERENCIA 1.4%')
+	assert text.contains(blue_team) && text.contains(red_team)
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_default
+	save('teams.png', img)
+}

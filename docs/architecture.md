@@ -36,12 +36,12 @@ and both call Riot only through the shared client in `riot/`. See
 | `obs/` | 1 | Structured JSON logs, request ids, metrics, health |
 | `i18n/` | 2 | Message catalogs (es, en), locale resolution, plurals and number formatting |
 | `store/` | 2 | Storage interfaces, their PostgreSQL and Redis implementations, migrations and fakes |
-| `riot/` | 3 | Riot API client: routing, models, errors, rate limiter, cache, retries, breaker |
+| `riot/` | 3 | Riot API client: routing, models, errors, rate limiter with priority classes, cache, retries, breaker |
 | `staticdata/` | 3 | Data Dragon and CommunityDragon sync and the local asset store |
-| `jobs/` | 3 | PostgreSQL job queue and the request-budget scheduler |
+| `jobs/` | 3 | PostgreSQL job queue: claiming, retries, dead letters |
 | `input/` | 4 | Validation and normalization of user input (Riot IDs, regions, numbers), mention safety |
 | `render/` | 4 | Image cards: SVG templates, the rasterizer and the render cache |
-| `tracking/` | 5 | Tracked-account registry, polling, LP snapshots and the events they produce |
+| `tracking/` | 5 | Tracked-account registry, polling, LP snapshots and the events they produce ([tracking.md](tracking.md)) |
 | `stats/` | 5 | Match crawler, aggregates and the queries behind tier lists and builds |
 | `commands/` | 6 | Slash commands, components and their responses |
 | `edge/` | 6 | Discord-edge infrastructure: shard topology and health, gateway sessions, command registration, the Discord cache adapter |
@@ -75,6 +75,29 @@ where a feature belongs.
 
 Background work (tracking polls, alerts, recaps, the crawler) runs in the worker as jobs in the
 PostgreSQL queue, under a per-region request budget so it never starves interactive commands.
+
+### The job queue
+
+The queue is `store.Jobs` on the `jobs` table, worked by `jobs.Runner`
+([#59](https://github.com/FabrizioCoder/Atreus/issues/59)).
+
+- **Claiming:** a worker claims a due job with `FOR UPDATE SKIP LOCKED`, so two workers never
+  take the same row. The claim is a lease (2 minutes by default) that a heartbeat renews at a
+  third of its length while the handler runs.
+- **A worker that dies** stops renewing. When the lease runs out, another worker claims the
+  job again. Completing checks `locked_by`, so a worker that comes back late cannot finish a job
+  someone else now holds.
+- **Delivery is at least once.** Every handler makes its effect idempotent with a unique key:
+  a row inserted with `ON CONFLICT DO NOTHING`, or a claim like `feed_posts`. A job that runs
+  twice has its effect once. `jobs/runner_test.v` kills a worker before and after the effect
+  and checks both.
+- **Failures** retry with backoff (30 s, doubling up to an hour). After `max_attempts` (5) the
+  job is a dead letter: finished with its last error, listed by `Jobs.dead`, and removed by
+  retention after `retention_jobs_days`. A worker that dies on the last attempt also leaves a
+  dead letter (`lease expired`).
+- **Idempotency keys** (`idempotency_key`, unique) stop the same job from being added twice,
+  such as one poll per account and minute.
+- **On shutdown** the worker stops claiming and lets the job in progress finish (up to 30 s).
 
 Channel feeds set with `/alerts` (Riot status, patch notes, the free rotation) are posted by the
 worker's `commands.FeedPoster` every `FEEDS_EVERY_SECONDS`, over Discord's REST API with the

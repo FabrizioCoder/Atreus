@@ -73,19 +73,29 @@ fn run() ! {
 		}()
 	}
 	riot_client := riot.client_from_env(mut redis, log, metrics)!
+	// Server names for the cards that show them (/leaderboard), over Discord's REST API.
+	mut names := commands.new_discord_outbox(token.reveal())
 	app := &commands.App{
-		version:   manifest.version
-		website:   config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
-		log:       log
-		metrics:   metrics
-		kv:        store.Kv(redis)
-		accounts:  store.new_pg_accounts(db)
-		guilds:    store.new_cached_guilds(store.new_pg_guilds(db), store.Kv(redis))
-		snapshots: store.new_pg_snapshots(db)
-		feeds:     store.new_pg_feeds(db)
-		riot:      riot_client
-		renderer:  renderer
-		icons:     syncer
+		version:        manifest.version
+		website:        config.get_or('ATREUS_WEBSITE', 'https://github.com/FabrizioCoder/Atreus')
+		log:            log
+		metrics:        metrics
+		kv:             store.Kv(redis)
+		accounts:       store.new_pg_accounts(db)
+		guilds:         store.new_cached_guilds(store.new_pg_guilds(db), store.Kv(redis))
+		snapshots:      store.new_pg_snapshots(db)
+		feeds:          store.new_pg_feeds(db)
+		tracking:       store.new_pg_tracking(db)
+		matches:        store.new_pg_matches(db)
+		tracking_quota: config.int_or('TRACKING_QUOTA', 25)!
+		riot:           riot_client
+		renderer:       renderer
+		icons:          syncer
+		guild_name:     fn [mut names] (id u64) string {
+			return names.guild_name(id)
+		}
+		rank_roles:     store.new_pg_rank_roles(db)
+		role_api:       commands.RoleApi(names)
 	}
 
 	// Intents: only `guilds` (channels, roles and guild join/leave for feed channels and rank
