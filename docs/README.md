@@ -11,6 +11,7 @@ Start with the [architecture overview](architecture.md); every other page links 
 | [database.md](database.md) | PostgreSQL access, the no-string-SQL rule, migrations and their tool, database tests |
 | [privacy.md](privacy.md) | What Atreus stores, for how long, and what deleting a user removes |
 | [riot.md](riot.md) | The Riot client: routing, errors, cache times, rate limits, breaker, key rotation, static data, fake server |
+| [tracking.md](tracking.md) | Tracked accounts: the registry, polling tiers, match deduplication, fan-out and the call budget per 1000 accounts |
 | [cache.md](cache.md) | The shared Discord cache in Redis, what it holds and its memory per type |
 | [toolchain.md](toolchain.md) | The pinned V and veyfert versions, setting up a machine, the upgrade procedure |
 | [security.md](security.md) | Secrets handling, log redaction, key rotation, leaked-secret response |

@@ -41,7 +41,7 @@ and both call Riot only through the shared client in `riot/`. See
 | `jobs/` | 3 | PostgreSQL job queue: claiming, retries, dead letters |
 | `input/` | 4 | Validation and normalization of user input (Riot IDs, regions, numbers), mention safety |
 | `render/` | 4 | Image cards: SVG templates, the rasterizer and the render cache |
-| `tracking/` | 5 | Tracked-account registry, polling, LP snapshots and the events they produce |
+| `tracking/` | 5 | Tracked-account registry, polling, LP snapshots and the events they produce ([tracking.md](tracking.md)) |
 | `stats/` | 5 | Match crawler, aggregates and the queries behind tier lists and builds |
 | `commands/` | 6 | Slash commands, components and their responses |
 | `edge/` | 6 | Discord-edge infrastructure: shard topology and health, gateway sessions, command registration, the Discord cache adapter |

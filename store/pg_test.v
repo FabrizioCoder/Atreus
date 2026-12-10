@@ -36,15 +36,18 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(tables[0], 0).int() == 12
-	// Down one step removes the last migration only (a column), two steps the feed tables too,
-	// then the rest.
+	// Down one step removes the last migration only (tracking columns), then head-to-head (a
+	// column), then the feed tables, then the rest.
+	assert migrate_down(mut p, 1)! == 1
+	tier := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'tracked_accounts' AND column_name = 'tier'")!
+	assert col(tier[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	h2h := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'head_to_head'")!
 	assert col(h2h[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(left[0], 0).int() == 10
-	assert migrate_down(mut p, migrations.len)! == migrations.len - 2
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 3
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
 	assert migrate_up(mut p)! == migrations.len
@@ -333,6 +336,12 @@ fn snapshots_contract(mut s Snapshots) ! {
 	assert got[0].tier == 'EMERALD' && got[0].division == 'II' && got[0].losses == 8
 	assert s.history('p', 'RANKED_SOLO_5x5', t0.add(time.hour))!.len == 1
 	assert s.history('other', 'RANKED_SOLO_5x5', t0)!.len == 0
+	last, ok := s.latest_before('p', 'RANKED_SOLO_5x5', t0.add(3 * time.hour))!
+	assert ok && last.lp == 61 && last.taken_at.unix() == t0.add(2 * time.hour).unix()
+	earlier, _ := s.latest_before('p', 'RANKED_SOLO_5x5', t0.add(2 * time.hour))!
+	assert earlier.lp == 40, 'strictly before'
+	_, none_yet := s.latest_before('p', 'RANKED_SOLO_5x5', t0)!
+	assert !none_yet
 }
 
 fn test_memory_snapshots() ! {
@@ -513,4 +522,134 @@ fn test_pg_jobs_skip_locked() ! {
 		unique[*id] = true
 	}
 	assert unique.len == 40, 'no job ran twice'
+}
+
+fn tracking_contract(mut tr Tracking) ! {
+	sub := Subscription{
+		guild_id:   1
+		channel_id: 10
+		puuid:      'a'
+		created_by: 7
+	}
+	assert tr.track(sub, 'la1')!
+	assert !tr.track(sub, 'la1')!, 'the same subscription twice'
+	// Another guild follows the same account: still one account in the registry.
+	assert tr.track(Subscription{ ...sub, guild_id: 2, channel_id: 20 }, 'la1')!
+	assert tr.track(Subscription{ ...sub, channel_id: 11 }, 'la1')!
+	assert tr.track(Subscription{ ...sub, puuid: 'b' }, 'kr')!
+	assert tr.subscriptions('a')!.map('${it.guild_id}/${it.channel_id}') == ['1/10', '1/11', '2/20']
+	assert tr.guild_subscriptions(1)!.len == 3
+	assert tr.guild_accounts(1)! == 2, 'two channels on one account count once'
+	assert tr.guild_accounts(2)! == 1
+	assert tr.tracked_among(['x', 'b', 'a'])! == ['b', 'a']
+	assert tr.tracked_among([])! == []
+	counts := tr.tier_counts()!
+	assert counts[tier_active] == 2 && counts[tier_dormant] == 0
+
+	// Claiming: due accounts only, oldest first, and a claimed account is not due again until
+	// its lease runs out.
+	t0 := time.unix(time.now().unix() + 60)
+	mut a, found := tr.account('a')!
+	assert found && a.platform == 'la1' && a.tier == tier_active && a.last_match_id == ''
+	assert a.last_checked.unix() <= 0 && a.active_at.unix() <= 0
+	a.next_check = t0.add(-time.minute)
+	tr.save(a)!
+	mut b, _ := tr.account('b')!
+	b.next_check = t0.add(-2 * time.minute)
+	tr.save(b)!
+	got := tr.claim_due(t0, 10, 5 * time.minute)!
+	assert got.map(it.puuid) == ['b', 'a']
+	assert got[1].next_check.unix() == t0.add(-time.minute).unix(), 'when it was due'
+	assert tr.claim_due(t0, 10, 5 * time.minute)!.len == 0
+	// Both leases ran out at the same time: the tie goes by PUUID.
+	assert tr.claim_due(t0.add(6 * time.minute), 1, 5 * time.minute)!.map(it.puuid) == ['a']
+
+	// save keeps the polling state.
+	a = TrackedAccount{
+		...a
+		tier:          tier_in_game
+		last_match_id: 'LA1_9'
+		last_checked:  t0
+		next_check:    t0.add(time.hour)
+		active_at:     t0
+		game_id:       42
+	}
+	tr.save(a)!
+	back, _ := tr.account('a')!
+	assert back.tier == tier_in_game && back.last_match_id == 'LA1_9' && back.game_id == 42
+	assert back.last_checked.unix() == t0.unix() && back.active_at.unix() == t0.unix()
+	assert back.next_check.unix() == t0.add(time.hour).unix()
+	assert tr.tier_counts()![tier_in_game] == 1
+
+	// The account stays while anyone follows it.
+	assert tr.untrack(1, 10, 'a')!
+	assert !tr.untrack(1, 10, 'a')!
+	assert tr.untrack(1, 11, 'a')!
+	_, still := tr.account('a')!
+	assert still, 'guild 2 follows it'
+	assert tr.untrack(2, 20, 'a')!
+	_, gone := tr.account('a')!
+	assert !gone
+	assert tr.tracked_among(['a', 'b'])! == ['b']
+}
+
+fn test_memory_tracking() ! {
+	mut tr := new_memory_tracking()
+	tracking_contract(mut tr)!
+}
+
+fn test_pg_tracking() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut tr := new_pg_tracking(p)
+	tracking_contract(mut tr)!
+}
+
+// Two workers claiming at once never poll the same account.
+fn test_pg_tracking_claims_skip_locked() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut tr := new_pg_tracking(p)
+	for i in 0 .. 40 {
+		tr.track(Subscription{ guild_id: 1, channel_id: 1, puuid: 'p${i}', created_by: 1 },
+			'la1')!
+	}
+	now := time.now().add(time.minute) // past every insert, whatever the clocks say
+	mut wg := sync.new_waitgroup()
+	mut mu := sync.new_mutex()
+	mut seen := &[]string{}
+	for _ in 0 .. 4 {
+		wg.add(1)
+		spawn fn [now, mut wg, mut mu, mut seen] () {
+			defer {
+				wg.done()
+			}
+			url := os.getenv('ATREUS_TEST_DATABASE_URL')
+			mut q := connect_pg(url, 1) or { panic(err) }
+			defer {
+				q.close()
+			}
+			mut t := new_pg_tracking(q)
+			for {
+				got := t.claim_due(now, 3, time.minute) or { panic(err) }
+				if got.len == 0 {
+					return
+				}
+				mu.lock()
+				seen << got.map(it.puuid)
+				mu.unlock()
+			}
+		}()
+	}
+	wg.wait()
+	assert seen.len == 40
+	mut unique := map[string]bool{}
+	for id in seen {
+		unique[*id] = true
+	}
+	assert unique.len == 40
 }

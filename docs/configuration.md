@@ -33,6 +33,8 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | `RIOT_MAX_WAIT` | `10s` | Longest a Riot call waits for a rate limit slot |
 | `STATIC_DIR` | `data/static` | Data Dragon store: data per patch, icons, splash art, emblems ([riot.md](riot.md#static-data)). Share it between bot and worker |
 | `FEEDS_EVERY_SECONDS` | `120` | Worker: how often the `/alerts` posts are checked (Riot status, patch notes, free rotation) |
+| `TRACKING_EVERY_SECONDS` | `15` | Worker: how often due tracked accounts are looked for ([tracking.md](tracking.md)) |
+| `TRACKING_BATCH` | `200` | Worker: tracked accounts claimed per round; a full batch starts the next round at once |
 
 ## Shard topology
 

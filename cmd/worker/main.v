@@ -13,6 +13,7 @@ import riot
 import staticdata
 import store
 import time
+import tracking
 import v.vmod
 
 const manifest = vmod.decode(@VMOD_FILE) or { vmod.Manifest{} }
@@ -91,6 +92,19 @@ fn run() ! {
 		log:     log
 		metrics: metrics
 	})
+	// Tracking (#42): due accounts are polled in their tier with the tracking share of the
+	// request budget (#60); new matches and the notices they fan out to are jobs.
+	riot_client := app.riot or { return error('worker: no Riot client') }
+	mut engine := tracking.new_engine(store.new_pg_tracking(db), store.new_pg_snapshots(db),
+		store.new_pg_jobs(db), tracking.new_riot_source(riot_client),
+		log:     log
+		metrics: metrics
+		batch:   config.int_or('TRACKING_BATCH', 200)!
+	)
+	engine.register(mut runner)
+	stop_tracking := chan bool{}
+	spawn engine.keep_polling(time.second * config.int_or('TRACKING_EVERY_SECONDS', 15)!,
+		stop_tracking)
 	stop_jobs := chan bool{}
 	jobs_done := chan bool{cap: 1}
 	spawn fn [mut runner, stop_jobs, jobs_done] () {
@@ -107,6 +121,7 @@ fn run() ! {
 		30 * time.second {
 		}
 	}
+	stop_tracking.close()
 	stop_sync.close()
 	stop_retention.close()
 	stop_feeds.close()

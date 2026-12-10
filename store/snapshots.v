@@ -18,11 +18,13 @@ pub:
 }
 
 // Snapshots keeps LpSnapshot. record skips a snapshot equal to the last one of the account and
-// queue; history lists a queue's snapshots since a time, oldest first.
+// queue; history lists a queue's snapshots since a time, oldest first; latest_before is the
+// last one taken before a time (the standing before a game, however often the game is handled).
 pub interface Snapshots {
 mut:
 	record(s LpSnapshot) !bool
 	history(puuid string, queue string, since time.Time) ![]LpSnapshot
+	latest_before(puuid string, queue string, t time.Time) !(LpSnapshot, bool)
 }
 
 fn same_standing(a LpSnapshot, b LpSnapshot) bool {
@@ -69,6 +71,23 @@ pub fn (mut m MemorySnapshots) history(puuid string, queue string, since time.Ti
 	return out
 }
 
+pub fn (mut m MemorySnapshots) latest_before(puuid string, queue string, t time.Time) !(LpSnapshot, bool) {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	mut best := LpSnapshot{}
+	mut found := false
+	for s in m.all {
+		if s.puuid == puuid && s.queue == queue && s.taken_at < t
+			&& (!found || s.taken_at >= best.taken_at) {
+			best = s
+			found = true
+		}
+	}
+	return best, found
+}
+
 // PgSnapshots is Snapshots on PostgreSQL.
 pub struct PgSnapshots {
 mut:
@@ -112,4 +131,23 @@ pub fn (mut p PgSnapshots) history(puuid string, queue string, since time.Time) 
 		wins:     col(it, 4).int()
 		losses:   col(it, 5).int()
 	})
+}
+
+pub fn (mut p PgSnapshots) latest_before(puuid string, queue string, t time.Time) !(LpSnapshot, bool) {
+	rows := p.db.query('SELECT extract(epoch FROM taken_at)::bigint, tier, division, lp, wins, losses FROM lp_snapshots WHERE puuid = $1 AND queue = $2 AND taken_at < to_timestamp($3) ORDER BY taken_at DESC LIMIT 1',
+		puuid, queue, epoch(t))!
+	if rows.len == 0 {
+		return LpSnapshot{}, false
+	}
+	r := rows[0]
+	return LpSnapshot{
+		puuid:    puuid
+		queue:    queue
+		taken_at: from_epoch(col(r, 0))
+		tier:     col(r, 1)
+		division: col(r, 2)
+		lp:       col(r, 3).int()
+		wins:     col(r, 4).int()
+		losses:   col(r, 5).int()
+	}, true
 }
