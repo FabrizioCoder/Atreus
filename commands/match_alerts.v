@@ -67,24 +67,30 @@ fn (a &App) alert_message(n tracking.Notice) !FeedMessage {
 	}
 }
 
-// match_alert posts a notice once per guild: the post is claimed in feed_posts first, so a job
-// that runs twice, or two channels of one guild following the player, post it once. A failed
-// send gives the claim back and fails the job, which retries; a channel that is gone stops
-// following the player.
+// match_alert posts a notice once per guild, with the /match summary of the game.
 pub fn (a &App) match_alert(n tracking.Notice, mut out Outbox) ! {
+	a.post_once(n, feed_match, '${n.match_id}:${n.puuid}', mut out, fn [a, n] () !FeedMessage {
+		return a.alert_message(n)
+	})!
+}
+
+// post_once posts what a notice announces once per guild: the post is claimed in feed_posts
+// first, so a job that runs twice, or two channels of one guild following the player, post it
+// once. A failed send gives the claim back and fails the job, which retries; a channel that is
+// gone stops following the player. It says whether this call posted.
+fn (a &App) post_once(n tracking.Notice, kind string, item string, mut out Outbox, draw fn () !FeedMessage) !bool {
 	mut feeds := a.feeds
-	item := '${n.match_id}:${n.puuid}'
 	claim := store.FeedPost{
 		guild_id:   n.guild_id
-		kind:       feed_match
+		kind:       kind
 		item:       item
 		channel_id: n.channel_id
 	}
 	if !feeds.claim(claim)! {
-		return
+		return false
 	}
-	msg := a.alert_message(n) or {
-		feeds.unclaim(n.guild_id, feed_match, item)!
+	msg := draw() or {
+		feeds.unclaim(n.guild_id, kind, item)!
 		return err
 	}
 	id := out.send(n.channel_id, msg) or {
@@ -96,14 +102,17 @@ pub fn (a &App) match_alert(n tracking.Notice, mut out Outbox) ! {
 				'guild': json2.Any(n.guild_id.str())
 				'error': json2.Any(err.msg())
 			})
-			return
+			return false
 		}
-		feeds.unclaim(n.guild_id, feed_match, item)!
+		feeds.unclaim(n.guild_id, kind, item)!
 		return err
 	}
 	feeds.mark(store.FeedPost{ ...claim, message_id: id })!
 	mut metrics := a.metrics
-	metrics.inc('match_alerts_total', 'Match alerts posted', {}, 1)
+	metrics.inc('alerts_total', 'Alerts posted', {
+		'kind': kind
+	}, 1)
+	return true
 }
 
 // MatchAlerts works the notice jobs of the tracking engine in the worker.
@@ -124,6 +133,8 @@ pub fn new_match_alerts(app &App, out Outbox) &MatchAlerts {
 pub fn (mut m MatchAlerts) handle(job store.Job) ! {
 	n := tracking.decode_notice(job.payload)!
 	m.app.match_alert(n, mut m.out)!
+	// After the game it came from; a retry finds the game posted and tries the rank again.
+	m.app.rank_alert(n, mut m.out)!
 }
 
 // AlertPages answers a click under an alert with that page of the match, privately.

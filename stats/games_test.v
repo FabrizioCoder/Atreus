@@ -187,3 +187,22 @@ fn test_compare_totals_and_meetings() {
 	assert shares['MIDDLE'] == 0.5 && shares['TOP'] == 0.25 && shares[''] == 0.25
 	assert role_shares([]Game{}).len == 0
 }
+
+fn test_rank_moves() {
+	assert rank_step('IRON', 'IV')? == 0 && rank_step('DIAMOND', 'I')? == 27
+	assert rank_step('CHALLENGER', 'I')? == 30 && rank_step('', '') == none
+	assert rank_move('EMERALD', 'I', 'DIAMOND', 'IV', 0, -1) == .promotion
+	assert rank_move('GOLD', 'II', 'GOLD', 'I', 12, -1) == .promotion
+	assert rank_move('DIAMOND', 'IV', 'EMERALD', 'I', 75, -1) == .demotion
+	assert rank_move('', '', 'SILVER', 'III', 40, -1) == .placement
+	// A series in progress, or LP within a division: nothing.
+	assert rank_move('GOLD', 'I', 'GOLD', 'I', 100, -1) == .none
+	assert rank_move('MASTER', 'I', 'GRANDMASTER', 'I', 210, -1) == .promotion
+	// Apex: a new hundred above the best so far, not a return to it.
+	assert rank_move('MASTER', 'I', 'MASTER', 'I', 312, 287) == .peak
+	assert rank_move('MASTER', 'I', 'MASTER', 'I', 290, 287) == .none
+	assert rank_move('MASTER', 'I', 'MASTER', 'I', 312, 340) == .none
+	assert rank_move('MASTER', 'I', 'MASTER', 'I', 60, 20) == .none
+	// Unranked after (a reset): nothing to announce.
+	assert rank_move('GOLD', 'I', '', '', 0, -1) == .none
+}

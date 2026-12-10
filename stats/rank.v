@@ -126,3 +126,47 @@ pub fn session_games(games []Game, gap time.Duration) []Game {
 	}
 	return games[..n]
 }
+
+// RankMove is what a game did to a player's rank, for the announcements (#44).
+pub enum RankMove {
+	none
+	placement // the first tier of the season
+	promotion
+	demotion
+	peak // an apex tier's LP past a new hundred
+}
+
+// rank_step orders tiers and divisions: Iron IV is 0, Diamond I is 27, then Master, Grandmaster
+// and Challenger; none for a tier Riot does not publish, such as unranked.
+pub fn rank_step(tier string, division string) ?int {
+	t := tier.to_upper()
+	ai := apex_tiers.index(t)
+	if ai >= 0 {
+		return 28 + ai
+	}
+	ti := divided_tiers.index(t)
+	di := divisions.index(division.to_upper())
+	if ti < 0 || di < 0 {
+		return none
+	}
+	return ti * 4 + di
+}
+
+// rank_move compares the standing before a game with the one after. Only a change of tier or
+// division counts, so a promotion series announces nothing until it is won. An apex player has
+// no division to cross: passing a new hundred LP is announced instead, against `best`, the
+// highest LP recorded before in that tier (-1 when none).
+pub fn rank_move(before_tier string, before_division string, after_tier string, after_division string, after_lp int, best int) RankMove {
+	to := rank_step(after_tier, after_division) or { return .none }
+	from := rank_step(before_tier, before_division) or { return .placement }
+	if to > from {
+		return .promotion
+	}
+	if to < from {
+		return .demotion
+	}
+	if is_apex(after_tier) && best >= 0 && after_lp >= 100 && after_lp / 100 > best / 100 {
+		return .peak
+	}
+	return .none
+}

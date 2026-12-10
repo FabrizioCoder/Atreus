@@ -759,5 +759,25 @@
 	"track.removed": "**{riot_id}** is no longer followed.",
 	"track.not_followed": "This server does not follow **{riot_id}**.",
 	"alerts.match.expired": "This alert is too old to open; use `/match` to see the game.",
+	"rankup.header": "#rank-ups",
+	"rankup.label.promotion": "Promoted!",
+	"rankup.label.placement": "Placed!",
+	"rankup.label.peak": "New high!",
+	"rankup.label.demotion": "Demoted",
+	"rankup.from": "from {rank} · {lp} LP",
+	"rankup.from_unranked": "first rank of the season",
+	"rankup.from_peak": "previous best {lp} LP",
+	"rankup.peak_hero": "{rank} {lp} LP",
+	"rankup.today": "today",
+	"rankup.week": {
+		"one": "{count} game · {wins}W {losses}L · {rate} this week",
+		"other": "{count} games · {wins}W {losses}L · {rate} this week"
+	},
+	"rankup.trace": "{riot_id} · {queue} · {region}",
+	"rankup.alt": "{riot_id}: {rank}",
+	"rankup.summary.promotion": "**{riot_id}** reached **{rank}** in {queue}.",
+	"rankup.summary.placement": "**{riot_id}** placed in **{rank}** in {queue}.",
+	"rankup.summary.peak": "**{riot_id}** hit a new high: **{rank} {lp} LP** in {queue}.",
+	"rankup.summary.demotion": "**{riot_id}** dropped to **{rank}** in {queue}.",
 	"track.quota": "This server already follows {quota} players, the most it can. Stop following one with `/track riot_id off` to make room."
 }

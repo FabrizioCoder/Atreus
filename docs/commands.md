@@ -139,6 +139,18 @@ records:
   channels or the job runs twice. `feed_posts` claims it first.
 - **A channel that is gone** (deleted, or access lost) stops following the player.
 
+After a ranked game, a change of rank gets its own card in the same channel
+([#44](https://github.com/FabrizioCoder/Atreus/issues/44)):
+
+- **What is announced:** a promotion or demotion (a new tier or division), the first rank of the
+  season, and, for Master and above, a new best past each hundred LP. A promotion series
+  announces nothing until it is won, since only the division counts.
+- **The card:** the new tier and its emblem, where the player came from, the last three steps of
+  the climb with their dates, and the week's games, all from the LP snapshots. A demotion keeps
+  the layout without the glow or coral.
+- **Once per guild,** after the game's alert. The announcement is claimed in `feed_posts`
+  (`rank`, per player, queue and game), so a restart or a retried job never posts it twice.
+
 ## Language
 
 The reply language is the user's choice (`/language`), then the server's (`/settings`), then

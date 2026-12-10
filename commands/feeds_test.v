@@ -567,3 +567,88 @@ fn test_track_quota() ! {
 	}
 	assert false, 'over the quota'
 }
+
+// Rank announcements (#44): a promotion posts its card once per guild, a series in progress
+// posts nothing, and placements and demotions are announced too.
+fn test_rank_alerts() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	mut out := &FakeOutbox{}
+	puuid := 'fake-puuid-002-${'x'.repeat(60)}'
+	mut t := s.app.tracking
+	t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: puuid, created_by: 1 },
+		store.TrackedAccount{
+			puuid:     puuid
+			platform:  'kr'
+			game_name: 'Sombra'
+			tag_line:  'KR1'
+		})!
+	mut snaps := s.app.snapshots
+	now := time.now()
+	for i, st in [['EMERALD', 'II', '40', '10', '8'], ['EMERALD', 'I', '20', '13', '9'],
+		['EMERALD', 'I', '100', '16', '9'], ['DIAMOND', 'IV', '0', '17', '9']] {
+		snaps.record(store.LpSnapshot{
+			puuid:    puuid
+			queue:    'RANKED_SOLO_5x5'
+			taken_at: now.add(-(9 - i * 3) * 24 * time.hour)
+			tier:     st[0]
+			division: st[1]
+			lp:       st[2].int()
+			wins:     st[3].int()
+			losses:   st[4].int()
+		})!
+	}
+	n := tracking.Notice{
+		kind:       'match'
+		guild_id:   1
+		channel_id: 10
+		puuid:      puuid
+		platform:   'kr'
+		match_id:   'KR_1000000001'
+		queue:      'RANKED_SOLO_5x5'
+		before:     tracking.Standing{'EMERALD', 'I', 100, 16, 9}
+		after:      tracking.Standing{'DIAMOND', 'IV', 0, 17, 9}
+	}
+	s.app.rank_alert(n, mut out)!
+	s.app.rank_alert(n, mut out)! // the job ran again
+	assert out.sent.len == 1
+	assert out.sent[0].content == '**Sombra\\#KR1** reached **Diamond IV** in Solo/Duo.', out.sent[0].content
+	mut feeds := s.app.feeds
+	assert feeds.post_of(1, feed_rank, '${puuid}:RANKED_SOLO_5x5:KR_1000000001')!.message_id == out.sent[0].message
+	// The ladder: the last three steps, the oldest dropped.
+	ladder := climb(snaps.history(puuid, 'RANKED_SOLO_5x5', now.add(-rank_history))!, n.after,
+		now, i18n.new(i18n.english))
+	assert ladder.map(it.tier) == ['Emerald II', 'Emerald I', 'Diamond IV'], ladder.str()
+	assert ladder.map(it.when) == ['9 days ago', '6 days ago', 'today'], ladder.str()
+	// The week counts from the record a week ago: 10W 8L then, 17W 9L now.
+	assert s.app.rank_week(n, now, i18n.new(i18n.english)) == '8 games · 7W 1L · 87.5% this week'
+	// Within a division, or a series in progress: nothing.
+	s.app.rank_alert(tracking.Notice{
+		...n
+		match_id: 'KR_2'
+		before:   tracking.Standing{'DIAMOND', 'IV', 0, 17, 9}
+		after:    tracking.Standing{'DIAMOND', 'IV', 21, 18, 9}
+	}, mut out)!
+	assert out.sent.len == 1
+	// Placed after placements, and dropped back.
+	s.app.rank_alert(tracking.Notice{
+		...n
+		match_id: 'KR_3'
+		queue:    'RANKED_FLEX_SR'
+		before:   tracking.Standing{}
+		after:    tracking.Standing{'GOLD', 'II', 0, 6, 4}
+	}, mut out)!
+	assert out.sent[1].content.contains('placed in **Gold II** in Flex'), out.sent[1].content
+	s.app.rank_alert(tracking.Notice{
+		...n
+		match_id: 'KR_4'
+		before:   tracking.Standing{'DIAMOND', 'IV', 0, 17, 9}
+		after:    tracking.Standing{'EMERALD', 'I', 75, 17, 10}
+	}, mut out)!
+	assert out.sent[2].content.contains('dropped to **Emerald I**'), out.sent[2].content
+	// Unranked games announce nothing.
+	s.app.rank_alert(tracking.Notice{ ...n, match_id: 'KR_5', queue: '' }, mut out)!
+	assert out.sent.len == 3
+}

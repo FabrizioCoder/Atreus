@@ -306,3 +306,57 @@ fn test_rank_card() ! {
 	}.svg(r).str()
 	assert !one.contains('Arena')
 }
+
+fn rank_up_card(kind RankUpKind) RankUpCard {
+	emblem := os.getenv('ATREUS_EMBLEM') // a cropped emblem file, to look at the preview
+	return RankUpCard{
+		kind:    kind
+		channel: '#ascensos'
+		label:   if kind == .demotion { 'Descenso' } else { '¡Ascenso!' }
+		player:  'Sombra Arcana'
+		tier:    if kind == .demotion { 'Esmeralda I' } else { 'Diamante IV' }
+		from:    if kind == .demotion {
+			'desde Diamante IV · 0 LP'
+		} else {
+			'desde Esmeralda I · 100 LP'
+		}
+		emblem:  emblem
+		glow:    tier_color('DIAMOND')
+		ladder:  if kind == .demotion {
+			[LadderStep{'Esmeralda I', 'hace 12 días'}, LadderStep{'Diamante IV', 'hace 3 días'},
+				LadderStep{'Esmeralda I', 'hoy'}]
+		} else {
+			[LadderStep{'Esmeralda III', 'hace 15 días'}, LadderStep{'Esmeralda II', 'hace 9 días'},
+				LadderStep{'Esmeralda I', 'hace 4 días'}, LadderStep{'Diamante IV', 'hoy'}]
+		}
+		week:    '23 partidas · 16V 7D · 69.6% esta semana'
+		trace:   '@Sombra Arcana · Solo/Dúo · LAN'
+	}
+}
+
+fn test_rank_up_card() ! {
+	r := renderer()
+	up := rank_up_card(.promotion)
+	svg := up.svg(r)
+	text := svg.str()
+	// The last three steps of the climb; the oldest is dropped.
+	assert text.contains('Esmeralda II') && !text.contains('Esmeralda III')
+	assert text.contains(coral) && text.contains('radialGradient')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := up.render(r)!
+	assert img.width == 1200 && img.height == height_default
+	save('rank-up.png', img)
+	// A demotion: no glow, no coral pill or step (the logo keeps its chevron), a red chevron.
+	down := rank_up_card(.demotion)
+	dtext := down.svg(r).str()
+	assert !dtext.contains('radialGradient') && dtext.contains(loss)
+	assert dtext.count(coral) == text.count(coral) - 2, 'the pill and the current step'
+	save('rank-down.png', down.render(r)!)
+	// A long apex tier shrinks instead of being cut.
+	gm := RankUpCard{
+		...up
+		tier: 'Gran Maestro'
+	}.svg(r).str()
+	assert gm.contains('>Gran Maestro<')
+	assert tier_color('grandmaster') != violet && tier_color('UNRANKED') == violet
+}

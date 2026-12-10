@@ -759,5 +759,25 @@
 	"track.removed": "**{riot_id}** ya no se sigue.",
 	"track.not_followed": "Este servidor no sigue a **{riot_id}**.",
 	"alerts.match.expired": "Esta alerta es demasiado antigua para abrirla; usa `/match` para ver la partida.",
+	"rankup.header": "#ascensos",
+	"rankup.label.promotion": "¡Ascenso!",
+	"rankup.label.placement": "¡Clasificado!",
+	"rankup.label.peak": "¡Nuevo récord!",
+	"rankup.label.demotion": "Descenso",
+	"rankup.from": "desde {rank} · {lp} LP",
+	"rankup.from_unranked": "primer rango de la temporada",
+	"rankup.from_peak": "récord anterior {lp} LP",
+	"rankup.peak_hero": "{rank} {lp} LP",
+	"rankup.today": "hoy",
+	"rankup.week": {
+		"one": "{count} partida · {wins}V {losses}D · {rate} esta semana",
+		"other": "{count} partidas · {wins}V {losses}D · {rate} esta semana"
+	},
+	"rankup.trace": "{riot_id} · {queue} · {region}",
+	"rankup.alt": "{riot_id}: {rank}",
+	"rankup.summary.promotion": "**{riot_id}** subió a **{rank}** en {queue}.",
+	"rankup.summary.placement": "**{riot_id}** se clasificó en **{rank}** en {queue}.",
+	"rankup.summary.peak": "**{riot_id}** marcó un nuevo récord: **{rank} {lp} LP** en {queue}.",
+	"rankup.summary.demotion": "**{riot_id}** bajó a **{rank}** en {queue}.",
 	"track.quota": "Este servidor ya sigue a {quota} jugadores, el máximo. Deja de seguir a uno con `/seguir riot_id quitar` para hacer sitio."
 }
