@@ -1,0 +1,21 @@
+{
+	"_comment": "English catalog. Every key must exist in es.json with the same placeholders (i18n_test.v).",
+	"cmd.about.name": "about",
+	"cmd.about.description": "What Atreus is, and the legal notice",
+	"about.title": "Atreus",
+	"about.body": "A League of Legends bot for Discord: profiles, matches, live games and server leaderboards.",
+	"about.version": "Version {version}",
+	"about.links": "Website: {website} · Source: {source}",
+	"legal.disclaimer": "Atreus isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",
+	"error.generic": "Something went wrong. Try again in a moment.",
+	"error.timeout": "This is taking longer than expected. Try again in a moment.",
+	"error.cooldown": "Slow down: you can use this command again {when}.",
+	"error.invalid_options": "That input doesn't look right: {reason}",
+	"error.guild_only": "This command only works in a server.",
+	"error.missing_permissions": "You need the {permissions} permission to do that.",
+	"error.bot_missing_permissions": "I need the {permissions} permission here to do that.",
+	"unit.games": {
+		"one": "{count} game",
+		"other": "{count} games"
+	}
+}

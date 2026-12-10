@@ -1,0 +1,58 @@
+# Configuration
+
+Both binaries read their configuration from the environment. Every variable can instead come from
+a file: set `NAME_FILE=/path` (Docker and Kubernetes secrets) and the contents of the file are
+used; `NAME` wins when both are set. In development, a `.env` file in the working directory fills
+in what the environment lacks (copy [.env.example](../.env.example)); production never needs it.
+
+## Secrets
+
+| Variable | Used by | Notes |
+|---|---|---|
+| `DISCORD_TOKEN` | bot, worker | The bot token. Required |
+| `RIOT_API_KEY` | bot, worker | The production key. Use `RIOT_API_KEY_FILE` to rotate it without a restart ([security.md](security.md#rotating-the-riot-api-key)) |
+| `DATABASE_URL` | bot, worker | `postgres://user:pass@host:5432/db?sslmode=require` |
+| `REDIS_URL` | bot, worker | `redis://[:pass@]host:6379/0`, or `rediss://` for TLS |
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `HEALTH_ADDR` | `127.0.0.1:9100` (bot), `127.0.0.1:9101` (worker) | Address of `/healthz`, `/readyz`, `/metrics` and `/health/shards`. Use `0.0.0.0:9100` in containers |
+| `ATREUS_WEBSITE` | the repository | Shown by `/about` |
+| `SHARD_TOTAL` | unset | Total shards of the bot. Unset: this process runs every shard, with Discord's recommended count and automatic resharding |
+| `SHARD_START` | `0` | First shard of this process |
+| `SHARD_END` | `SHARD_TOTAL` | One past the last shard of this process |
+| `REGISTER_COMMANDS` | `false` | Upload the slash commands at start (one process only; [#13](https://github.com/FabrizioCoder/Atreus/issues/13)) |
+| `DISCORD_TEST_GUILD_ID` | unset | Development: register commands in this server only, where changes apply at once |
+| `RIOT_RATE_LIMIT_SHORT` / `RIOT_RATE_LIMIT_LONG` | `500/10s`, `30000/10m` | Application limits of the Riot key, per region |
+
+## Shard topology
+
+A single process with no `SHARD_*` variables runs every shard. To scale out, run several `bot`
+processes, each with a contiguous range: process *p* of *P* gets the range that
+`edge.split(SHARD_TOTAL, P)[p]` returns (as even as possible, no overlap, no gap). For 16 shards
+on 4 processes: `0–4`, `4–8`, `8–12`, `12–16` (`SHARD_END` is exclusive).
+
+With ranges, resharding is not automatic: when `/health/shards` shows shards near 2,500 guilds
+(Discord recommends one shard per 1,000), restart every process with a larger `SHARD_TOTAL`.
+
+Each process reports its shards at `/health/shards`: state (`connecting`, `ready`,
+`disconnected`), guilds, disconnects, last close code, seconds since the last event, and a
+per-shard gateway round trip (`rtt_ms`) measured every minute. `/readyz` fails while any shard of
+the process is not ready.
+
+## Intents
+
+Atreus asks Discord for the **`guilds`** intent only. It is not privileged.
+
+| Intent | Requested | Why |
+|---|---|---|
+| `guilds` | yes | Guild joins and leaves (settings cleanup), channels (feed channels must exist and be writable) and roles (rank roles) |
+| `guild_members` (privileged) | no | Rank-role sync reads and edits the members it needs through REST, one linked user at a time |
+| `guild_presences` (privileged) | no | Live-game detection uses Riot's spectator API, not Discord presences |
+| `message_content` (privileged) | no | There are no prefix commands |
+| `guild_messages` | no | The bot never reads messages |
+
+A feature that needs another intent must update this table and justify it in its pull request.

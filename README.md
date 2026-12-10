@@ -2,7 +2,7 @@
 
 A League of Legends Discord bot written in [V](https://vlang.io) on top of [veyfert](https://github.com/MARCROCK22/veyfert).
 
-Status: **planning**. The roadmap lives in the [issues](../../issues) and [milestones](../../milestones). There is no runnable code yet.
+Status: **early development**. The roadmap lives in the [issues](../../issues) and [milestones](../../milestones); the [documentation](docs/README.md) starts with the [architecture overview](docs/architecture.md).
 
 ## Goals
 
@@ -26,9 +26,17 @@ Milestones: M0 Foundations, M1 Discord edge, M2 Riot client, M3 Accounts, M4 Loo
 
 Issues are labelled by `type:*`, priority (`P0` to `P3`) and `area:*`.
 
+## Getting started
+
+```sh
+tools/bootstrap.sh          # the pinned V and veyfert (docs/toolchain.md)
+cp .env.example .env        # fill in DISCORD_TOKEN and RIOT_API_KEY
+make build && bin/bot
+```
+
 ## Configuration
 
-Secrets are read from the environment. Copy `.env.example` to `.env` (ignored by git) and fill it in. Never commit keys or tokens.
+Secrets are read from the environment or from secret files (`NAME_FILE`); see [docs/configuration.md](docs/configuration.md). Copy `.env.example` to `.env` (ignored by git) for development. Never commit keys or tokens: CI scans every push for them ([docs/security.md](docs/security.md)).
 
 ## Legal
 

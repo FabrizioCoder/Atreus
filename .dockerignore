@@ -1,0 +1,10 @@
+.git
+.toolchain
+.env
+.env.*
+!.env.example
+secrets
+*.log
+/data
+/bin
+/build
