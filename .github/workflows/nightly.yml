@@ -1,0 +1,53 @@
+name: Nightly
+
+# The SLO checks (docs/performance.md) and the backup and restore drill (docs/operations.md),
+# every night and on demand. A missed SLO or a failed restore fails the run.
+on:
+  schedule:
+    - cron: "20 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  slo-and-restore:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libssl-dev pkg-config zlib1g-dev
+      - name: Toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('toolchain.env', 'tools/bootstrap.sh') }}
+      - name: Pinned toolchain (V, veyfert and resvg)
+        run: tools/bootstrap.sh
+      - name: Load test against the SLOs
+        run: make load-test 2>&1 | tee load-test.txt
+      - name: Render benchmark
+        run: make bench-render 2>&1 | tee bench-render.txt
+      - name: Database with the current schema
+        run: |
+          docker run -d --name atreus-postgres -e POSTGRES_USER=atreus -e POSTGRES_PASSWORD=atreus \
+            -e POSTGRES_DB=atreus -p 127.0.0.1:5432:5432 postgres:17-alpine
+          for i in $(seq 30); do docker exec atreus-postgres pg_isready -U atreus -d atreus && break; sleep 2; done
+          DATABASE_URL='postgres://atreus:atreus@127.0.0.1:5432/atreus?sslmode=disable' make migrate ARGS=up
+      - name: Backup and timed restore drill
+        run: |
+          BACKUP_DIR=backups tools/backup.sh
+          BACKUP_DIR=backups tools/restore_drill.sh 2>&1 | tee restore-drill.txt
+      - name: Keep the numbers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-${{ github.run_id }}
+          path: |
+            load-test.txt
+            bench-render.txt
+            restore-drill.txt

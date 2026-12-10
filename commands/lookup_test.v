@@ -41,13 +41,14 @@ fn lk_setup() LookupSetup {
 		base_url: server.base_url()
 	})
 	app := &App{
-		version:  'test'
-		website:  ''
-		log:      obs.memory_logger()
-		metrics:  obs.new_metrics()
-		kv:       kv
-		riot:     rc
-		renderer: render.new_renderer() or { panic(err) }
+		version:    'test'
+		website:    ''
+		log:        obs.memory_logger()
+		metrics:    obs.new_metrics()
+		kv:         kv
+		riot:       rc
+		renderer:   render.new_renderer() or { panic(err) }
+		lane_check: true
 	}
 	mut api := testing.new_transport()
 	mut bot := testing.client(none, api)
@@ -866,6 +867,20 @@ fn test_lane_check_command() {
 		user_id: '9'
 	), 2 * time.second).body
 	assert no_account.contains('Link a Riot account first'), no_account
+	// Without LANE_CHECK the command is not offered at all.
+	mut off_api := testing.new_transport()
+	mut off_bot := testing.client(none, off_api)
+	add_all(mut off_bot, &App{
+		version: 'test'
+		website: ''
+		log:     obs.memory_logger()
+		metrics: obs.new_metrics()
+	})
+	unknown := off_bot.handle_http(testing.command_interaction('lanecheck',
+		'[{"name":"enabled","type":5,"value":true}]',
+		user_id: '9'
+	), 2 * time.second).body
+	assert !unknown.contains('Link a Riot account first'), unknown
 	mut accounts := s.app.accounts
 	accounts.link(store.LinkedAccount{
 		discord_id: 9

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Atreus</title>
+<meta name="description" content="What Atreus stores, for how long, and how to delete it.">
+<link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html" aria-label="Atreus home"><img src="assets/logo-horizontal-on-dark.svg" alt="Atreus" width="152" height="36"></a>
+  <nav><a href="index.html">Home</a><a href="commands.html">Commands</a><a href="privacy.html" aria-current="page">Privacy</a><a href="terms.html">Terms</a></nav>
+</header>
+<main>
+<section class="page-head"><h1>Privacy policy</h1><p class="muted">Last updated: 2026-12-10</p></section>
+<section class="prose">
+<p>Atreus stores as little as it can about people, keeps it for a set time, and deletes all of it when you ask. The command <code>/privacy</code> shows you the same summary and has the button to delete your data.</p>
+<h2>What Atreus stores</h2>
+<table>
+<thead><tr><th>Data</th><th>Kept</th></tr></thead>
+<tbody>
+<tr><td>Your Discord user ID, your chosen language, and your choices in <code>/privacy</code> (head-to-head comparisons, off by default)</td><td>Until you delete your data</td></tr>
+<tr><td>Riot accounts you link: PUUID, region and Riot ID</td><td>Until you unlink them or delete your data</td></tr>
+<tr><td>An open <code>/link</code> challenge</td><td>20 minutes</td></tr>
+<tr><td>Server settings: language, default region, alert channels, rank roles, who set them up</td><td>While the server uses Atreus, or until turned off</td></tr>
+<tr><td>Players a server follows with <code>/track</code>: Riot ID, region, rank history (LP) and their ranked games' statistics (champion, role, result, KDA, CS, gold, damage, vision)</td><td>LP history 400 days, games 365 days; until no channel follows the player, or the player deletes their data</td></tr>
+<tr><td>Champion statistics: ranked games Atreus reads to compute tier lists and builds (champions, roles, results, items, runes, skills, with no Riot IDs), and the list of ladder players it reads them from (PUUID, region, tier)</td><td>Games while their patch is one of the two newest; the ladder list while statistics are collected</td></tr>
+<tr><td>Riot API answers (public game data), cached</td><td>One day at most</td></tr>
+<tr><td>Database backups, which contain the above</td><td>14 days</td></tr>
+</tbody>
+</table>
+<p>Atreus never asks for passwords, does not read messages and does not store Discord profile data.</p>
+<h2>Where it comes from</h2>
+<p>Game data comes from Riot Games' official API. Discord data is what Discord sends with each command: your user ID, the server and channel, and your language.</p>
+<h2>Deleting your data</h2>
+<p>Run <code>/privacy</code>, press <strong>Delete my data</strong> and confirm. Atreus deletes, at once, your linked accounts with their rank history, game statistics and tracking, and your settings. Alert channels you set up in a server stay for that server, without your ID. Backups that already hold your data expire within 14 days.</p>
+<h2>Sharing</h2>
+<p>Atreus does not sell or share your data. What it shows in a server, it shows only to that server.</p>
+<h2>Contact</h2>
+<p>Questions or requests: open an issue on <a href="https://github.com/FabrizioCoder/Atreus/issues">GitHub</a>. Security problems: follow <a href="https://github.com/FabrizioCoder/Atreus/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</section>
+</main>
+<footer>
+  <p><a href="https://github.com/FabrizioCoder/Atreus">Source on GitHub</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
+  <p class="legal">Atreus isn&#x27;t endorsed by Riot Games and doesn&#x27;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+</footer>
+</body>
+</html>

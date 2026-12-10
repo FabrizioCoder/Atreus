@@ -128,12 +128,9 @@ fn (a &App) scout_player(p riot.Platform, typed string, count int) ScoutPlayer {
 			[]string{}
 		}
 	}
-	mut matches := []riot.Match{}
-	for mid in ids {
-		matches << rc.match_by_id(mid) or {
-			partial = true
-			continue
-		}
+	matches, lost := rc.matches_by_id(ids, matches_at_once)
+	if lost > 0 {
+		partial = true
 	}
 	return ScoutPlayer{
 		typed:   typed

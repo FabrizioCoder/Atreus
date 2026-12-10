@@ -1,5 +1,7 @@
 module riot
 
+import sync
+
 // One method per endpoint Atreus uses (#16). Account and match endpoints go to the regional
 // host, the rest to the platform host.
 
@@ -119,6 +121,41 @@ pub fn platform_of_match(id string) !Platform {
 pub fn (mut c Client) match_by_id(id string) !Match {
 	r := platform_of_match(id)!.region()
 	return get[Match](mut c, r.host(), '${r}', ep_match, '/lol/match/v5/matches/${esc(id)}')
+}
+
+// MatchBatch collects what the threads of matches_by_id read, by position.
+@[heap]
+struct MatchBatch {
+mut:
+	mu  &sync.Mutex = sync.new_mutex()
+	got map[int]Match
+}
+
+// matches_by_id reads several matches, `at_once` at a time (#63): the twenty games of a
+// /profile cost the time of four calls instead of twenty. The answer keeps the order of `ids`
+// and leaves out the matches that could not be read; `failed` counts them.
+pub fn (mut c Client) matches_by_id(ids []string, at_once int) ([]Match, int) {
+	n := if at_once < 1 { 1 } else { at_once }
+	mut batch := &MatchBatch{}
+	mut threads := []thread{}
+	for w in 0 .. n {
+		threads << spawn fn [mut c, ids, n, w, mut batch] () {
+			for i := w; i < ids.len; i += n {
+				m := c.match_by_id(ids[i]) or { continue }
+				batch.mu.lock()
+				batch.got[i] = m
+				batch.mu.unlock()
+			}
+		}()
+	}
+	threads.wait()
+	mut out := []Match{cap: ids.len}
+	for i in 0 .. ids.len {
+		if m := batch.got[i] {
+			out << m
+		}
+	}
+	return out, ids.len - out.len
 }
 
 pub fn (mut c Client) timeline(id string) !Timeline {

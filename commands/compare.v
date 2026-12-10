@@ -74,10 +74,7 @@ fn (a &App) compare_player(mut rc riot.Client, args ProfileArgs, fresh bool) !Co
 		rc.forget_player(p, args.puuid, args.game_name, args.tag_line)
 	}
 	ids := rc.match_ids(p, args.puuid, count: compare_games, kind: 'ranked')!
-	mut matches := []riot.Match{}
-	for id in ids {
-		matches << rc.match_by_id(id) or { continue }
-	}
+	matches, _ := rc.matches_by_id(ids, matches_at_once)
 	entries := rc.league_entries(p, args.puuid)!
 	mut entry := ?riot.LeagueEntry(none)
 	for q in ['RANKED_FLEX_SR', 'RANKED_SOLO_5x5'] {

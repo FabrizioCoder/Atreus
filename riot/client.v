@@ -383,6 +383,14 @@ fn (c &Client) observe(region string, ep Endpoint, status int, start time.Time) 
 	m.since('riot_request_seconds', 'Riot response time', {
 		'method': ep.name
 	}, start)
+	// One trace line per call (#62), at debug level: LOG_LEVEL=debug turns them on.
+	c.log.debug('riot call', {
+		'region': json2.Any(region)
+		'method': json2.Any(ep.name)
+		'class':  json2.Any(c.class.str())
+		'status': json2.Any(status)
+		'ms':     json2.Any(time.since(start).milliseconds())
+	})
 }
 
 fn (c &Client) count_cache(ep Endpoint, result string) {

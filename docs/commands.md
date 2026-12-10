@@ -49,6 +49,12 @@ the shared store, so a user who switches shards does not get a fresh allowance. 
 down it lets the command run. Guards of our own deny with `commands.deny_key(key, args)` so the
 reason is translated.
 
+Before every command, `AbuseGuard` refuses blocked users and servers. It also caps each server
+at `GUILD_COMMANDS_PER_MINUTE` commands a minute, all members together. `COOLDOWN_SCALE`
+multiplies the uses of every per-user cooldown. These settings are in
+[configuration.md](configuration.md), and the reasons behind them in
+[security.md](security.md#threat-model).
+
 ## Accounts and regions
 
 Commands about a player take an optional `riot_id` and `region` (`commands.Region`) and call
@@ -267,7 +273,8 @@ that there are not enough games yet; matchups under 400 games are left out and c
 ([#58](https://github.com/FabrizioCoder/Atreus/issues/58)): the likely lane opponent with their
 rank and mastery, the matchup win rate, and suggested runes, spells and first items. Off by
 default, one DM per game, only data from before the game ([stats.md](stats.md#lane-check)).
-`/lanecheck enabled:False` turns it off.
+`/lanecheck enabled:False` turns it off. The command exists only with `LANE_CHECK=true`, which
+waits for Riot's audit ([riot-policy.md](riot-policy.md)).
 
 ## Leaderboard
 

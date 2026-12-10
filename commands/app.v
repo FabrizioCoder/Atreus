@@ -18,6 +18,12 @@ pub:
 	website   string
 	source    string = 'https://github.com/FabrizioCoder/Atreus'
 	deadlines Deadlines
+	// in_flight counts deferred commands still working; the bot drains it on shutdown (#61).
+	in_flight &InFlight = new_in_flight()
+	// limits are the cooldown scale, the per-server budget and the blocklists (#64).
+	limits Limits
+	// lane_check offers /lanecheck (LANE_CHECK); off until Riot audits it (docs/riot-policy.md).
+	lane_check bool
 pub mut:
 	log       &obs.Logger
 	metrics   &obs.Metrics

@@ -115,7 +115,8 @@ keystone or another secondary tree.
 
 Lane Check ([#58](https://github.com/FabrizioCoder/Atreus/issues/58)) sends a DM with the likely
 lane opponent and the matchup when a ranked game (Solo/Duo or Flex) of a user who turned it on
-starts.
+starts. It is off unless `LANE_CHECK=true`: the bot offers `/lanecheck` and the worker polls
+only then, which waits for Riot's audit ([riot-policy.md](riot-policy.md)).
 
 - **Opt-in.** `/lanecheck enabled:True` sets `users.lane_check`; it needs a linked account and
   follows the primary one. Deleting the user's data removes it with the user row.

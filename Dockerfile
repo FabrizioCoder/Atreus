@@ -23,7 +23,9 @@ ENV PATH=/opt/atreus-toolchain/v:$PATH \
 
 FROM toolchain AS build
 COPY . .
-RUN mkdir -p /out && v -prod -o /out/bot cmd/bot && v -prod -o /out/worker cmd/worker
+# migrate rolls a release's schema back by hand (docs/operations.md).
+RUN mkdir -p /out && v -prod -o /out/bot cmd/bot && v -prod -o /out/worker cmd/worker \
+	&& v -prod -o /out/migrate tools/migrate
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 libpq5 zlib1g \
@@ -31,7 +33,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 	&& useradd --system --uid 10001 --home /app atreus \
 	&& mkdir -p /data/static && chown atreus /data/static
 WORKDIR /app
-COPY --from=build /out/bot /out/worker /app/
+COPY --from=build /out/bot /out/worker /out/migrate /app/
 USER atreus
 # Data Dragon store (#20): mount one volume for the bot and the worker.
 ENV STATIC_DIR=/data/static

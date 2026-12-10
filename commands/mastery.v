@@ -241,10 +241,8 @@ fn (a &App) lastplayed_page(raw string, _ int, fresh bool, tr i18n.Translator) !
 	when := '${at.day} ${tr.t('month.short.${at.month}', {})} ${at.year}'
 	// The last game with the champion, among the recent games other commands also read.
 	ids := rc.match_ids(p, pa.puuid, count: lastplayed_games) or { []string{} }
-	mut games := []stats.Game{}
-	for id in ids {
-		games << stats.games_of(pa.puuid, [rc.match_by_id(id) or { continue }])
-	}
+	found, _ := rc.matches_by_id(ids, matches_at_once)
+	games := stats.games_of(pa.puuid, found)
 	with := games.filter(it.champion == args.champion)
 	mut card := render.LastPlayedCard{
 		...base

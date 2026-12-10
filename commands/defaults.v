@@ -3,6 +3,7 @@ module commands
 import i18n
 import input
 import json2
+import math
 import obs
 import time
 import veyfert
@@ -121,21 +122,114 @@ pub fn cooldown(app &App, uses int, per time.Duration) Cooldown {
 	}
 }
 
+// allowed is the uses per window after the operator's scale (Limits.scale), at least one.
+pub fn (c Cooldown) allowed() int {
+	n := int(math.round(f64(c.uses) * c.app.limits.scale))
+	return if n < 1 { 1 } else { n }
+}
+
 pub fn (mut c Cooldown) check(mut ctx veyfert.CommandContext) ! {
-	now := time.now().unix_milli()
-	window := c.per.milliseconds()
-	slot := now / window
-	key := 'atreus:cd:${ctx.path}:${ctx.author().id}:${slot}'
-	mut kv := c.app.kv
-	used := kv.incr(key, 1, c.per) or {
-		// A store outage must not lock everyone out of every command.
-		c.app.log.warn('cooldown store failed', obs.err_fields(err))
-		return
-	}
-	if used > c.uses {
-		left := (window - now % window + 999) / 1000
+	key := 'atreus:cd:${ctx.path}:${ctx.author().id}'
+	if left := window_full(c.app, key, c.allowed(), c.per) {
 		return deny_key('error.cooldown', {
 			'seconds': left.str()
 		})
+	}
+}
+
+// window_full counts one use of `key` in the current fixed window of `per` and returns the
+// seconds left in the window when that use is over `uses`; none while there is room. A store
+// outage lets the use through: it must not lock everyone out of every command.
+fn window_full(app &App, key string, uses int, per time.Duration) ?i64 {
+	now := time.now().unix_milli()
+	window := per.milliseconds()
+	slot := now / window
+	mut kv := app.kv
+	used := kv.incr('${key}:${slot}', 1, per) or {
+		app.log.warn('cooldown store failed', obs.err_fields(err))
+		return none
+	}
+	if used > uses {
+		return (window - now % window + 999) / 1000
+	}
+	return none
+}
+
+// Limits are the abuse controls an operator tunes without a release (#64); the bot reads them
+// from the environment (docs/configuration.md).
+pub struct Limits {
+pub:
+	// scale multiplies the uses of every per-user cooldown (COOLDOWN_SCALE): 2 allows twice as
+	// many, 0.5 half as many, and never fewer than one.
+	scale f64 = 1.0
+	// guild_per_minute caps the commands of one server per minute, all members and commands
+	// together (GUILD_COMMANDS_PER_MINUTE); 0 turns the cap off.
+	guild_per_minute int = 120
+	// blocked_users and blocked_guilds are refused every command (BLOCKED_USER_IDS,
+	// BLOCKED_GUILD_IDS): Discord IDs, for spam or abuse that cooldowns do not stop.
+	blocked_users  []string
+	blocked_guilds []string
+}
+
+// parse_limits reads Limits from the environment's text: `scale` a positive number ('' is 1),
+// `users` and `guilds` comma-separated Discord IDs.
+pub fn parse_limits(scale string, guild_per_minute int, users string, guilds string) !Limits {
+	mut sc := 1.0
+	if scale.trim_space() != '' {
+		sc = scale.trim_space().f64()
+		if sc <= 0 || sc > 100 {
+			return error('COOLDOWN_SCALE must be a number above 0 and at most 100, not `${scale}`')
+		}
+	}
+	if guild_per_minute < 0 {
+		return error('GUILD_COMMANDS_PER_MINUTE must be 0 (off) or more')
+	}
+	return Limits{
+		scale:            sc
+		guild_per_minute: guild_per_minute
+		blocked_users:    id_list('BLOCKED_USER_IDS', users)!
+		blocked_guilds:   id_list('BLOCKED_GUILD_IDS', guilds)!
+	}
+}
+
+fn id_list(name string, text string) ![]string {
+	mut out := []string{}
+	for part in text.split(',') {
+		id := part.trim_space()
+		if id == '' {
+			continue
+		}
+		if !id.bytes().all(it.is_digit()) {
+			return error('${name}: `${id}` is not a Discord ID')
+		}
+		out << id
+	}
+	return out
+}
+
+// AbuseGuard runs before every command (#64): a blocked user or server is refused, and a
+// server past its budget for the minute waits like a user past a cooldown.
+pub struct AbuseGuard {
+	app &App
+}
+
+pub fn (mut g AbuseGuard) check(mut ctx veyfert.CommandContext) ! {
+	l := g.app.limits
+	info := info_of(ctx)
+	guild := info.guild_id or { '' }
+	if info.user_id in l.blocked_users || (guild != '' && guild in l.blocked_guilds) {
+		g.app.log.info('blocked command', {
+			'command': json2.Any(ctx.path)
+			'user':    json2.Any(info.user_id)
+			'guild':   json2.Any(guild)
+		})
+		return deny_key('error.blocked', {})
+	}
+	if guild != '' && l.guild_per_minute > 0 {
+		if left := window_full(g.app, 'atreus:gcd:${guild}', l.guild_per_minute, time.minute) {
+			return deny_key('error.guild_busy', {
+				'seconds': left.str()
+			})
+		}
 	}
 }

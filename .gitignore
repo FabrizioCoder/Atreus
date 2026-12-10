@@ -30,3 +30,6 @@ Thumbs.db
 # Pinned toolchain (tools/bootstrap.sh)
 /.toolchain/
 .veyfert/
+
+# Database dumps (tools/backup.sh)
+/backups/

@@ -1,0 +1,91 @@
+# Development stack (#61): PostgreSQL, Redis, the bot and the worker, built from the Dockerfile.
+#   cp .env.example .env            # fill DISCORD_TOKEN, RIOT_API_KEY, DISCORD_TEST_GUILD_ID
+#   docker compose up --build       # the whole stack; Ctrl-C stops it gracefully
+#   docker compose up -d postgres redis   # only the databases, to run `v run cmd/bot` on the host
+#   docker compose --profile observability up -d   # adds Prometheus and Grafana (docs/operations.md)
+# PostgreSQL and Redis listen on 127.0.0.1 only. Production runs without published ports
+# (deploy/compose.production.yaml).
+name: atreus-dev
+
+x-atreus: &atreus
+  build: .
+  image: atreus:dev
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - static:/data/static
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+  # The bot drains running commands for up to 25 s and the worker its jobs for up to 30 s after
+  # SIGTERM; the default 10 s would cut them off.
+  stop_grace_period: 45s
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: atreus
+      POSTGRES_PASSWORD: atreus
+      POSTGRES_DB: atreus
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atreus -d atreus"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  bot:
+    <<: *atreus
+    command: ["/app/bot"]
+    environment:
+      DATABASE_URL: postgres://atreus:atreus@postgres:5432/atreus?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      # Reachable inside the stack network only, so Prometheus can scrape it; not published.
+      HEALTH_ADDR: 0.0.0.0:9100
+
+  worker:
+    <<: *atreus
+    command: ["/app/worker"]
+    environment:
+      DATABASE_URL: postgres://atreus:atreus@postgres:5432/atreus?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      HEALTH_ADDR: 0.0.0.0:9101
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: [observability]
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  pg:
+  static:
