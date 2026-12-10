@@ -1,6 +1,7 @@
 module store
 
 import os
+import sync
 import time
 
 // The PostgreSQL tests need ATREUS_TEST_DATABASE_URL (CI has a service container). They migrate
@@ -408,4 +409,108 @@ fn test_pg_feeds() ! {
 	mut g := new_pg_guilds(p)
 	g.forget(1)!
 	assert f.feeds(1)!.len == 0 && f.post_of(1, feed_status, 'incident-5')!.message_id == 0
+}
+
+// The job queue (#59): keys, leases, lost leases, retries and dead letters.
+fn jobs_contract(mut j Jobs) ! {
+	assert j.enqueue(kind: 'a', key: 'a-1', payload: '{"n":1}')!
+	assert !j.enqueue(kind: 'a', key: 'a-1')!, 'the key is taken'
+	assert j.enqueue(kind: 'b')!
+	assert j.enqueue(kind: 'later', run_at: time.now().add(time.hour))!
+	first, ok := j.claim('w1', ['a'], 300 * time.millisecond)!
+	assert ok && first.kind == 'a' && first.key == 'a-1' && first.attempts == 1
+	assert first.payload.contains('"n"')
+	_, busy := j.claim('w2', ['a'], 300 * time.millisecond)!
+	assert !busy, 'leased to w1'
+	assert !j.complete(first.id, 'w2')!, 'not w2s job'
+	assert j.extend(first.id, 'w1', 300 * time.millisecond)!
+	// w1 dies: its lease runs out and w2 takes the job again.
+	time.sleep(450 * time.millisecond)
+	again, ok2 := j.claim('w2', ['a'], time.minute)!
+	assert ok2 && again.id == first.id && again.attempts == 2
+	assert !j.complete(first.id, 'w1')!, 'w1 lost the lease'
+	assert !j.extend(first.id, 'w1', time.minute)!
+	assert j.complete(first.id, 'w2')!
+	assert j.pending('a')! == 0
+	_, none_due := j.claim('w1', ['later'], time.minute)!
+	assert !none_due, 'not due yet'
+	b, okb := j.claim('w1', ['a', 'b'], time.minute)!
+	assert okb && b.kind == 'b'
+	assert j.complete(b.id, 'w1')!
+	// Failures retry, then the job is a dead letter.
+	assert j.enqueue(kind: 'f', max_attempts: 2)!
+	f1, _ := j.claim('w1', ['f'], time.minute)!
+	assert !j.fail(f1.id, 'w1', 'boom 1', 0)!
+	f2, okf := j.claim('w1', ['f'], time.minute)!
+	assert okf && f2.attempts == 2
+	assert j.fail(f2.id, 'w1', 'boom 2', 0)!
+	_, gone := j.claim('w1', ['f'], time.minute)!
+	assert !gone
+	// A worker that dies on the last attempt leaves a dead letter too.
+	assert j.enqueue(kind: 'z', max_attempts: 1)!
+	_, okz := j.claim('w1', ['z'], 100 * time.millisecond)!
+	assert okz
+	time.sleep(250 * time.millisecond)
+	_, zz := j.claim('w2', ['z'], time.minute)!
+	assert !zz
+	dead := j.dead(10)!
+	assert dead.len == 2, dead.str()
+	assert dead.any(it.kind == 'f' && it.last_error == 'boom 2' && it.attempts == 2)
+	assert dead.any(it.kind == 'z' && it.last_error == 'lease expired')
+	assert j.pending('f')! == 0 && j.pending('later')! == 1
+}
+
+fn test_memory_jobs() ! {
+	mut j := new_memory_jobs()
+	jobs_contract(mut j)!
+}
+
+fn test_pg_jobs() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut j := new_pg_jobs(p)
+	jobs_contract(mut j)!
+}
+
+// Four workers on their own connections drain 40 jobs: every job is claimed exactly once.
+fn test_pg_jobs_skip_locked() ! {
+	mut p := fresh_db() or { return }
+	defer {
+		p.close()
+	}
+	mut q := new_pg_jobs(p)
+	for i in 0 .. 40 {
+		q.enqueue(kind: 'n', key: 'n-${i}')!
+	}
+	mut seen := &[]i64{}
+	mut mu := sync.new_mutex()
+	mut wg := sync.new_waitgroup()
+	for w in 0 .. 4 {
+		wg.add(1)
+		spawn fn [w, mut seen, mut mu, mut wg] () {
+			mut conn := pg_for_tests() or { panic('no db') }
+			mut mine := new_pg_jobs(conn)
+			for {
+				job, ok := mine.claim('w${w}', ['n'], time.minute) or { panic(err) }
+				if !ok {
+					break
+				}
+				mu.lock()
+				seen << job.id
+				mu.unlock()
+				mine.complete(job.id, 'w${w}') or { panic(err) }
+			}
+			conn.close()
+			wg.done()
+		}()
+	}
+	wg.wait()
+	assert seen.len == 40
+	mut unique := map[i64]bool{}
+	for id in seen {
+		unique[*id] = true
+	}
+	assert unique.len == 40, 'no job ran twice'
 }

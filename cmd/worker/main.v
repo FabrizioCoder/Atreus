@@ -4,8 +4,10 @@ module main
 
 import commands
 import config
+import jobs
 import json2
 import obs
+import os
 import render
 import riot
 import staticdata
@@ -83,7 +85,28 @@ fn run() ! {
 	spawn poster.keep_posting(time.second * config.int_or('FEEDS_EVERY_SECONDS', 120)!,
 		stop_feeds)
 
+	// The job queue (#59): handlers come from tracking (#42) and the scheduled work after it.
+	mut runner := jobs.new_runner(store.new_pg_jobs(db), jobs.RunnerOptions{
+		worker:  '${os.hostname() or { 'worker' }}-${os.getpid()}'
+		log:     log
+		metrics: metrics
+	})
+	stop_jobs := chan bool{}
+	jobs_done := chan bool{cap: 1}
+	spawn fn [mut runner, stop_jobs, jobs_done] () {
+		runner.keep_running(2 * time.second, stop_jobs)
+		jobs_done <- true
+	}()
+
 	reason := obs.wait_shutdown()
+	// A job in progress finishes first; past 30 s its lease runs out and another worker takes it.
+	stop_jobs.close()
+	select {
+		_ := <-jobs_done {
+		}
+		30 * time.second {
+		}
+	}
 	stop_sync.close()
 	stop_retention.close()
 	stop_feeds.close()
