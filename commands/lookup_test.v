@@ -688,3 +688,89 @@ fn test_live_helpers() {
 	assert got[1] == 'Puño Ciego lleva 4 victorias seguidas', got[1]
 	assert live_insights([live_line(1, [true], [])], StaticLook{}, es).len == 0
 }
+
+fn cmp_args(s LookupSetup) string {
+	nine := 'fake-puuid-009-' + 'x'.repeat(60)
+	return json2.encode(CompareArgs{
+		a: ProfileArgs{
+			platform:  'kr'
+			game_name: s.name
+			tag_line:  s.tag
+			puuid:     s.puuid
+		}
+		b: ProfileArgs{
+			platform:  'kr'
+			game_name: 'Player 9'
+			tag_line:  'FAKE'
+			puuid:     nine
+		}
+	})
+}
+
+// /compare without someone to compare with answers at once, privately.
+fn test_compare_needs_another_player() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	first := s.bot.handle_http(testing.command_interaction('compare', '[]', user_id: '7'),
+		2 * time.second).body
+	assert first.contains('Who to compare with'), first
+	assert first.contains('"flags":64'), first
+}
+
+// Both pages render from the two players' ranked games. The fixtures' Player 1 and Player 9
+// were in two games: together once (a win), against each other once (Player 9 won).
+fn test_compare_pages_and_head_to_head_consent() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	en := i18n.new(i18n.english)
+	f := s.app.pagers['compare'] or { return error('compare is not paged') }
+	args := cmp_args(s)
+	off := f(args, 0, false, en)!
+	assert off.image.width == 1200 && off.image.height == 675
+	assert off.labels == ['Stats', 'Champions']
+	assert off.summary.contains('50% (2 games)') && off.summary.contains('100% (2 games)'), off.summary
+	champions := f(args, 1, false, en)!
+	assert champions.image.height == 675
+	// Consent: both linked, and both must agree.
+	nine := 'fake-puuid-009-' + 'x'.repeat(60)
+	assert !s.app.h2h_allowed(s.puuid, nine)
+	mut accounts := s.app.accounts
+	for user, puuid in {
+		u64(1): s.puuid
+		u64(9): nine
+	} {
+		accounts.link(store.LinkedAccount{
+			discord_id: user
+			puuid:      puuid
+			platform:   'kr'
+			game_name:  'P'
+			tag_line:   'FAKE'
+		})!
+	}
+	accounts.set_head_to_head(1, true)!
+	assert !s.app.h2h_allowed(s.puuid, nine), 'one of the two agreed'
+	accounts.set_head_to_head(9, true)!
+	assert s.app.h2h_allowed(s.puuid, nine)
+	on := f(args, 0, false, en)!
+	assert on.image.png != off.image.png, 'the panel shows the record now'
+	// The record itself, from the same games.
+	mut rc := s.app.riot_client()!
+	x := s.app.compare_player(mut rc, ProfileArgs{ platform: 'kr', puuid: s.puuid }, false)!
+	y := s.app.compare_player(mut rc, ProfileArgs{ platform: 'kr', puuid: nine }, false)!
+	h := stats.head_to_head(stats.meetings(x.games, y.games))
+	assert h.a_wins == 0 && h.b_wins == 1
+	assert h.together.wins == 1 && h.together.losses == 0
+}
+
+fn test_compare_bars() {
+	wr := compare_stat('Win rate', 0.54, 0.61, '54%', '61%', true)
+	assert wr.lead == 1 && wr.fill_a == 0.54 && wr.fill_b == 0.61
+	kda := compare_stat('KDA', 4.2, 2.1, '4.2', '2.1', false)
+	assert kda.lead == 0 && kda.fill_a == 0.85 && kda.fill_b == 0.425
+	tie := compare_stat('CS', 0, 0, '0', '0', false)
+	assert tie.lead == -1 && tie.fill_a == 0
+}

@@ -22,6 +22,9 @@ pub:
 	placement     int   // Arena: 1 to 8; 0 elsewhere
 	partner       int   // Arena: the duo partner's champion; 0 elsewhere
 	seconds       i64
+	team          int // 100 blue, 200 red; Arena: the subteam
+	vision        int // vision score
+	damage        int // damage dealt to champions
 }
 
 // arena_queues are the queue IDs of Arena.
@@ -73,6 +76,13 @@ pub fn games_of(puuid string, matches []riot.Match) []Game {
 				placement:     p.placement
 				partner:       partner
 				seconds:       m.info.game_duration
+				team:          if p.player_subteam_id != 0 {
+					p.player_subteam_id
+				} else {
+					p.team_id
+				}
+				vision:        p.vision_score
+				damage:        p.total_damage_dealt_to_champions
 			}
 			break
 		}

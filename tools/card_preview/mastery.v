@@ -59,6 +59,36 @@ fn lookup_cards(r &render.Renderer, out string, locale string) {
 		write(out, 'lastplayed-${name}-${locale}.png', lp.image)
 		println('  ${lp.summary}')
 	}
+	// /compare (#39): Player 1 and Player 9 met twice in the fixtures, once on each side. First
+	// without consent (the panel says so), then with both linked and agreeing.
+	compare := app.pagers['compare'] or { return }
+	nine := 'fake-puuid-009-' + 'x'.repeat(60)
+	pair := '{"a":${player},"b":{"platform":"kr","game_name":"Player 9","tag_line":"FAKE","puuid":"${nine}"}}'
+	for page in 0 .. 2 {
+		cp := compare(pair, page, false, tr) or { panic(err) }
+		write(out, 'compare-off-${page + 1}-${locale}.png', cp.image)
+		if page == 0 {
+			println('  ${cp.summary}')
+		}
+	}
+	mut accounts := app.accounts
+	for user, puuid in {
+		u64(1): 'fake-puuid-001-' + 'x'.repeat(60)
+		u64(9): nine
+	} {
+		accounts.link(store.LinkedAccount{
+			discord_id: user
+			puuid:      puuid
+			platform:   'kr'
+			game_name:  'Player'
+			tag_line:   'FAKE'
+		}) or { panic(err) }
+		accounts.set_head_to_head(user, true) or { panic(err) }
+	}
+	for page in 0 .. 2 {
+		cp := compare(pair, page, false, tr) or { panic(err) }
+		write(out, 'compare-on-${page + 1}-${locale}.png', cp.image)
+	}
 	// /live (#33): a ranked Solo/Duo game (hand-made fixture) and an ARAM Mayhem one (recorded).
 	live := app.pagers['live'] or { return }
 	for name, puuid in {

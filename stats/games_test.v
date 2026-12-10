@@ -150,3 +150,40 @@ fn test_lp_deltas_and_sessions() {
 	assert session_games(games[..4], 30 * time.minute).map(it.match_id) == ['d']
 	assert session_games([]Game{}, time.hour).len == 0
 }
+
+fn cmp_game(id string, team int, win bool, position string) Game {
+	return Game{
+		match_id: id
+		team:     team
+		win:      win
+		position: position
+		kills:    5
+		deaths:   2
+		assists:  3
+		cs:       150
+		vision:   20
+		damage:   15000
+		minutes:  25
+		ended:    time.unix(1_800_000_000 + id.len)
+	}
+}
+
+fn test_compare_totals_and_meetings() {
+	a := [cmp_game('m1', 100, true, 'MIDDLE'), cmp_game('m22', 100, false, 'MIDDLE'),
+		cmp_game('m333', 200, true, 'TOP'), cmp_game('m4444', 100, true, '')]
+	b := [cmp_game('m1', 200, false, 'JUNGLE'), cmp_game('m22', 100, false, 'JUNGLE'),
+		cmp_game('m333', 100, false, 'JUNGLE'), cmp_game('x', 100, true, 'JUNGLE')]
+	t := totals(a)
+	assert t.games == 4 && t.wins == 3 && t.winrate() == 0.75
+	assert t.kda() == 4.0
+	assert t.per_min(t.cs) == 6.0 && t.per_min(t.damage) == 600.0
+	ms := meetings(a, b)
+	assert ms.len == 3
+	assert ms[0].a.match_id == 'm333', 'newest first'
+	h := head_to_head(ms)
+	assert h.a_wins == 2 && h.b_wins == 0
+	assert h.together.wins == 0 && h.together.losses == 1
+	shares := role_shares(a)
+	assert shares['MIDDLE'] == 0.5 && shares['TOP'] == 0.25 && shares[''] == 0.25
+	assert role_shares([]Game{}).len == 0
+}

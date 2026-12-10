@@ -161,6 +161,16 @@ pub fn (mut p PgAccounts) locale(discord_id u64) !string {
 	return if rows.len > 0 { col(rows[0], 0) } else { '' }
 }
 
+pub fn (mut p PgAccounts) set_head_to_head(discord_id u64, on bool) ! {
+	p.db.exec('INSERT INTO users (discord_id, head_to_head) VALUES ($1, $2) ON CONFLICT (discord_id) DO UPDATE SET head_to_head = EXCLUDED.head_to_head',
+		discord_id.str(), on.str())!
+}
+
+pub fn (mut p PgAccounts) head_to_head(discord_id u64) !bool {
+	rows := p.db.query('SELECT head_to_head FROM users WHERE discord_id = $1', discord_id.str())!
+	return rows.len > 0 && col(rows[0], 0) in ['t', 'true']
+}
+
 pub fn (mut p PgAccounts) forget(discord_id u64) !int {
 	mut out := &TxOut{}
 	p.db.tx(fn [discord_id, mut out] (mut t PgTx) ! {

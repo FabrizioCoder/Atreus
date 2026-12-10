@@ -35,11 +35,15 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(tables[0], 0).int() == 12
-	// Down one step removes the last migration's tables only, then the rest.
+	// Down one step removes the last migration only (a column), two steps the feed tables too,
+	// then the rest.
+	assert migrate_down(mut p, 1)! == 1
+	h2h := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'head_to_head'")!
+	assert col(h2h[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(left[0], 0).int() == 10
-	assert migrate_down(mut p, migrations.len)! == migrations.len - 1
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 2
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
 	assert migrate_up(mut p)! == migrations.len
@@ -136,6 +140,14 @@ fn accounts_contract(mut a Accounts) ! {
 	a.set_locale(1, 'es')!
 	assert a.locale(1)! == 'es'
 	assert a.locale(42)! == ''
+	// Head-to-head consent: off until turned on, and it does not touch the language.
+	assert !a.head_to_head(1)!
+	a.set_head_to_head(1, true)!
+	assert a.head_to_head(1)! && a.locale(1)! == 'es'
+	assert !a.head_to_head(42)!
+	a.set_head_to_head(7, true)!
+	a.set_head_to_head(7, false)!
+	assert !a.head_to_head(7)!
 	// Forgetting removes everything.
 	a.open_challenge(Challenge{
 		discord_id: 1
@@ -148,6 +160,7 @@ fn accounts_contract(mut a Accounts) ! {
 	_, after := a.challenge(1)!
 	assert !after
 	assert a.locale(1)! == ''
+	assert !a.head_to_head(1)!, 'forgetting clears the consent'
 	// The freed PUUID can be linked by someone else.
 	a.link(acct(2, 'p1'))!
 }

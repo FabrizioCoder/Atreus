@@ -8,7 +8,7 @@ users the same summary.
 
 | Data | Where | Kept |
 |---|---|---|
-| Discord user ID and chosen language (`/language`) | `users` | Until the user deletes it |
+| Discord user ID, chosen language (`/language`) and head-to-head consent for `/compare` (`/privacy`, off by default) | `users` | Until the user deletes it |
 | Linked Riot accounts: PUUID, region, Riot ID, primary flag | `riot_accounts` | Until `/unlink` or deletion |
 | Open `/link` challenge | `link_challenges` | 5 minutes; the retention job removes expired ones |
 | Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |

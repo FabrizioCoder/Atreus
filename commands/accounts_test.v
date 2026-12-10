@@ -281,6 +281,25 @@ fn test_alerts_set_change_and_turn_off() ! {
 	assert feeds.feeds_of(store.feed_status)!.len == 0
 }
 
+// /privacy turns head-to-head in /compare on and off (#39); only its owner can.
+fn test_privacy_head_to_head_toggle() ! {
+	app := at_app()
+	at_link(app, 7, 'p-main', 'la1', 'Main')
+	mut accounts := app.accounts
+	mut api := testing.new_transport()
+	mut bot := at_bot(app, api)
+	shown := at_ask(mut bot, testing.command_interaction('privacy', '[]'))
+	assert shown.contains('pv:h1:7') && shown.contains('off'), shown
+	other := at_ask(mut bot, testing.component_interaction('pv:h1:7', [], user_id: '8'))
+	assert other.contains('belong to whoever ran the command')
+	assert !accounts.head_to_head(7)!
+	on := at_ask(mut bot, testing.component_interaction('pv:h1:7', []))
+	assert on.contains('pv:h0:7') && on.contains('on.'), on
+	assert accounts.head_to_head(7)!
+	at_ask(mut bot, testing.component_interaction('pv:h0:7', []))
+	assert !accounts.head_to_head(7)!
+}
+
 // Deleting removes every account, the language and the cached locale (#28).
 fn test_privacy_deletes_everything_after_confirming() ! {
 	app := at_app()

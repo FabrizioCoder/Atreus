@@ -83,6 +83,7 @@ page again from them.
 | `/history` | 3 pages of 7 | last 21 match IDs and the matches, filtered by queue |
 | `/match` | Summary, Scoreboard, Timeline (Arena: no timeline; remake: summary only) | match IDs, the match, its timeline |
 | `/mastery` | one: top 10 champions, the bar is progress to the next level (#34) | all champion masteries, mastery score |
+| `/compare` | Stats, Champions (#39) | for each player: the last 20 ranked match IDs and the matches, league entries; head-to-head only between two linked players who both turned it on in `/privacy` |
 | `/live` | Teams, Runes and bans (#33) | the live game, then each player's league entries (at most 10, Summoner's Rift only); win rates, form and the insight line only from matches already cached |
 | `/lastplayed` | one: when a champion was last played, and the last game with it (#34) | the champion's mastery (404 is "never played"), last 20 match IDs and the matches |
 
