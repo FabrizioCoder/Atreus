@@ -4,6 +4,7 @@
 // by-puuid/<puuid>`. It can also fail, slow down and rate limit on request, and it counts calls.
 module fake
 
+import compress.gzip
 import net
 import net.urllib
 import os
@@ -158,7 +159,9 @@ fn (mut s Server) handle(mut conn net.TcpConn) {
 	conn.set_read_timeout(5 * time.second)
 	mut buf := []u8{len: 8192}
 	n := conn.read(mut buf) or { return }
-	line := buf[..n].bytestr().all_before('\r\n')
+	request := buf[..n].bytestr()
+	line := request.all_before('\r\n')
+	gzipped := request.to_lower().contains('accept-encoding: gzip')
 	parts := line.split(' ')
 	if parts.len < 2 {
 		return
@@ -202,11 +205,11 @@ fn (mut s Server) handle(mut conn net.TcpConn) {
 		} else {
 			'{"status":{"message":"fake fault","status_code":${f.status}}}'
 		}
-		write(mut conn, f.status, h, body)
+		write(mut conn, f.status, h, body, gzipped)
 		return
 	}
 	status, body := s.answer(target)
-	write(mut conn, status, extra, body)
+	write(mut conn, status, extra, body, gzipped)
 }
 
 // answer finds the fixture for a request. Query parameters are ignored, except `count` and
@@ -232,8 +235,17 @@ fn (s &Server) answer(target string) (int, string) {
 	return 200, body
 }
 
-fn write(mut conn net.TcpConn, status int, headers map[string]string, body string) {
-	mut h := 'HTTP/1.1 ${status} X\r\nContent-Type: application/json;charset=utf-8\r\nContent-Length: ${body.len}\r\nConnection: close\r\n'
+// write answers like Riot: compressed when the request accepts gzip.
+fn write(mut conn net.TcpConn, status int, headers map[string]string, text string, gzipped bool) {
+	mut body := text
+	mut encoding := ''
+	if gzipped {
+		if packed := gzip.compress(text.bytes()) {
+			body = packed.bytestr()
+			encoding = 'Content-Encoding: gzip\r\n'
+		}
+	}
+	mut h := 'HTTP/1.1 ${status} X\r\nContent-Type: application/json;charset=utf-8\r\n${encoding}Content-Length: ${body.len}\r\nConnection: close\r\n'
 	for k, v in headers {
 		h += '${k}: ${v}\r\n'
 	}

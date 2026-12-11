@@ -358,3 +358,17 @@ fn test_matches_by_id_in_parallel() ! {
 	none_read, none_failed := c.matches_by_id([], 4)
 	assert none_read.len == 0 && none_failed == 0
 }
+
+// Riot compresses when asked, which cuts a timeline to about a tenth; the body arrives decoded.
+fn test_answers_are_asked_for_compressed() ! {
+	mut s := setup(opts())
+	defer {
+		s.server.close()
+	}
+	mut t := HttpTransport{}
+	base := s.server.base_url()
+	resp := t.get(base('kr.api.riotgames.com') + '/lol/platform/v3/champion-rotations', {}, 5 * time.second)!
+	assert resp.status == 200
+	assert resp.headers['content-encoding'] == 'gzip'
+	assert resp.body.starts_with('{'), resp.body#[..40]
+}

@@ -105,6 +105,20 @@ fn test_pick_patch_and_role() {
 	if _ := pick_patch(totals, 7) {
 		assert false
 	}
+	// A patch under min_patch_matches is never read next to one over it.
+	assert patches_to_read(totals, 0).map(it.patch) == ['16.23']
+	assert patches_to_read(totals, 5).map(it.patch) == ['16.24']
+	assert patches_to_read(totals, 7).len == 0
+	assert patches_to_read([
+		store.StatTotal{
+			patch:   '16.24'
+			matches: min_patch_matches
+		},
+		store.StatTotal{
+			patch:   '16.23'
+			matches: 90_000
+		},
+	], 0).map(it.patch) == ['16.24', '16.23']
 	assert (played_role(champs(), 1) or { '' }) == 'TOP'
 	assert (played_role(champs(), 11) or { '' }) == 'MIDDLE'
 	assert (played_role(champs(), 99) or { 'none' }) == 'none'
