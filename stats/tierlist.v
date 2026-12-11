@@ -12,6 +12,7 @@ pub const min_champion_games = 1000
 pub const min_pair_games = 400
 pub const min_choice_games = 200
 pub const min_patch_matches = 5000 // a newer patch is read once it has this many matches
+pub const min_ranked_champions = 10 // a role's list is read from a patch that ranks this many
 pub const tier_names = ['S+', 'S', 'A', 'B']
 pub const stat_roles = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 
@@ -46,6 +47,20 @@ pub fn pick_patch(totals []store.StatTotal, bracket int) ?store.StatTotal {
 		}
 	}
 	return best
+}
+
+// patches_to_read are the patches the commands try for a bracket, in order: pick_patch's, then
+// the older ones with `min_patch_matches` matches. A new patch has enough matches days before
+// each champion and matchup has enough games; until then the older patch answers for them.
+pub fn patches_to_read(totals []store.StatTotal, bracket int) []store.StatTotal {
+	first := pick_patch(totals, bracket) or { return [] }
+	mut out := [first]
+	for t in totals {
+		if t.bracket == bracket && t.patch != first.patch && t.matches >= min_patch_matches {
+			out << t
+		}
+	}
+	return out
 }
 
 // Ranked is a champion in a role with enough games, and its place in the tier list.

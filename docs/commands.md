@@ -249,7 +249,8 @@ mid, adc (bot), support (sup, soporte); fill or none means any.
 aggregates ([#56](https://github.com/FabrizioCoder/Atreus/issues/56),
 [#57](https://github.com/FabrizioCoder/Atreus/issues/57), [stats.md](stats.md)): no Riot calls.
 Every card shows the patch, the bracket (`ranks`: every rank, Emerald and above, Master and
-above) and the sample size.
+above) and the sample size. Right after a patch the previous one may answer, and the card says
+so ([which patch is read](stats.md#which-patch-is-read)).
 
 - **`/tierlist`:** one page per role (the role option picks the first), champions in S+, S, A
   and B with their win rates; the footer counts the champions under the minimum.
