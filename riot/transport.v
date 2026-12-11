@@ -25,6 +25,8 @@ pub fn (mut t HttpTransport) get(url string, headers map[string]string, timeout 
 	for k, v in headers {
 		h.add_custom(k, v)!
 	}
+	// Matches and timelines shrink about ten times; net.http decodes the answer.
+	h.add(.accept_encoding, 'gzip')
 	resp := http.fetch(
 		url:          url
 		method:       .get

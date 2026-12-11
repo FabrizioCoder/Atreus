@@ -1136,6 +1136,7 @@
 	"stats.minimum_champion": "minimum {n} per champion",
 	"stats.minimum_pair": "Only matchups with at least {n} games are shown",
 	"stats.sample_label": "Sample",
+	"stats.older_patch": "{patch} has too few games yet",
 	"stats.empty": "Not enough games yet",
 	"stats.pick": "Pick {pct}",
 	"stats.no_games": "No games of {champion} were recorded in this patch yet.",
