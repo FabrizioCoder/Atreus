@@ -95,18 +95,7 @@ pub fn (a &App) deferred(mut ctx veyfert.CommandContext, name string, ephemeral 
 		return err
 	}
 	results := chan Outcome{cap: 1}
-	spawn fn [work, tr, results] () {
-		res := work(tr) or {
-			results <- Outcome{
-				err: err
-			}
-			return
-		}
-		results <- Outcome{
-			reply: res
-			ok:    true
-		}
-	}()
+	spawn run_work(work, tr, results)
 	mut notified := false
 	mut deadline := a.deadlines.soft
 	for {
@@ -137,6 +126,21 @@ pub fn (a &App) deferred(mut ctx veyfert.CommandContext, name string, ephemeral 
 				return
 			}
 		}
+	}
+}
+
+// run_work is a function and not a closure because V never frees what a closure captures: the
+// channel holds the reply with its image.
+fn run_work(work Work, tr i18n.Translator, results chan Outcome) {
+	res := work(tr) or {
+		results <- Outcome{
+			err: err
+		}
+		return
+	}
+	results <- Outcome{
+		reply: res
+		ok:    true
 	}
 }
 

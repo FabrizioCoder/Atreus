@@ -291,41 +291,61 @@ fn team_color(team int) string {
 	return if team == stats.blue { render.blue_team } else { render.red_team }
 }
 
+// ScoreRows makes the rows of a scoreboard. It is a struct, and name_in a function, because V never
+// frees what a closure captures: closures here would keep the whole match.
+struct ScoreRows {
+	m    riot.Match
+	me   riot.Participant
+	best string
+	top  int
+	look StaticLook
+	tr   i18n.Translator
+}
+
+fn (r ScoreRows) row(p riot.Participant) render.ScoreRow {
+	mine := p.puuid == r.me.puuid
+	return render.ScoreRow{
+		square: r.look.square(p.champion_id)
+		name:   if p.riot_id_game_name != '' {
+			p.riot_id_game_name
+		} else {
+			r.look.champion_name(p.champion_id, p.champion_name)
+		}
+		kda:    '${p.kills} / ${p.deaths} / ${p.assists}'
+		cs:     '${p.cs()} CS'
+		damage: f64(p.total_damage_dealt_to_champions) / f64(r.top)
+		dmg:    compact(p.total_damage_dealt_to_champions, r.tr)
+		items:  [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].map(if it == 0 {
+			''
+		} else {
+			r.look.item(it)
+		})
+		me:     mine
+		note:   if !mine {
+			''
+		} else if p.puuid == r.best {
+			r.tr.t('match.you_mvp', {
+				'score': stats.score_of(r.m, p).value.str()
+			})
+		} else {
+			r.tr.t('match.you', {})
+		}
+	}
+}
+
 fn (a &App) match_scoreboard(m riot.Match, me riot.Participant, tabs render.MatchTabs, look StaticLook, tr i18n.Translator) render.MatchScoreboard {
 	mut top := 1
 	for p in m.info.participants {
 		top = math.max(top, p.total_damage_dealt_to_champions)
 	}
 	best := stats.mvp(m)
-	row := fn [me, best, top, look, tr, m] (p riot.Participant) render.ScoreRow {
-		mine := p.puuid == me.puuid
-		return render.ScoreRow{
-			square: look.square(p.champion_id)
-			name:   if p.riot_id_game_name != '' {
-				p.riot_id_game_name
-			} else {
-				look.champion_name(p.champion_id, p.champion_name)
-			}
-			kda:    '${p.kills} / ${p.deaths} / ${p.assists}'
-			cs:     '${p.cs()} CS'
-			damage: f64(p.total_damage_dealt_to_champions) / f64(top)
-			dmg:    compact(p.total_damage_dealt_to_champions, tr)
-			items:  [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].map(if it == 0 {
-				''
-			} else {
-				look.item(it)
-			})
-			me:     mine
-			note:   if !mine {
-				''
-			} else if p.puuid == best {
-				tr.t('match.you_mvp', {
-					'score': stats.score_of(m, p).value.str()
-				})
-			} else {
-				tr.t('match.you', {})
-			}
-		}
+	r := ScoreRows{
+		m:    m
+		me:   me
+		best: best
+		top:  top
+		look: look
+		tr:   tr
 	}
 	damage_label := tr.t('match.damage_champions', {})
 	if m.info.queue_id in stats.arena_queues {
@@ -338,8 +358,8 @@ fn (a &App) match_scoreboard(m riot.Match, me riot.Participant, tabs render.Matc
 		pairs.sort(a[0].placement < b[0].placement)
 		mut rows := []render.ScoreRow{}
 		for pair in pairs {
-			first := row(pair[0])
-			second := if pair.len > 1 { row(pair[1]) } else { render.ScoreRow{} }
+			first := r.row(pair[0])
+			second := if pair.len > 1 { r.row(pair[1]) } else { render.ScoreRow{} }
 			rows << render.ScoreRow{
 				...first
 				square2: second.square
@@ -392,7 +412,7 @@ fn (a &App) match_scoreboard(m riot.Match, me riot.Participant, tabs render.Matc
 				'kda':  '${k} / ${d} / ${a_}'
 				'gold': tr.decimal(f64(gold) / 1000, 1) + 'K'
 			})
-			rows:   players.map(row(it))
+			rows:   players.map(r.row(it))
 		}
 	}
 	return render.MatchScoreboard{
@@ -406,6 +426,19 @@ fn (a &App) match_scoreboard(m riot.Match, me riot.Participant, tabs render.Matc
 fn clock(ms int) string {
 	s := ms / 1000
 	return '${s / 60}:${s % 60:02}'
+}
+
+fn name_in(m riot.Match, look StaticLook, id int) string {
+	for p in m.info.participants {
+		if p.participant_id == id {
+			return if p.riot_id_game_name != '' {
+				p.riot_id_game_name
+			} else {
+				look.champion_name(p.champion_id, p.champion_name)
+			}
+		}
+	}
+	return ''
 }
 
 fn match_timeline(m riot.Match, t riot.Timeline, me riot.Participant, tabs render.MatchTabs, look StaticLook, tr i18n.Translator) render.MatchTimeline {
@@ -422,24 +455,12 @@ fn match_timeline(m riot.Match, t riot.Timeline, me riot.Participant, tabs rende
 		color:  team_color(it.team)
 		letter: tr.t('match.mark.${it.kind}', {})
 	})
-	name_of := fn [m, look] (id int) string {
-		for p in m.info.participants {
-			if p.participant_id == id {
-				return if p.riot_id_game_name != '' {
-					p.riot_id_game_name
-				} else {
-					look.champion_name(p.champion_id, p.champion_name)
-				}
-			}
-		}
-		return ''
-	}
 	team_name := fn [tr] (team int) string {
 		return tr.t(if team == stats.blue { 'match.blue_short' } else { 'match.red_short' }, {})
 	}
 	mut tiles := []render.FactTile{}
 	if fb := first_of(objs, .first_blood) {
-		tiles << render.FactTile{tr.t('match.first_blood', {}), clock(fb.ms), '${team_name(fb.team)} · ${name_of(fb.killer)}', false}
+		tiles << render.FactTile{tr.t('match.first_blood', {}), clock(fb.ms), '${team_name(fb.team)} · ${name_in(m, look, fb.killer)}', false}
 	} else {
 		tiles << render.FactTile{tr.t('match.first_blood', {}), '—', '', false}
 	}
