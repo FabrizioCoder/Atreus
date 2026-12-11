@@ -515,29 +515,29 @@ pub fn (mut p PgStats) unknown(ids []string) ![]string {
 	return ids.filter(it !in known)
 }
 
-@[heap]
-struct Saved {
-mut:
-	stored bool
+pub fn (mut p PgStats) save(m StatMatch, players []StatPlayer) !bool {
+	mut t := p.db.begin()! // not tx: see there what a closure keeps
+	stored := insert_stat_match(mut t, m, players) or {
+		t.rollback()
+		return err
+	}
+	t.commit()!
+	return stored
 }
 
-pub fn (mut p PgStats) save(m StatMatch, players []StatPlayer) !bool {
-	mut saved := &Saved{}
-	p.db.tx(fn [m, players, mut saved] (mut t PgTx) ! {
-		rows := t.query('INSERT INTO stat_matches (match_id, platform, patch, tier, game_end, bans, timeline) VALUES ($1, $2, $3, $4, to_timestamp($5), $6::int[], $7) ON CONFLICT DO NOTHING RETURNING 1',
-			m.match_id, m.platform, m.patch, m.tier.str(), epoch(m.game_end), pg_int_array(m.bans),
-			m.timeline.str())!
-		if rows.len == 0 {
-			return
-		}
-		saved.stored = true
-		for r in players {
-			t.exec('INSERT INTO stat_players (match_id, team, role, champion, win, opponent, runes, shards, spells, core, boots, start, skills, priority) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)',
-				m.match_id, r.team.str(), r.role, r.champion.str(), r.win.str(), r.opponent.str(),
-				r.runes, r.shards, r.spells, r.core, r.boots, r.start, r.skills, r.priority)!
-		}
-	})!
-	return saved.stored
+fn insert_stat_match(mut t PgTx, m StatMatch, players []StatPlayer) !bool {
+	rows := t.query('INSERT INTO stat_matches (match_id, platform, patch, tier, game_end, bans, timeline) VALUES ($1, $2, $3, $4, to_timestamp($5), $6::int[], $7) ON CONFLICT DO NOTHING RETURNING 1',
+		m.match_id, m.platform, m.patch, m.tier.str(), epoch(m.game_end), pg_int_array(m.bans),
+		m.timeline.str())!
+	if rows.len == 0 {
+		return false
+	}
+	for r in players {
+		t.exec('INSERT INTO stat_players (match_id, team, role, champion, win, opponent, runes, shards, spells, core, boots, start, skills, priority) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)',
+			m.match_id, r.team.str(), r.role, r.champion.str(), r.win.str(), r.opponent.str(),
+			r.runes, r.shards, r.spells, r.core, r.boots, r.start, r.skills, r.priority)!
+	}
+	return true
 }
 
 pub fn (mut p PgStats) patch_matches(patch string) !int {

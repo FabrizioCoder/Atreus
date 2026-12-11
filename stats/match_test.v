@@ -190,3 +190,27 @@ fn kept(g ?StatGame) bool {
 	}
 	return false
 }
+
+// V never frees what a closure captures, so nothing that runs for every crawled match may use one:
+// in production the worker kept growing until this was fixed.
+fn test_a_crawled_match_leaves_nothing_in_memory() {
+	m, t := fixture_match()
+	read := fn (m riot.Match, t riot.Timeline, times int) {
+		for _ in 0 .. times {
+			g := stat_game(m, t, ItemKinds{}, 5) or { panic('kept') }
+			assert g.players.len == 10
+			assert skill_priority('QWEQQRQEQEREEWW') == 'QEW'
+		}
+	}
+	read(m, t, 100)
+	before := memory_in_use()
+	read(m, t, 2000)
+	grown := memory_in_use() - before
+	assert grown < 200_000, '${grown} bytes kept by 2000 matches'
+}
+
+fn memory_in_use() i64 {
+	gc_collect()
+	h := gc_heap_usage()
+	return i64(h.heap_size) - i64(h.free_bytes)
+}

@@ -15,6 +15,7 @@ Thanks for helping. Atreus is in the planning stage, so most contributions start
 - Architecture changes need an ADR in `docs/adr/` first (see the `adr` issue template).
 - Never commit secrets. Use `.env` (ignored by git); `.env.example` documents the variables.
 - Every Riot API call goes through the shared client so it respects the rate limiter and the cache.
+- V never frees what a closure captures (`fn [x] () {…}`). Code that runs per match, per request or per command uses functions, methods or structs for anything large; closures are fine for what is set up once.
 
 ## Labels
 

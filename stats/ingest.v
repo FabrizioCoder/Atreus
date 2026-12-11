@@ -235,19 +235,31 @@ pub fn skill_priority(order string) string {
 			fifth[c] = i
 		}
 	}
-	mut keys := [u8(`Q`), `W`, `E`]
-	keys.sort_with_compare(fn [fifth, points, first] (a &u8, b &u8) int {
-		fa := fifth[*a] or { 99 }
-		fb := fifth[*b] or { 99 }
-		if fa != fb {
-			return fa - fb
-		}
-		pa := points[*a] or { 0 }
-		pb := points[*b] or { 0 }
-		if pa != pb {
-			return pb - pa
-		}
-		return (first[*a] or { 99 }) - (first[*b] or { 99 })
+	mut keys := [u8(`Q`), `W`, `E`].map(MaxedSkill{
+		key:    it
+		fifth:  fifth[it] or { 99 }
+		points: points[it] or { 0 }
+		first:  first[it] or { 99 }
 	})
-	return keys.bytestr()
+	keys.sort_with_compare(compare_maxed)
+	return keys.map(it.key).bytestr()
+}
+
+struct MaxedSkill {
+	key    u8
+	fifth  int
+	points int
+	first  int
+}
+
+// compare_maxed captures nothing: V never frees what a closure captures, and this runs ten times
+// per match.
+fn compare_maxed(a &MaxedSkill, b &MaxedSkill) int {
+	if a.fifth != b.fifth {
+		return a.fifth - b.fifth
+	}
+	if a.points != b.points {
+		return b.points - a.points
+	}
+	return a.first - b.first
 }

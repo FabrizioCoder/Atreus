@@ -968,6 +968,40 @@ fn test_pg_stats() ! {
 	stats_contract(mut s)!
 }
 
+// V never frees what a closure captures: saving a match must not use one.
+fn test_saving_matches_leaves_nothing_in_memory() ! {
+	mut p := pg_for_tests() or { return }
+	defer {
+		p.close()
+	}
+	migrate_up(mut p)!
+	mut s := new_pg_stats(p)
+	mut m := new_pg_matches(p)
+	game, players := stat_game('LA1_77', '16.23', 5, true, 40, []int{})
+	played := []PlayerGame{len: 10, init: PlayerGame{
+		match_id: 'LA1_77'
+		puuid:    'puuid-${index}'
+	}}
+	mut before := i64(0)
+	for i in 0 .. 1200 {
+		if i == 200 {
+			before = memory_in_use()
+		}
+		s.save(game, players.clone())!
+		m.save(StoredMatch{ match_id: 'LA1_77', platform: 'la1' }, played.clone())!
+	}
+	grown := memory_in_use() - before
+	p.exec("DELETE FROM stat_matches WHERE match_id = 'LA1_77'")!
+	p.exec("DELETE FROM matches WHERE match_id = 'LA1_77'")!
+	assert grown < 200_000, '${grown} bytes kept by 1000 matches'
+}
+
+fn memory_in_use() i64 {
+	gc_collect()
+	h := gc_heap_usage()
+	return i64(h.heap_size) - i64(h.free_bytes)
+}
+
 fn test_patch_order() {
 	assert patch_less('16.9', '16.10') && !patch_less('16.10', '16.9') && !patch_less('16.1', '16.1')
 	assert patch_less('15.24', '16.1')

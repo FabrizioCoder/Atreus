@@ -40,16 +40,24 @@ fn (mut p Pg) script(stmt string) ! {
 // tx runs `f` in a READ COMMITTED transaction (PostgreSQL's default; V's driver would pick
 // REPEATABLE READ, whose snapshot is taken by the first statement, so a row committed while
 // waiting on a lock stays invisible): committed when `f` succeeds, rolled back when it fails.
+//
+// V never frees what a closure captures, so each call with a capturing `f` keeps its captures for
+// as long as the process runs. What runs once per match uses begin instead.
 pub fn (mut p Pg) tx(f fn (mut t PgTx) !) ! {
-	mut raw := p.db.begin(transaction_level: .read_committed)!
-	mut t := PgTx{
-		tx: raw
-	}
+	mut t := p.begin()!
 	f(mut t) or {
-		raw.rollback() or {}
+		t.rollback()
 		return err
 	}
-	raw.commit()!
+	t.commit()!
+}
+
+// begin opens the same transaction as tx. It must end with commit or rollback, which give the
+// connection back to the pool.
+fn (mut p Pg) begin() !PgTx {
+	return PgTx{
+		tx: p.db.begin(transaction_level: .read_committed)!
+	}
 }
 
 pub fn (mut p Pg) ping() ! {
@@ -72,6 +80,14 @@ pub fn (mut t PgTx) query(stmt string, args ...string) ![]pg.Row {
 
 pub fn (mut t PgTx) exec(stmt string, args ...string) ! {
 	t.tx.exec_param_many(stmt, args)!
+}
+
+fn (mut t PgTx) commit() ! {
+	t.tx.commit()!
+}
+
+fn (mut t PgTx) rollback() {
+	t.tx.rollback() or {}
 }
 
 fn (mut t PgTx) script(stmt string) ! {

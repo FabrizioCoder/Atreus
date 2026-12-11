@@ -133,17 +133,24 @@ pub fn new_pg_matches(db &Pg) &PgMatches {
 }
 
 pub fn (mut p PgMatches) save(g StoredMatch, players []PlayerGame) ! {
-	p.db.tx(fn [g, players] (mut t PgTx) ! {
-		t.exec('INSERT INTO matches (match_id, platform, queue_id, game_start, duration_s, patch) VALUES ($1, $2, $3, to_timestamp($4), $5, $6) ON CONFLICT DO NOTHING',
-			g.match_id, g.platform, g.queue_id.str(), epoch(g.game_start), g.duration_s.str(),
-			g.patch)!
-		for r in players {
-			t.exec('INSERT INTO match_participants (match_id, puuid, team_id, champion_id, position, win, kills, deaths, assists, cs, gold, damage, vision) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT DO NOTHING',
-				r.match_id, r.puuid, r.team_id.str(), r.champion_id.str(), r.position,
-				r.win.str(), r.kills.str(), r.deaths.str(), r.assists.str(), r.cs.str(),
-				r.gold.str(), r.damage.str(), r.vision.str())!
-		}
-	})!
+	mut t := p.db.begin()! // not tx: see there what a closure keeps
+	insert_match(mut t, g, players) or {
+		t.rollback()
+		return err
+	}
+	t.commit()!
+}
+
+fn insert_match(mut t PgTx, g StoredMatch, players []PlayerGame) ! {
+	t.exec('INSERT INTO matches (match_id, platform, queue_id, game_start, duration_s, patch) VALUES ($1, $2, $3, to_timestamp($4), $5, $6) ON CONFLICT DO NOTHING',
+		g.match_id, g.platform, g.queue_id.str(), epoch(g.game_start), g.duration_s.str(),
+		g.patch)!
+	for r in players {
+		t.exec('INSERT INTO match_participants (match_id, puuid, team_id, champion_id, position, win, kills, deaths, assists, cs, gold, damage, vision) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT DO NOTHING',
+			r.match_id, r.puuid, r.team_id.str(), r.champion_id.str(), r.position,
+			r.win.str(), r.kills.str(), r.deaths.str(), r.assists.str(), r.cs.str(),
+			r.gold.str(), r.damage.str(), r.vision.str())!
+	}
 }
 
 pub fn (mut p PgMatches) recent(puuids []string, since time.Time, limit int) ![]PlayedGame {

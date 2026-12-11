@@ -106,6 +106,14 @@ fn better(value f64, name string, best ?RecapAward) bool {
 	return name.to_lower() < b.name.to_lower()
 }
 
+fn award(name string, champion int, value f64) RecapAward {
+	return RecapAward{
+		name:     name
+		value:    value
+		champion: champion
+	}
+}
+
 pub fn recap(players []RecapPlayer) Recap {
 	mut games := 0
 	mut climber := ?RecapAward(none)
@@ -116,13 +124,6 @@ pub fn recap(players []RecapPlayer) Recap {
 	for p in players {
 		games += p.games.len
 		champion := main_champion(p.games)
-		award := fn [p, champion] (value f64) RecapAward {
-			return RecapAward{
-				name:     p.name
-				value:    value
-				champion: champion
-			}
-		}
 		if lp := p.lp {
 			race << RaceRow{
 				name:     p.name
@@ -130,21 +131,21 @@ pub fn recap(players []RecapPlayer) Recap {
 				champion: champion
 			}
 			if lp > 0 && better(lp, p.name, climber) {
-				climber = award(lp)
+				climber = award(p.name, champion, lp)
 			}
 		}
 		if p.games.len > 0 && better(p.games.len, p.name, most) {
-			most = award(p.games.len)
+			most = award(p.name, champion, p.games.len)
 		}
 		if p.games.len >= recap_kda_games {
 			k := kda_of(p.games)
 			if better(k, p.name, kda) {
-				kda = award(k)
+				kda = award(p.name, champion, k)
 			}
 		}
 		streak := losing_streak(p.games)
 		if streak >= recap_tilt_streak && better(streak, p.name, tilter) {
-			tilter = award(streak)
+			tilter = award(p.name, champion, streak)
 		}
 	}
 	race.sort_with_compare(fn (a &RaceRow, b &RaceRow) int {
