@@ -139,14 +139,7 @@ pub fn (mut c Client) matches_by_id(ids []string, at_once int) ([]Match, int) {
 	mut batch := &MatchBatch{}
 	mut threads := []thread{}
 	for w in 0 .. n {
-		threads << spawn fn [mut c, ids, n, w, mut batch] () {
-			for i := w; i < ids.len; i += n {
-				m := c.match_by_id(ids[i]) or { continue }
-				batch.mu.lock()
-				batch.got[i] = m
-				batch.mu.unlock()
-			}
-		}()
+		threads << spawn c.read_batch(ids, w, n, mut batch)
 	}
 	threads.wait()
 	mut out := []Match{cap: ids.len}
@@ -156,6 +149,17 @@ pub fn (mut c Client) matches_by_id(ids []string, at_once int) ([]Match, int) {
 		}
 	}
 	return out, ids.len - out.len
+}
+
+// read_batch reads every `step`-th match from `first`. It is a method because V never frees what
+// a closure captures: a closure here would keep every match read.
+fn (mut c Client) read_batch(ids []string, first int, step int, mut batch MatchBatch) {
+	for i := first; i < ids.len; i += step {
+		m := c.match_by_id(ids[i]) or { continue }
+		batch.mu.lock()
+		batch.got[i] = m
+		batch.mu.unlock()
+	}
 }
 
 pub fn (mut c Client) timeline(id string) !Timeline {

@@ -287,9 +287,7 @@ fn (mut c Crawler) fetch_all(ids []string) []Fetched {
 	}
 	mut threads := []thread Fetched{}
 	for id in ids {
-		threads << spawn fn [mut c, id] () Fetched {
-			return c.fetch_one(id)
-		}()
+		threads << spawn c.fetch_one(id)
 	}
 	return threads.wait()
 }
