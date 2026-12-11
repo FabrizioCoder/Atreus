@@ -97,8 +97,23 @@ A number is published only above a minimum sample ([#55](https://github.com/Fabr
 | A build choice | 200 games | ±7 points |
 
 Smaller samples are hidden: the tier list counts the champions left out, matchup cards count
-the pairs left out, and `/build` answers that there are not enough games yet. Commands read the
-newest patch with at least 5,000 matches in the bracket asked for, or the one with the most.
+the pairs left out, and `/build` answers that there are not enough games yet.
+
+## Which patch is read
+
+Commands read the newest patch with at least 5,000 matches in the bracket asked for, or the one
+with the most. A patch has 5,000 matches days before each champion and matchup reaches its
+minimum, so the older patch, if it also has 5,000, answers for what the new one lacks:
+
+| Command | Reads the older patch while the new one has |
+|---|---|
+| `/tierlist`, `/best` | fewer than 10 ranked champions in the role (if neither has 10, the one with more) |
+| `/build` | fewer than 1,000 games of the champion in the role |
+| `/counters`, `/synergies`, the matchups page of `/build` | that, or no matchup or duo with 400 games |
+
+The card then shows the older patch, and both the card and the text above it say that the new
+one has too few games yet. Two patches are never added together. `/bans` and Lane Check always
+read the first choice.
 
 ## Tier list
 

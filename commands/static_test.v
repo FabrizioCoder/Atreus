@@ -6,6 +6,7 @@ import obs
 import os
 import render
 import staticdata
+import stats
 import store
 import time
 import veyfert
@@ -399,6 +400,87 @@ fn test_stat_pages() ! {
 	es := i18n.new(i18n.spanish)
 	es_page := s.app.build_page(stat_args('', 222), 0, false, es)!
 	assert es_page.summary.contains('Parche 16.24 · Todos los rangos'), es_page.summary
+}
+
+// two_patches has a full 16.23 (Jinx against 51, Ahri mid) and a 16.24 that just got enough
+// matches: Jinx has 1,100 games there but no opponent has 400, and Ahri has 500 games.
+fn two_patches() &store.MemoryStats {
+	mut st := store.new_memory_stats()
+	for patch in ['16.23', '16.24'] {
+		fresh := patch == '16.24'
+		for i in 0 .. stats.min_patch_matches {
+			mut players := []store.StatPlayer{}
+			if !fresh || i < 1100 {
+				opponent := if fresh { 51 + i % 3 } else { 51 }
+				players << store.StatPlayer{
+					team:     100
+					role:     'BOTTOM'
+					champion: 222
+					win:      i % 5 < 3
+					opponent: opponent
+				}
+				players << store.StatPlayer{
+					team:     200
+					role:     'BOTTOM'
+					champion: opponent
+					win:      i % 5 >= 3
+					opponent: 222
+				}
+			}
+			if !fresh || i < 500 {
+				players << store.StatPlayer{
+					team:     100
+					role:     'MIDDLE'
+					champion: 103
+					win:      i % 2 == 0
+				}
+			}
+			st.save(store.StatMatch{
+				match_id: '${patch}_${i}'
+				platform: 'kr'
+				patch:    patch
+			}, players) or { panic(err) }
+		}
+		st.aggregate(patch) or { panic(err) }
+	}
+	return st
+}
+
+// A new patch does not empty the cards: the older one answers, and the card says why.
+fn test_the_older_patch_answers_until_the_new_one_has_games() ! {
+	mut s := st_setup()
+	defer { s.close() }
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.spanish)
+	mut app := unsafe { s.app }
+	app.statistics = two_patches()
+	note := '16.24 has too few games yet'
+	// Jinx has enough games in the new patch, but none of her matchups does.
+	build := s.app.build_page(stat_args('', 222), 0, false, en)!
+	assert build.summary.contains('Patch 16.24') && !build.summary.contains(note), build.summary
+	counters := s.app.pairs_page('counters', stat_args('', 222), en)!
+	assert counters.summary.contains('Patch 16.23') && counters.summary.contains(note), counters.summary
+	assert counters.alt.contains('Easy against: #51 60.0% (5,000 games)'), counters.alt
+	matchups := s.app.build_page(stat_args('', 222), 2, false, en)!
+	assert matchups.summary.contains('Patch 16.23'), matchups.summary
+	// Ahri does not have enough games in the new patch.
+	ahri := s.app.build_page(stat_args('', 103), 0, false, es)!
+	assert ahri.summary.contains('Parche 16.23'), ahri.summary
+	assert ahri.summary.contains('16.24 aún tiene pocas partidas'), ahri.summary
+	// A role's list comes from the patch that ranks more champions.
+	list := s.app.tierlist_page(stat_args('', 0), 3, false, en)!
+	assert list.summary.contains('· 16.23 ·') && list.summary.contains(note), list.summary
+	assert list.alt.contains('#51 40.0%'), list.alt
+	best := s.app.best_page(stat_args('BOTTOM', 0), 0, false, en)!
+	assert best.summary.contains(note), best.summary
+	// Bans need no minimum per champion: they are always the new patch's.
+	assert s.app.bans_page(stat_args('', 0), 0, false, en)!.summary.contains('16.24')
+	// In no patch: the answer is still the minimum.
+	if _ := s.app.pairs_page('counters', stat_args('', 62), en) {
+		assert false, 'Wukong was never played'
+	} else {
+		assert err is UserError && (err as UserError).key == 'stats.no_games'
+	}
 }
 
 fn test_stat_commands_answer() {

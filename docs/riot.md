@@ -8,7 +8,8 @@ Every call to the Riot API goes through `riot.Client`. One call takes these step
    the cache.
 4. Circuit breaker for the routing value. When it is open, the call fails at once.
 5. Rate limit slot, shared by every process through Redis.
-6. The HTTP call. Retries and 429 pauses happen here.
+6. The HTTP call. Retries and 429 pauses happen here. Answers are asked for compressed (gzip): a
+   match with its timeline is about 770 KB, and 60 KB on the wire.
 
 Riot client code lives in [`riot/`](../riot). Static data from Data Dragon lives in
 [`staticdata/`](../staticdata), and [static data](#static-data) explains it. Neither one

@@ -191,8 +191,10 @@ struct StatView {
 	matches   int
 	champions []store.ChampionStat
 	bans      []store.BanStat
+	newer     string // the current patch, when this older one answers because that one has too few games
 }
 
+// stat_view is the patch that stats.pick_patch chooses.
 fn (a &App) stat_view(bracket int) !StatView {
 	mut st := a.statistics
 	total := stats.pick_patch(st.patches()!, bracket) or {
@@ -200,13 +202,75 @@ fn (a &App) stat_view(bracket int) !StatView {
 			bracket: bracket
 		}
 	}
+	return a.view_of(total, '')!
+}
+
+fn (a &App) view_of(total store.StatTotal, newer string) !StatView {
+	mut st := a.statistics
 	return StatView{
 		patch:     total.patch
-		bracket:   bracket
+		bracket:   total.bracket
 		matches:   total.matches
-		champions: st.champions(total.patch, bracket)!
-		bans:      st.bans(total.patch, bracket)!
+		champions: st.champions(total.patch, total.bracket)!
+		bans:      st.bans(total.patch, total.bracket)!
+		newer:     newer
 	}
+}
+
+// stat_views are the patches to try, the preferred one first; never empty.
+fn (a &App) stat_views(bracket int) ![]StatView {
+	mut st := a.statistics
+	totals := stats.patches_to_read(st.patches()!, bracket)
+	if totals.len == 0 {
+		return [StatView{
+			bracket: bracket
+		}]
+	}
+	mut out := []StatView{}
+	for i, t in totals {
+		out << a.view_of(t, if i > 0 { totals[0].patch } else { '' })!
+	}
+	return out
+}
+
+// role_view is the tier list of a role, from the first patch that ranks enough champions, or
+// else the one that ranks the most.
+fn (a &App) role_view(bracket int, role string) !(StatView, stats.RoleList) {
+	views := a.stat_views(bracket)!
+	lists := views.map(stats.role_list(it.champions, it.bans, it.matches, role))
+	mut best := 0
+	for i, l in lists {
+		if l.ranked.len >= stats.min_ranked_champions {
+			return views[i], l
+		}
+		if l.ranked.len > lists[best].ranked.len {
+			best = i
+		}
+	}
+	return views[best], lists[best]
+}
+
+// older_note says why an older patch answers; '' when the current one does.
+fn older_note(v StatView, tr i18n.Translator) string {
+	return if v.newer == '' {
+		''
+	} else {
+		tr.t('stats.older_patch', {
+			'patch': v.newer
+		})
+	}
+}
+
+// note_first puts the note before a card's footer, which is cut at the end when it is long.
+fn note_first(v StatView, footer string, tr i18n.Translator) string {
+	note := older_note(v, tr)
+	return if note == '' { footer } else { '${note} · ${footer}' }
+}
+
+// note_last adds the note to the text above a card.
+fn note_last(v StatView, text string, tr i18n.Translator) string {
+	note := older_note(v, tr)
+	return if note == '' { text } else { '${text} · ${note}' }
 }
 
 fn bracket_label(bracket int, tr i18n.Translator) string {
@@ -248,10 +312,9 @@ fn role_tabs(tr i18n.Translator) []string {
 
 fn (a &App) tierlist_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 	args := json2.decode[StatArgs](raw)!
-	v := a.stat_view(args.bracket)!
 	p := if page >= 0 && page < stats.stat_roles.len { page } else { 0 }
 	role := stats.stat_roles[p]
-	l := stats.role_list(v.champions, v.bans, v.matches, role)
+	v, l := a.role_view(args.bracket, role)!
 	look := a.static_look(tr)
 	mut rows := []render.TierRow{}
 	mut lines := []string{}
@@ -277,6 +340,7 @@ fn (a &App) tierlist_page(raw string, page int, _ bool, tr i18n.Translator) !Pag
 	if l.hidden > 0 {
 		trace += ' · ' + tr.p('stats.hidden_champions', l.hidden, {})
 	}
+	trace = note_first(v, trace, tr)
 	card := render.TierListCard{
 		tabs:   role_tabs(tr)
 		active: p
@@ -299,8 +363,7 @@ fn (a &App) tierlist_page(raw string, page int, _ bool, tr i18n.Translator) !Pag
 
 fn (a &App) best_page(raw string, _ int, _ bool, tr i18n.Translator) !Page {
 	args := json2.decode[StatArgs](raw)!
-	v := a.stat_view(args.bracket)!
-	l := stats.role_list(v.champions, v.bans, v.matches, args.role)
+	v, l := a.role_view(args.bracket, args.role)!
 	look := a.static_look(tr)
 	top := l.ranked#[..5]
 	tiles := top.map(render.BestTile{
@@ -320,9 +383,9 @@ fn (a &App) best_page(raw string, _ int, _ bool, tr i18n.Translator) !Page {
 	title := tr.t('best.title', {
 		'role': tr.t('role.${args.role}', {})
 	})
-	trace := stat_sample(v, tr) + ' · ' + tr.t('stats.minimum_champion', {
+	trace := note_first(v, stat_sample(v, tr) + ' · ' + tr.t('stats.minimum_champion', {
 		'n': tr.int(stats.min_champion_games)
-	})
+	}), tr)
 	card := render.BestCard{
 		meta:  stat_meta(v, tr)
 		title: title
@@ -378,8 +441,49 @@ struct ChampionStats {
 	hidden   bool // under the minimum: no rates shown
 }
 
+// champion_stats reads the champion from the first patch where it has enough games.
 fn (a &App) champion_stats(args StatArgs, tr i18n.Translator) !ChampionStats {
-	v := a.stat_view(args.bracket)!
+	return a.champion_in_patches(args, tr)![0]
+}
+
+// champion_in_patches are the champion's numbers in every patch where it has enough games, the
+// preferred patch first; never empty. Without one the error tells the preferred patch's count.
+fn (a &App) champion_in_patches(args StatArgs, tr i18n.Translator) ![]ChampionStats {
+	mut out := []ChampionStats{}
+	mut failure := ?IError(none)
+	for v in a.stat_views(args.bracket)! {
+		out << a.champion_in(v, args, tr) or {
+			if err !is UserError {
+				return err
+			}
+			if failure == none {
+				failure = err
+			}
+			continue
+		}
+	}
+	if out.len == 0 {
+		return failure or { error('stats: no patch to read') }
+	}
+	return out
+}
+
+// pair_stats reads the champion from the first patch that has a matchup (or, for /synergies, a
+// duo) with enough games: pairs fill in long after the champion does.
+fn (a &App) pair_stats(command string, args StatArgs, tr i18n.Translator) !ChampionStats {
+	mut st := a.statistics
+	kind := if command == 'synergies' { store.pair_with } else { store.pair_vs }
+	found := a.champion_in_patches(args, tr)!
+	for cs in found {
+		pairs := st.pairs(cs.view.patch, cs.view.bracket, kind, cs.role, cs.champion)!
+		if pairs.any(it.games >= stats.min_pair_games) {
+			return cs
+		}
+	}
+	return found[0]
+}
+
+fn (a &App) champion_in(v StatView, args StatArgs, tr i18n.Translator) !ChampionStats {
 	look := a.static_look(tr)
 	name := look.champion_name(args.champion, '')
 	role := if args.role != '' {
@@ -442,16 +546,16 @@ fn build_tabs(cs ChampionStats, command string, look StaticLook, tr i18n.Transla
 			'bracket': bracket_label(cs.view.bracket, tr)
 		})
 		splash:  look.splash(cs.champion)
-		trace:   tr.t('build.trace', {
+		trace:   note_first(cs.view, tr.t('build.trace', {
 			'bracket': bracket_label(cs.view.bracket, tr)
 			'games':   sample_size(cs.view.matches, tr)
-		})
+		}), tr)
 	}
 }
 
 fn (a &App) build_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 	args := json2.decode[StatArgs](raw)!
-	cs := a.champion_stats(args, tr)!
+	cs := if page == 2 { a.pair_stats('build', args, tr)! } else { a.champion_stats(args, tr)! }
 	look := a.static_look(tr)
 	mut st := a.statistics
 	choices := st.choices(cs.view.patch, cs.view.bracket, cs.role, cs.champion)!
@@ -474,10 +578,11 @@ fn (a &App) build_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 			card, summary = c.render(a.card_renderer()!)!, s
 		}
 	}
-	head := '**${name}** · ${tr.t('role.${cs.role}', {})} · ${tr.t('build.meta', {
+	title := '**${name}** · ${tr.t('role.${cs.role}', {})} · ${tr.t('build.meta', {
 		'patch':   cs.view.patch
 		'bracket': bracket_label(cs.view.bracket, tr)
 	})}'
+	head := note_last(cs.view, title, tr)
 	return Page{
 		image:   card
 		alt:     '${head} · ${summary}'
@@ -735,16 +840,17 @@ fn (a &App) matchups_card(cs ChampionStats, command string, look StaticLook, tr 
 
 fn (a &App) pairs_page(command string, raw string, tr i18n.Translator) !Page {
 	args := json2.decode[StatArgs](raw)!
-	cs := a.champion_stats(args, tr)!
+	cs := a.pair_stats(command, args, tr)!
 	look := a.static_look(tr)
 	card, lines := a.matchups_card(cs, command, look, tr)!
 	name := look.champion_name(cs.champion, '')
-	head := '**${tr.t('${command}.title', {
+	title := '**${tr.t('${command}.title', {
 		'champion': name
 	})}** · ${tr.t('role.${cs.role}', {})} · ${tr.t('build.meta', {
 		'patch':   cs.view.patch
 		'bracket': bracket_label(cs.view.bracket, tr)
 	})}'
+	head := note_last(cs.view, title, tr)
 	return Page{
 		image:   card.render(a.card_renderer()!)!
 		alt:     '${head} · ${lines}'
