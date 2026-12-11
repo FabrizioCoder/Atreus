@@ -42,11 +42,12 @@ pub:
 	keep_patches     int           = 2
 	timelines        bool          = true
 	ids_per_seed     int           = 20
-	recrawl          time.Duration = 12 * time.hour     // a seed is read again after this
-	lookback         time.Duration = 7 * 24 * time.hour // a new seed's games, at most this old
-	reseed           time.Duration = 24 * time.hour     // the ladder is read again after this
-	backoff          time.Duration = time.minute        // after a rate limit
-	ladder_pages     int           = 1                  // per division
+	recrawl          time.Duration = 12 * time.hour      // a seed is read again after this
+	lookback         time.Duration = 7 * 24 * time.hour  // a new seed's games, at most this old
+	reseed           time.Duration = 24 * time.hour      // the ladder is read again after this
+	forget_after     time.Duration = 28 * 24 * time.hour // a seed the ladder stopped showing is deleted after this
+	backoff          time.Duration = time.minute         // after a rate limit
+	ladder_pages     int           = 1                   // per division
 	// kinds sorts the items of a patch (`stats.item_kinds` over that patch's Data Dragon items).
 	kinds   KindsFn      = no_kinds
 	now     NowFn        = time.now
@@ -133,9 +134,12 @@ const apex_tiers = ['MASTER', 'GRANDMASTER', 'CHALLENGER']
 
 // seed reads the ladder of a platform: the first pages of every division and the apex leagues.
 // It returns how many players were new. A rate limit ends it early; the next reseed goes on.
+// After a complete read it deletes the players the ladder has not shown for `forget_after`; after
+// a partial one nobody is deleted, since anyone could be on the pages left out.
 pub fn (mut c Crawler) seed(platform string) !int {
 	now := c.now()
 	mut added := 0
+	mut complete := true
 	for tier in divided {
 		for division in divisions {
 			for page in 1 .. c.ladder_pages + 1 {
@@ -144,6 +148,7 @@ pub fn (mut c Crawler) seed(platform string) !int {
 						return added
 					}
 					c.log.warn('crawl: ladder page failed', obs.err_fields(err))
+					complete = false
 					continue
 				}
 				added += c.add_entries(platform, tier, entries, now)!
@@ -156,9 +161,19 @@ pub fn (mut c Crawler) seed(platform string) !int {
 				return added
 			}
 			c.log.warn('crawl: apex league failed', obs.err_fields(err))
+			complete = false
 			continue
 		}
 		added += c.add_entries(platform, tier, entries, now)!
+	}
+	if complete {
+		dropped := c.stats.drop_seeds(platform, now.add(-c.forget_after))!
+		if dropped > 0 {
+			c.log.info('crawl: old seeds dropped', {
+				'platform': json2.Any(platform)
+				'seeds':    json2.Any(dropped)
+			})
+		}
 	}
 	c.mu.lock()
 	c.seeded[platform] = now
@@ -177,7 +192,7 @@ fn (mut c Crawler) add_entries(platform string, tier string, entries []riot.Leag
 	if seeds.len == 0 {
 		return 0
 	}
-	return c.stats.add_seeds(seeds)!
+	return c.stats.add_seeds(seeds, now)!
 }
 
 // step crawls the next due seed of a platform.

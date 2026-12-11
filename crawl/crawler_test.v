@@ -24,6 +24,7 @@ mut:
 	ids      map[string][]string           // puuid → newest first
 	versions map[string]string             // match ID → game version
 	limited  map[string]bool               // match IDs that answer 429
+	broken   string                        // '<tier> <division>' whose page fails
 	fetched  []string
 	since    map[string]time.Time
 	delay    time.Duration // how long each match takes to answer
@@ -31,6 +32,9 @@ mut:
 }
 
 fn (mut s FakeSource) ladder(_ string, tier string, division string, _ int) ![]riot.LeagueEntry {
+	if s.broken == '${tier} ${division}' {
+		return error('the page failed')
+	}
 	return s.ladders['${tier} ${division}'] or { []riot.LeagueEntry{} }
 }
 
@@ -108,6 +112,25 @@ fn test_seed_reads_every_division_once() {
 	src.ladders['MASTER'] = [entry('d', 'MASTER'), entry('a', 'MASTER')]
 	assert c.seed('kr')! == 4 // 'a' twice, the empty PUUID skipped
 	assert c.seed('kr')! == 0
+}
+
+fn test_players_who_left_the_ladder_are_forgotten() {
+	mut c, mut src, mut st, mut clock := setup()
+	src.ladders['GOLD I'] = [entry('stays', 'GOLD'), entry('leaves', 'GOLD')]
+	assert c.seed('kr')! == 2
+	src.ladders['GOLD I'] = [entry('stays', 'GOLD')]
+	clock.t = clock.t.add(c.forget_after)
+	c.seed('kr')!
+	far := clock.t.add(time.hour)
+	assert st.due_seeds('kr', far, 9, clock.t)!.len == 2, 'not yet past the time'
+	// A page that fails: its players were not seen, so nobody is dropped.
+	clock.t = clock.t.add(time.second)
+	src.broken = 'DIAMOND I'
+	c.seed('kr')!
+	assert st.due_seeds('kr', far, 9, clock.t)!.len == 2
+	src.broken = ''
+	c.seed('kr')!
+	assert st.due_seeds('kr', far, 9, clock.t)!.map(it.puuid) == ['stays']
 }
 
 fn test_step_stores_a_match_once() {

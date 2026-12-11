@@ -13,6 +13,12 @@ x-logging: &logging
     max-size: "10m"
     max-file: "3"
 
+# The host is shared: a process that outgrows this is restarted instead of taking memory from
+# others. The worker uses about 130 MB with six platforms on the crawler, the bot less.
+x-memory: &memory
+  mem_limit: 1g
+  memswap_limit: 1g # the same as mem_limit: no swap
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -50,6 +56,7 @@ services:
     image: atreus:${ATREUS_TAG}
     container_name: atreus-bot
     restart: unless-stopped
+    <<: *memory
     command: ["/app/bot"]
     # The bot drains commands (25 s) and the worker its job (30 s) after SIGTERM.
     stop_grace_period: 45s
@@ -69,6 +76,7 @@ services:
     image: atreus:${ATREUS_TAG}
     container_name: atreus-worker
     restart: unless-stopped
+    <<: *memory
     command: ["/app/worker"]
     # The bot drains commands (25 s) and the worker its job (30 s) after SIGTERM.
     stop_grace_period: 45s

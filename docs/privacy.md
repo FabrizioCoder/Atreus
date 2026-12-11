@@ -19,7 +19,7 @@ users the same summary.
 | Tracked accounts (`/track`): PUUID, region, Riot ID, polling state, the game they are in (champion, queue, start); which channels follow them and who set it up | `tracked_accounts`, `subscriptions` | Until no channel follows the account, or its linked owner deletes their data |
 | What each feed posted: item and message ID | `feed_posts` | 90 days |
 | Rank roles setup (`/rankroles`): queue, lowest tier, the role IDs Atreus created, who set it up | `rank_roles` | Until turned off or the server removes Atreus |
-| Statistics crawler: seeds (PUUID, region, tier, when to read them again) and crawled ranked games (champions, roles, results, items, runes, skills; no Riot IDs) | `stat_seeds`, `stat_matches`, `stat_players` | Seeds while the crawler is enabled (a reseed refreshes the tier, it does not delete old seeds); games while their patch is one of the two newest ([stats.md](stats.md)) |
+| Statistics crawler: seeds (PUUID, region, tier, when to read them again) and crawled ranked games (champions, roles, results, items, runes, skills; no Riot IDs) | `stat_seeds`, `stat_matches`, `stat_players` | Seeds until 28 days after the ladder pages the crawler reads last showed them (checked once a day per region the crawler reads); games while their patch is one of the two newest ([stats.md](stats.md)) |
 | Database backups: full dumps of everything above | Files on the host ([operations.md](operations.md#backups)) | 14 days |
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
 | A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |

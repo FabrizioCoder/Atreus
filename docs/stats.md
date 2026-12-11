@@ -22,7 +22,8 @@ The commands read the aggregates only: no Riot calls ([commands.md](commands.md#
 
 - **Seeds.** Once a day it reads the first page of every division from Iron IV to Diamond I and
   the three apex leagues (`league-v4`): about 31 calls per platform. A seed's tier is the
-  bracket of the games found through it.
+  bracket of the games found through it. When every page was read, the platform's seeds that no read
+  has shown for 28 days are deleted.
 - **Steps.** Each step claims the next due seed (`store.Stats.due_seeds`: two crawlers never
   read the same player at once), lists its ranked Solo/Duo games since the last one read (a
   week back for a new seed), drops the IDs already stored (`unknown`) and fetches the rest with
