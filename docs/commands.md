@@ -262,8 +262,10 @@ so ([which patch is read](stats.md#which-patch-is-read)).
   - **Runes:** the page with the best win rate and how often it is used, shards, spells,
     start and boots, and an alternative page;
   - **Matchups:** hard and easy lane opponents and the best duo partners.
-- **`/counters`:** the matchups page with the five hardest and five easiest lane opponents.
-- **`/synergies`:** the duo partners the champion wins most and least with.
+- **`/counters`:** the matchups page with the five hardest and five easiest lane opponents, from
+  the two newest patches added up.
+- **`/synergies`:** the duo partners the champion wins most and least with, from the same two
+  patches.
 
 Each suggestion shows its win rate and games. A champion under 1,000 games in the role answers
 that there are not enough games yet; matchups under 400 games are left out and counted.

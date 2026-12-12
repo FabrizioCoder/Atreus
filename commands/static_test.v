@@ -455,14 +455,15 @@ fn test_the_older_patch_answers_until_the_new_one_has_games() ! {
 	mut app := unsafe { s.app }
 	app.statistics = two_patches()
 	note := '16.24 has too few games yet'
-	// Jinx has enough games in the new patch, but none of her matchups does.
+	// Jinx has enough games in the new patch. Her matchups do not: both patches are added up.
 	build := s.app.build_page(stat_args('', 222), 0, false, en)!
 	assert build.summary.contains('Patch 16.24') && !build.summary.contains(note), build.summary
 	counters := s.app.pairs_page('counters', stat_args('', 222), en)!
-	assert counters.summary.contains('Patch 16.23') && counters.summary.contains(note), counters.summary
-	assert counters.alt.contains('Easy against: #51 60.0% (5,000 games)'), counters.alt
+	assert counters.summary.contains('· Patches 16.23 + 16.24 ·') && !counters.summary.contains(note), counters.summary
+	assert counters.alt.contains('Easy against: #51 60.0% (5,367 games)'), counters.alt
 	matchups := s.app.build_page(stat_args('', 222), 2, false, en)!
-	assert matchups.summary.contains('Patch 16.23'), matchups.summary
+	assert matchups.summary.contains('· Patches 16.23 + 16.24 ·'), matchups.summary
+	assert s.app.pairs_page('synergies', stat_args('', 222), es)!.summary.contains('· Parches 16.23 + 16.24 ·')
 	// Ahri does not have enough games in the new patch.
 	ahri := s.app.build_page(stat_args('', 103), 0, false, es)!
 	assert ahri.summary.contains('Parche 16.23'), ahri.summary

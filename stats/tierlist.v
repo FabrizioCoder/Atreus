@@ -264,6 +264,51 @@ pub fn choice_picks(choices []store.ChoiceStat, kind string, games int, m Minimu
 	return out
 }
 
+// add_champions adds the games and wins of several patches, champion by champion and role by role.
+pub fn add_champions(patches [][]store.ChampionStat) []store.ChampionStat {
+	mut at := map[string]int{}
+	mut out := []store.ChampionStat{}
+	for rows in patches {
+		for c in rows {
+			key := '${c.role}|${c.champion}'
+			if i := at[key] {
+				out[i] = store.ChampionStat{
+					...out[i]
+					games: out[i].games + c.games
+					wins:  out[i].wins + c.wins
+				}
+				continue
+			}
+			at[key] = out.len
+			out << c
+		}
+	}
+	return out
+}
+
+// add_pairs adds the games and wins of several patches, pair by pair. A matchup changes little
+// between two patches, and alone most of them never reach the minimum.
+pub fn add_pairs(patches [][]store.PairStat) []store.PairStat {
+	mut at := map[string]int{}
+	mut out := []store.PairStat{}
+	for rows in patches {
+		for p in rows {
+			key := '${p.kind}|${p.role}|${p.champion}|${p.other_role}|${p.other}'
+			if i := at[key] {
+				out[i] = store.PairStat{
+					...out[i]
+					games: out[i].games + p.games
+					wins:  out[i].wins + p.wins
+				}
+				continue
+			}
+			at[key] = out.len
+			out << p
+		}
+	}
+	return out
+}
+
 // Matchups are a champion's lane opponents and duo partners with enough games.
 pub struct Matchups {
 pub:

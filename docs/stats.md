@@ -110,11 +110,17 @@ minimum, so the older patch, if it also has 5,000, answers for what the new one 
 |---|---|
 | `/tierlist`, `/best` | fewer than 10 ranked champions in the role (if neither has 10, the one with more) |
 | `/build` | fewer than 1,000 games of the champion in the role |
-| `/counters`, `/synergies`, the matchups page of `/build` | that, or no matchup or duo with 400 games |
 
 The card then shows the older patch, and both the card and the text above it say that the new
-one has too few games yet. Two patches are never added together. `/bans` and Lane Check always
-read the first choice.
+one has too few games yet. `/bans` and Lane Check always read the first choice.
+
+`/counters`, `/synergies` and the matchups page of `/build` add up the two newest patches with
+5,000 matches, and the card names both ("Patches 16.23 + 16.24"). The minimums apply to the sum.
+A matchup changes little between two patches, and one patch is too short for many of them: in a
+role with many champions, such as top, a popular champion's most common opponent takes about 4% of
+its games. The cost is that a champion changed between the two patches shows a mix of before and
+after. Tier lists and builds do not add patches, because a patch changes those most. The
+summary page of `/build` shows the hardest opponents of its own patch only.
 
 ## Tier list
 

@@ -184,9 +184,10 @@ fn (c SynergiesCommand) run(mut ctx veyfert.CommandContext) ! {
 	}, c.champion, 0)!
 }
 
-// StatView is the patch the statistics commands read for a bracket.
+// StatView is the patch the statistics commands read for a bracket, or two patches added up.
 struct StatView {
-	patch     string // '' before anything was aggregated
+	patch     string   // '' before anything was aggregated; '16.23 + 16.24' for two
+	patches   []string // the patches read, the older first
 	bracket   int
 	matches   int
 	champions []store.ChampionStat
@@ -209,6 +210,7 @@ fn (a &App) view_of(total store.StatTotal, newer string) !StatView {
 	mut st := a.statistics
 	return StatView{
 		patch:     total.patch
+		patches:   [total.patch]
 		bracket:   total.bracket
 		matches:   total.matches
 		champions: st.champions(total.patch, total.bracket)!
@@ -231,6 +233,26 @@ fn (a &App) stat_views(bracket int) ![]StatView {
 		out << a.view_of(t, if i > 0 { totals[0].patch } else { '' })!
 	}
 	return out
+}
+
+// pairs_view adds up the two newest patches with enough matches, for matchups and duos. It leaves
+// the bans out.
+fn (a &App) pairs_view(bracket int) !StatView {
+	views := a.stat_views(bracket)!
+	if views.len < 2 {
+		return views[0]
+	}
+	mut two := views[..2].clone()
+	if store.patch_less(two[1].patch, two[0].patch) {
+		two.reverse_in_place()
+	}
+	return StatView{
+		patch:     '${two[0].patch} + ${two[1].patch}'
+		patches:   two.map(it.patch)
+		bracket:   bracket
+		matches:   two[0].matches + two[1].matches
+		champions: stats.add_champions(two.map(it.champions))
+	}
 }
 
 // role_view is the tier list of a role, from the first patch that ranks enough champions, or
@@ -275,6 +297,18 @@ fn note_last(v StatView, text string, tr i18n.Translator) string {
 
 fn bracket_label(bracket int, tr i18n.Translator) string {
 	return tr.t('stats.bracket.${bracket}', {})
+}
+
+// patch_label is 'Patch 16.24', or 'Patches 16.23 + 16.24' when two are added up.
+fn patch_label(v StatView, tr i18n.Translator) string {
+	return tr.t(if v.patches.len > 1 { 'stats.patches' } else { 'stats.patch' }, {
+		'patch': v.patch
+	})
+}
+
+// build_meta is the header of the champion cards: 'Patch 16.24 · Emerald+'.
+fn build_meta(v StatView, tr i18n.Translator) string {
+	return '${patch_label(v, tr)} · ${bracket_label(v.bracket, tr)}'
 }
 
 // stat_meta is the header: 'Emerald+ · 16.23'.
@@ -441,18 +475,12 @@ struct ChampionStats {
 	hidden   bool // under the minimum: no rates shown
 }
 
-// champion_stats reads the champion from the first patch where it has enough games.
+// champion_stats reads the champion from the first patch where it has enough games. Without one
+// the error tells the preferred patch's count.
 fn (a &App) champion_stats(args StatArgs, tr i18n.Translator) !ChampionStats {
-	return a.champion_in_patches(args, tr)![0]
-}
-
-// champion_in_patches are the champion's numbers in every patch where it has enough games, the
-// preferred patch first; never empty. Without one the error tells the preferred patch's count.
-fn (a &App) champion_in_patches(args StatArgs, tr i18n.Translator) ![]ChampionStats {
-	mut out := []ChampionStats{}
 	mut failure := ?IError(none)
 	for v in a.stat_views(args.bracket)! {
-		out << a.champion_in(v, args, tr) or {
+		return a.champion_in(v, args, tr) or {
 			if err !is UserError {
 				return err
 			}
@@ -462,25 +490,17 @@ fn (a &App) champion_in_patches(args StatArgs, tr i18n.Translator) ![]ChampionSt
 			continue
 		}
 	}
-	if out.len == 0 {
-		return failure or { error('stats: no patch to read') }
-	}
-	return out
+	return failure or { error('stats: no patch to read') }
 }
 
-// pair_stats reads the champion from the first patch that has a matchup (or, for /synergies, a
-// duo) with enough games: pairs fill in long after the champion does.
-fn (a &App) pair_stats(command string, args StatArgs, tr i18n.Translator) !ChampionStats {
+// pairs_of are the champion's matchups or duos in every patch of its view, added up.
+fn (a &App) pairs_of(cs ChampionStats, kind int) ![]store.PairStat {
 	mut st := a.statistics
-	kind := if command == 'synergies' { store.pair_with } else { store.pair_vs }
-	found := a.champion_in_patches(args, tr)!
-	for cs in found {
-		pairs := st.pairs(cs.view.patch, cs.view.bracket, kind, cs.role, cs.champion)!
-		if pairs.any(it.games >= stats.min_pair_games) {
-			return cs
-		}
+	mut rows := [][]store.PairStat{}
+	for patch in cs.view.patches {
+		rows << st.pairs(patch, cs.view.bracket, kind, cs.role, cs.champion)!
 	}
-	return found[0]
+	return stats.add_pairs(rows)
 }
 
 fn (a &App) champion_in(v StatView, args StatArgs, tr i18n.Translator) !ChampionStats {
@@ -511,6 +531,7 @@ fn (a &App) champion_in(v StatView, args StatArgs, tr i18n.Translator) !Champion
 			args: {
 				'champion': name
 				'role':     tr.t('role.${role}', {})
+				'patch':    patch_label(v, tr)
 				'games':    tr.int(games)
 				'min':      tr.int(stats.min_champion_games)
 			}
@@ -541,10 +562,12 @@ fn build_tabs(cs ChampionStats, command string, look StaticLook, tr i18n.Transla
 		} else {
 			[]string{}
 		}
-		meta:    tr.t('build.meta', {
-			'patch':   cs.view.patch
-			'bracket': bracket_label(cs.view.bracket, tr)
-		})
+		// Two patches and the ranks do not fit next to the tabs; the footer has the ranks too.
+		meta:    if command == 'build' && cs.view.patches.len > 1 {
+			patch_label(cs.view, tr)
+		} else {
+			build_meta(cs.view, tr)
+		}
 		splash:  look.splash(cs.champion)
 		trace:   note_first(cs.view, tr.t('build.trace', {
 			'bracket': bracket_label(cs.view.bracket, tr)
@@ -555,7 +578,11 @@ fn build_tabs(cs ChampionStats, command string, look StaticLook, tr i18n.Transla
 
 fn (a &App) build_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 	args := json2.decode[StatArgs](raw)!
-	cs := if page == 2 { a.pair_stats('build', args, tr)! } else { a.champion_stats(args, tr)! }
+	cs := if page == 2 {
+		a.champion_in(a.pairs_view(args.bracket)!, args, tr)!
+	} else {
+		a.champion_stats(args, tr)!
+	}
 	look := a.static_look(tr)
 	mut st := a.statistics
 	choices := st.choices(cs.view.patch, cs.view.bracket, cs.role, cs.champion)!
@@ -578,10 +605,7 @@ fn (a &App) build_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 			card, summary = c.render(a.card_renderer()!)!, s
 		}
 	}
-	title := '**${name}** · ${tr.t('role.${cs.role}', {})} · ${tr.t('build.meta', {
-		'patch':   cs.view.patch
-		'bracket': bracket_label(cs.view.bracket, tr)
-	})}'
+	title := '**${name}** · ${tr.t('role.${cs.role}', {})} · ${build_meta(cs.view, tr)}'
 	head := note_last(cs.view, title, tr)
 	return Page{
 		image:   card
@@ -630,8 +654,7 @@ fn (a &App) build_summary(cs ChampionStats, choices []store.ChoiceStat, look Sta
 	if priority != '' {
 		parts << tr.t('build.priority', {}) + ' ' + priority
 	}
-	mut st := a.statistics
-	pairs := st.pairs(cs.view.patch, cs.view.bracket, store.pair_vs, cs.role, cs.champion)!
+	pairs := a.pairs_of(cs, store.pair_vs)!
 	m := stats.matchups(pairs, stats.Minimums{}, 3)
 	return render.BuildSummary{
 		tabs:        build_tabs(cs, 'build', look, tr)
@@ -778,9 +801,8 @@ fn (a &App) build_runes(cs ChampionStats, choices []store.ChoiceStat, look Stati
 // matchups_card is page 3 of /build, /counters (hard and easy lane opponents) and /synergies
 // (the duo partners it wins most and least with).
 fn (a &App) matchups_card(cs ChampionStats, command string, look StaticLook, tr i18n.Translator) !(render.MatchupsCard, string) {
-	mut st := a.statistics
-	vs := st.pairs(cs.view.patch, cs.view.bracket, store.pair_vs, cs.role, cs.champion)!
-	with := st.pairs(cs.view.patch, cs.view.bracket, store.pair_with, cs.role, cs.champion)!
+	vs := a.pairs_of(cs, store.pair_vs)!
+	with := a.pairs_of(cs, store.pair_with)!
 	m := stats.matchups(vs, stats.Minimums{}, 5)
 	d := stats.matchups(with, stats.Minimums{}, 50)
 	rows := fn [look, tr] (picks []stats.Pick) []render.MatchRow {
@@ -840,16 +862,13 @@ fn (a &App) matchups_card(cs ChampionStats, command string, look StaticLook, tr 
 
 fn (a &App) pairs_page(command string, raw string, tr i18n.Translator) !Page {
 	args := json2.decode[StatArgs](raw)!
-	cs := a.pair_stats(command, args, tr)!
+	cs := a.champion_in(a.pairs_view(args.bracket)!, args, tr)!
 	look := a.static_look(tr)
 	card, lines := a.matchups_card(cs, command, look, tr)!
 	name := look.champion_name(cs.champion, '')
 	title := '**${tr.t('${command}.title', {
 		'champion': name
-	})}** · ${tr.t('role.${cs.role}', {})} · ${tr.t('build.meta', {
-		'patch':   cs.view.patch
-		'bracket': bracket_label(cs.view.bracket, tr)
-	})}'
+	})}** · ${tr.t('role.${cs.role}', {})} · ${build_meta(cs.view, tr)}'
 	head := note_last(cs.view, title, tr)
 	return Page{
 		image:   card.render(a.card_renderer()!)!
