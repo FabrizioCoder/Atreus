@@ -130,9 +130,11 @@ pub:
 
 pub interface Stats {
 	// add_seeds adds players not seeded yet, due at once, and updates the tier of the others;
-	// it returns how many were new.
+	// it returns how many were new. `seen` is when the ladder showed them.
 mut:
-	add_seeds(seeds []StatSeed) !int
+	add_seeds(seeds []StatSeed, seen time.Time) !int
+	// drop_seeds deletes the seeds of a platform last seen before `before` and returns how many.
+	drop_seeds(platform string, before time.Time) !int
 	// due_seeds claims up to `limit` seeds of a platform due at `now`: they are not due again
 	// before `next`, so two crawlers never read the same player at once.
 	due_seeds(platform string, now time.Time, limit int, next time.Time) ![]StatSeed
@@ -175,6 +177,7 @@ pub struct MemoryStats {
 mut:
 	mu        &sync.Mutex = sync.new_mutex()
 	seeds     map[string]StatSeed
+	seen      map[string]time.Time // puuid → when the ladder last showed the seed
 	matches   map[string]StatMatch
 	players   map[string][]StatPlayer
 	totals    map[string]StatTotal // patch|bracket
@@ -188,13 +191,14 @@ pub fn new_memory_stats() &MemoryStats {
 	return &MemoryStats{}
 }
 
-pub fn (mut m MemoryStats) add_seeds(seeds []StatSeed) !int {
+pub fn (mut m MemoryStats) add_seeds(seeds []StatSeed, seen time.Time) !int {
 	m.mu.lock()
 	defer {
 		m.mu.unlock()
 	}
 	mut added := 0
 	for s in seeds {
+		m.seen[s.puuid] = seen
 		if old := m.seeds[s.puuid] {
 			m.seeds[s.puuid] = StatSeed{
 				...old
@@ -209,6 +213,19 @@ pub fn (mut m MemoryStats) add_seeds(seeds []StatSeed) !int {
 		added++
 	}
 	return added
+}
+
+pub fn (mut m MemoryStats) drop_seeds(platform string, before time.Time) !int {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	gone := m.seeds.values().filter(it.platform == platform && m.seen[it.puuid] < before)
+	for s in gone {
+		m.seeds.delete(s.puuid)
+		m.seen.delete(s.puuid)
+	}
+	return gone.len
 }
 
 pub fn (mut m MemoryStats) due_seeds(platform string, now time.Time, limit int, next time.Time) ![]StatSeed {
@@ -476,14 +493,20 @@ fn pg_int_array(items []int) string {
 	return '{' + items.map(it.str()).join(',') + '}'
 }
 
-pub fn (mut p PgStats) add_seeds(seeds []StatSeed) !int {
+pub fn (mut p PgStats) add_seeds(seeds []StatSeed, seen time.Time) !int {
 	if seeds.len == 0 {
 		return 0
 	}
-	rows := p.db.query('INSERT INTO stat_seeds (puuid, platform, tier, next_crawl_at) SELECT s.puuid, s.platform, s.tier, to_timestamp(s.at) FROM unnest($1::text[], $2::text[], $3::smallint[], $4::bigint[]) AS s(puuid, platform, tier, at) ON CONFLICT (puuid) DO UPDATE SET tier = EXCLUDED.tier RETURNING (xmax = 0)',
+	rows := p.db.query('INSERT INTO stat_seeds (puuid, platform, tier, next_crawl_at, seen_at) SELECT s.puuid, s.platform, s.tier, to_timestamp(s.at), to_timestamp($5) FROM unnest($1::text[], $2::text[], $3::smallint[], $4::bigint[]) AS s(puuid, platform, tier, at) ON CONFLICT (puuid) DO UPDATE SET tier = EXCLUDED.tier, seen_at = EXCLUDED.seen_at RETURNING (xmax = 0)',
 		pg_text_array(seeds.map(it.puuid)), pg_text_array(seeds.map(it.platform)),
-		pg_int_array(seeds.map(it.tier)), '{' + seeds.map(epoch(it.next_crawl)).join(',') + '}')!
+		pg_int_array(seeds.map(it.tier)), '{' + seeds.map(epoch(it.next_crawl)).join(',') + '}',
+		epoch(seen))!
 	return rows.filter(col(it, 0) == 't').len
+}
+
+pub fn (mut p PgStats) drop_seeds(platform string, before time.Time) !int {
+	return p.db.query('DELETE FROM stat_seeds WHERE platform = $1 AND seen_at < to_timestamp($2) RETURNING 1',
+		platform, epoch(before))!.len
 }
 
 pub fn (mut p PgStats) due_seeds(platform string, now time.Time, limit int, next time.Time) ![]StatSeed {

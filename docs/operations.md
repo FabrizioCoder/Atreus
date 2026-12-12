@@ -34,6 +34,8 @@ production host runs:
 - Every name starts with `atreus-`: the project, the containers, the volumes and the networks.
   This keeps Atreus apart from anything else on a shared host.
 - Logs rotate (json-file, 3 × 10 MB per container).
+- The bot and the worker may use 1 GB of memory each. Docker restarts the one that passes it, so a
+  leak cannot take the host's memory.
 
 A release is a new image tag: build it, set `ATREUS_TAG`, then run `docker compose up -d bot worker`.
 Migrations apply at start ([database.md](database.md)). To roll back, set the previous tag and run

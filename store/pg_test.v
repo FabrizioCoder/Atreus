@@ -36,11 +36,14 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(tables[0], 0).int() == 21
-	// Down one step removes the last migration only (the Lane Check columns), then the
-	// statistics tables, then the live game
+	// Down one step removes the last migration only (when a seed was seen, a column), then the
+	// Lane Check columns, then the statistics tables, then the live game
 	// columns, then rank roles,
 	// then the tracking columns, then head-to-head (a column), then the feed tables, then the
 	// rest.
+	assert migrate_down(mut p, 1)! == 1
+	seen := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'stat_seeds' AND column_name = 'seen_at'")!
+	assert col(seen[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	lane := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name LIKE 'lane\\_check%'")!
 	assert col(lane[0], 0) == '0'
@@ -62,7 +65,7 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_down(mut p, 1)! == 1
 	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(left[0], 0).int() == 10
-	assert migrate_down(mut p, migrations.len)! == migrations.len - 7
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 8
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
 	assert migrate_up(mut p)! == migrations.len
@@ -881,8 +884,8 @@ fn stats_contract(mut s Stats) ! {
 	t0 := time.unix(1_765_000_000)
 	// Seeds: new ones are due at once; a known one only gets its tier updated.
 	assert s.add_seeds([StatSeed{'a', 'la1', 5, t0, time.Time{}},
-		StatSeed{'b', 'la1', 2, t0.add(time.minute), time.Time{}}])! == 2
-	assert s.add_seeds([StatSeed{'a', 'la1', 6, t0, time.Time{}}])! == 0
+		StatSeed{'b', 'la1', 2, t0.add(time.minute), time.Time{}}], t0)! == 2
+	assert s.add_seeds([StatSeed{'a', 'la1', 6, t0, time.Time{}}], t0)! == 0
 	due := s.due_seeds('la1', t0, 1, t0.add(time.hour))!
 	assert due.len == 1 && due[0].puuid == 'a' && due[0].tier == 6
 	assert s.due_seeds('la1', t0, 5, t0.add(time.hour))!.len == 0, 'claimed, and b is not due yet'
@@ -890,6 +893,14 @@ fn stats_contract(mut s Stats) ! {
 	s.crawled('a', t0.add(-time.minute), t0.add(-time.second))!
 	again := s.due_seeds('la1', t0, 5, t0.add(time.hour))!
 	assert again.map(it.puuid) == ['a'] && again[0].last_match == t0.add(-time.minute)
+	// Seeds the ladder stopped showing are dropped, per platform; being seen again keeps one.
+	assert s.add_seeds([StatSeed{'c', 'la1', 2, t0, time.Time{}},
+		StatSeed{'d', 'kr', 2, t0, time.Time{}}], t0.add(-time.hour))! == 2
+	assert s.add_seeds([StatSeed{'e', 'la1', 2, t0, time.Time{}}], t0.add(-time.hour))! == 1
+	assert s.add_seeds([StatSeed{'e', 'la1', 2, t0, time.Time{}}], t0)! == 0
+	assert s.drop_seeds('la1', t0)! == 1, 'c; d is of another platform and e was seen again'
+	assert s.drop_seeds('la1', t0)! == 0
+	assert s.drop_seeds('kr', t0)! == 1
 
 	m1, p1 := stat_game('LA1_1', '16.23', 5, true, 40, [1, 2, 2])
 	m2, p2 := stat_game('LA1_2', '16.23', 2, false, 42, [1])
