@@ -31,6 +31,22 @@ fn (p Profile) run(mut ctx veyfert.CommandContext) ! {
 The work never touches the interaction, so it cannot answer twice or leave it unanswered.
 Every outcome counts in `commands_total{command,outcome}` and `command_seconds`.
 
+## Where a command works
+
+Every command declares both, and `test_commands_declare_where_they_work` fails without them
+([#74](https://github.com/FabrizioCoder/Atreus/issues/74)):
+
+| Command | `veyfert.Contexts` | `veyfert.Integrations` |
+|---|---|---|
+| Most commands | `guild, bot_dm, private_channel`: servers, the DM with Atreus, and DMs and groups with other people | `guild_install, user_install` |
+| `/settings`, `/track`, `/alerts`, `/leaderboard`, `/rankroles` | `guild` | `guild_install`: they need Atreus in the server |
+
+A user who adds Atreus to their account can run the first kind in any server, also where Atreus
+is not a member, and in DMs. So those commands answer only through the interaction: they never
+post in a channel or manage roles, and `InteractionInfo.guild_id` may be empty. In a DM there are
+no server settings: the language comes from the user and the region from the command or the
+user's account.
+
 ## Failing
 
 | Error | The user sees |

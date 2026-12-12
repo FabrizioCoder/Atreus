@@ -10,7 +10,9 @@ import veyfert
 // /champion and /abilities (#35): Data Dragon only, no Riot calls. The champion option
 // autocompletes from local data in the user's language.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'champion', description: 'A champion: stats, skins and lore')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('champion')]
 pub struct ChampionCommand {
 	app &App
@@ -18,7 +20,9 @@ mut:
 	champion string @[veyfert.Autocomplete; veyfert.Desc: 'The champion'; veyfert.MaxLength: 40]
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'abilities', description: 'The abilities of a champion')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('abilities')]
 pub struct AbilitiesCommand {
 	app &App

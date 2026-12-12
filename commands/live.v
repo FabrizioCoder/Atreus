@@ -15,7 +15,9 @@ import veyfert.discord
 // Win rates, form and the insight line come from matches already in the cache only: /live never
 // fetches match history for ten players.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'live', description: 'The game a player is in right now')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('live')]
 pub struct LiveCommand {
 	app &App

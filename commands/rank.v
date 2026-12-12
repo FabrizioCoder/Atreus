@@ -30,7 +30,9 @@ fn (q RankQueue) key() string {
 	return 'queue.${q}'
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'rank', description: 'Rank, LP and win rate of a player')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('rank')]
 pub struct Rank {
 	app &App

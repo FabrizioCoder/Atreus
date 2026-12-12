@@ -62,6 +62,48 @@ fn test_uploaded_commands_match_the_catalog() ! {
 	}
 }
 
+// The commands that need the bot in the server: they post in its channels, manage its roles or
+// store its settings.
+const server_only = ['settings', 'track', 'alerts', 'leaderboard', 'rankroles']
+
+// Every command says where it works (#74): without Contexts, Discord does not offer it in DMs
+// with other people. A server-only command is not offered by a user install either, which runs
+// in servers Atreus is not in.
+fn test_commands_declare_where_they_work() ! {
+	mut api := testing.new_transport(testing.Response{
+		body: '{"id":"99","name":"Atreus"}'
+	}, testing.Response{
+		body: '[]'
+	})
+	mut bot := testing.client(none, api)
+	add_all(mut bot, &App{
+		version:    'test'
+		website:    ''
+		log:        obs.memory_logger()
+		metrics:    obs.new_metrics()
+		lane_check: true
+	})
+	bot.upload_commands()!
+	put := api.requests().filter(it.method == .put)
+	assert put.len == 1
+	mut limited := []string{}
+	for cmd in json2.decode[json2.Any](put[0].body)!.as_array() {
+		c := cmd.as_map()
+		name := c['name']!.str()
+		contexts := (c['contexts'] or { json2.Any('') }).str()
+		installs := (c['integration_types'] or { json2.Any('') }).str()
+		if name in server_only {
+			limited << name
+			assert contexts == '[0]', '${name}: ${contexts}'
+			assert installs == '[0]', '${name}: ${installs}'
+		} else {
+			assert contexts == '[0,1,2]', '${name} needs Contexts: ${contexts}'
+			assert installs == '[0,1]', '${name} needs Integrations: ${installs}'
+		}
+	}
+	assert limited.len == server_only.len, limited.str()
+}
+
 fn check_localized(c map[string]json2.Any, key string, es i18n.Translator) {
 	names := (c['name_localizations'] or { json2.Any(map[string]json2.Any{}) }).as_map()
 	descs := (c['description_localizations'] or { json2.Any(map[string]json2.Any{}) }).as_map()

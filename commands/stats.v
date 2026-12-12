@@ -42,7 +42,9 @@ struct StatArgs {
 	champion int
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'tierlist', description: 'Tier list by role from ranked Solo/Duo games')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('tierlist')]
 pub struct TierlistCommand {
 	app &App
@@ -52,7 +54,9 @@ mut:
 	cd      Cooldown
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'best', description: 'The five strongest champions of a role')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('best')]
 pub struct BestCommand {
 	app &App
@@ -62,7 +66,9 @@ mut:
 	cd      Cooldown
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'bans', description: 'The ten most banned champions')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('bans')]
 pub struct BansCommand {
 	app &App
@@ -71,7 +77,9 @@ mut:
 	cd      Cooldown
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'build', description: 'Build, runes, skill order and matchups of a champion')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('build')]
 pub struct BuildCommand {
 	app &App
@@ -82,7 +90,9 @@ mut:
 	cd       Cooldown
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'counters', description: 'The lane opponents a champion wins and loses against most')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('counters')]
 pub struct CountersCommand {
 	app &App
@@ -93,7 +103,9 @@ mut:
 	cd       Cooldown
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'synergies', description: 'The duo partners a champion wins most and least with')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('synergies')]
 pub struct SynergiesCommand {
 	app &App

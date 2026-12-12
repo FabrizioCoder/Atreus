@@ -2,7 +2,9 @@ module commands
 
 import veyfert
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'about', description: 'What Atreus is, and the legal notice')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('about')]
 pub struct About {
 	app &App

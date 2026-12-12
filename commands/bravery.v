@@ -10,7 +10,9 @@ import veyfert
 // /ultimatebravery (#40): a random champion, role, spells, keystone, skill to max and build,
 // from the current patch's static data, legal together. Again rolls a new one.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'ultimatebravery', description: 'A random champion, role and build')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('ultimatebravery')]
 pub struct Bravery {
 	app &App

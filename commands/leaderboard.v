@@ -43,6 +43,7 @@ fn (b BoardChoice) board() stats.Board {
 
 @[veyfert.Contexts('guild')]
 @[veyfert.Declare(name: 'leaderboard', description: 'The players this server tracks, ranked')]
+@[veyfert.Integrations('guild_install')]
 @[veyfert.Locale('leaderboard')]
 pub struct Leaderboard {
 	app &App

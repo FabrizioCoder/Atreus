@@ -22,7 +22,9 @@ const starter_icons = 29
 // Verify reads Riot without the cache; a user gets this many reads a minute.
 const link_checks_per_minute = 6
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'link', description: 'Link your Riot account to Discord')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('link')]
 pub struct Link {
 	app &App

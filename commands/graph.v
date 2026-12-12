@@ -22,7 +22,9 @@ pub enum GraphPeriod {
 
 const graph_periods = [GraphPeriod.d30, .d90, .season]
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'graph', description: 'Charts from what Atreus recorded')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('graph')]
 pub struct GraphCommand {
 	app &App

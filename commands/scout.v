@@ -19,7 +19,9 @@ import veyfert
 const scout_games = 20
 const scout_max = 5
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'scout', description: 'Scout a team from up to five Riot IDs')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('scout')]
 pub struct ScoutCommand {
 	app &App

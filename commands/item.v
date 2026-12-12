@@ -8,7 +8,9 @@ import veyfert
 
 // /item and /rune (#36): Data Dragon only, in the reply language, with autocomplete.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'item', description: 'An item: stats, cost and recipe')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('item')]
 pub struct ItemCommand {
 	app &App
@@ -16,7 +18,9 @@ mut:
 	item string @[veyfert.Autocomplete; veyfert.Desc: 'The item'; veyfert.MaxLength: 60]
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'rune', description: 'A rune and what it does')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('rune')]
 pub struct RuneCommand {
 	app &App

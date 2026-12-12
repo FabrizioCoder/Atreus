@@ -71,7 +71,9 @@ fn (q HistoryQueue) query(count int) riot.MatchIdsQuery {
 	}
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'history', description: 'Recent matches of a player')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('history')]
 pub struct History {
 	app &App

@@ -13,7 +13,9 @@ fn (l LanguageChoice) saved() string {
 	return if l == .auto { '' } else { l.str() }
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'language', description: 'The language Atreus answers you in')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('language')]
 pub struct Language {
 	app &App
