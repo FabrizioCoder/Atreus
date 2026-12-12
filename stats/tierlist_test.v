@@ -67,6 +67,25 @@ fn test_best_choice() {
 	}
 }
 
+// Two patches with 300 and 200 games of a matchup have enough games together.
+fn test_patches_add_up() {
+	old := [store.PairStat{store.pair_vs, 'TOP', 266, 'TOP', 777, 300, 140},
+		store.PairStat{store.pair_vs, 'TOP', 266, 'TOP', 122, 90, 40}]
+	new := [store.PairStat{store.pair_vs, 'TOP', 266, 'TOP', 777, 200, 100},
+		store.PairStat{store.pair_with, 'TOP', 266, 'JUNGLE', 777, 50, 20}]
+	sum := add_pairs([old, new])
+	assert sum == [store.PairStat{store.pair_vs, 'TOP', 266, 'TOP', 777, 500, 240}, old[1], new[1]]
+	m := matchups(sum, Minimums{}, 5)
+	assert m.hard.map(it.choice) == ['777'] && m.hard[0].win_rate == 48.0 && m.hidden == 2
+	assert matchups(old, Minimums{}, 5).hard.len == 0 && matchups(new, Minimums{}, 5).hard.len == 0
+	assert add_champions([[store.ChampionStat{'TOP', 266, 700, 300}],
+		[store.ChampionStat{'JUNGLE', 266, 10, 5}, store.ChampionStat{'TOP', 266, 600, 310}]]) == [
+		store.ChampionStat{'TOP', 266, 1300, 610},
+		store.ChampionStat{'JUNGLE', 266, 10, 5},
+	]
+	assert add_pairs([]) == []
+}
+
 fn test_matchups() {
 	pairs := [
 		store.PairStat{store.pair_vs, 'BOTTOM', 1, 'BOTTOM', 2, 1000, 400},
