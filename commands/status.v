@@ -11,7 +11,9 @@ import veyfert
 // so one image answers "is it just me?". Channel alerts (/alerts) post the same card once per
 // incident and edit it as Riot updates it.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'status', description: 'Riot incidents and maintenance for a region')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('status')]
 pub struct StatusCommand {
 	app &App

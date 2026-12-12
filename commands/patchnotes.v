@@ -11,7 +11,9 @@ import veyfert
 // notes, staticdata/notes.v), with Riot's full notes behind a button. /alerts posts the same
 // card once per patch per channel.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'patchnotes', description: 'What changed in a patch: buffs, nerfs and adjustments')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('patchnotes')]
 pub struct PatchnotesCommand {
 	app &App

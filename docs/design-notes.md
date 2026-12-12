@@ -3,7 +3,7 @@
 M8 ([milestone](https://github.com/FabrizioCoder/Atreus/milestone/9)) collects ideas that are not
 planned yet. For each one, this page records what would change in the code, the data it needs,
 the Riot policy outcome ([riot-policy.md](riot-policy.md)) and the open questions. Each note is
-small enough to turn into a plan when the idea is picked up. None of them is built.
+small enough to turn into a plan when the idea is picked up. Only #74 is built.
 
 ## #69 HTTP interactions as a fallback
 
@@ -86,21 +86,8 @@ without stakes need their own review.
 
 ## #74 User installs and DMs
 
-**veyfert supports it.** `@[veyfert.Contexts('guild', 'bot_dm', 'private_channel')]` and
-`integration_types` (`guild_install`, `user_install`) are in the declarations.
-
-**What would change.** Five commands are marked `Contexts('guild')` today. The other commands
-would add `bot_dm` and `private_channel` and `user_install`, after a review of what each one
-assumes:
-
-- Player lookups, game data and stats work anywhere.
-- Server features (`/track`, `/alerts`, `/settings`, `/leaderboard`, `/rankroles`, `/teams`)
-  stay guild-only. In a DM, Discord hides them.
-- In a user-installed context, a command runs in a server without the bot, so it has no bot
-  permissions there. Answers must not rely on posting outside the interaction: no channel
-  messages and no roles.
-- `info_of` already treats `guild_id` as optional. The per-server budget (`AbuseGuard`) skips
-  interactions with no guild, and the per-user cooldown still applies.
+**Built.** Every command but the five that need Atreus in the server works in DMs and for users
+who add Atreus to their account. [commands.md](commands.md#where-a-command-works) has the rules.
 
 ## #75 `/challenges` leaderboards
 

@@ -14,7 +14,9 @@ import veyfert.discord
 // played one champion. Mastery comes from champion-mastery-v4; the last game with a champion is
 // searched in the player's recent matches, which /profile and /history share in the cache.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'mastery', description: 'A player’s top champions by mastery')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('mastery')]
 pub struct MasteryCommand {
 	app &App
@@ -25,7 +27,9 @@ mut:
 	cd      Cooldown
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'lastplayed', description: 'When a player last played a champion')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('lastplayed')]
 pub struct LastPlayedCommand {
 	app &App

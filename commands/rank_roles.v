@@ -176,6 +176,7 @@ pub enum RoleTier {
 
 @[veyfert.Contexts('guild')]
 @[veyfert.Declare(name: 'rankroles', description: 'Roles by rank: set them up, or get yours')]
+@[veyfert.Integrations('guild_install')]
 @[veyfert.Locale('rankroles')]
 pub struct RankRolesCommand {
 	app &App

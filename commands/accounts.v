@@ -98,7 +98,9 @@ fn accounts_components(user u64, mine []store.LinkedAccount, tr i18n.Translator)
 	return out
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'accounts', description: 'Your linked Riot accounts and the primary one')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('accounts')]
 pub struct AccountsCommand {
 	app &App
@@ -136,7 +138,9 @@ pub fn (h AccountsSelect) run(mut ctx veyfert.ComponentContext) ! {
 	)!
 }
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'unlink', description: 'Unlink one of your Riot accounts')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('unlink')]
 pub struct Unlink {
 	app &App

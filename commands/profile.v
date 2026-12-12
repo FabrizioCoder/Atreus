@@ -30,7 +30,9 @@ const profile_table = 7
 const profile_graph_days = 30
 const profile_pages = ['summary', 'ranked', 'champions']
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'profile', description: "A player's rank, champions and recent form")]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('profile')]
 pub struct Profile {
 	app &App

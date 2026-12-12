@@ -15,7 +15,9 @@ import veyfert.discord
 // together. Head-to-head shows only when both accounts are linked and both owners turned it on
 // in /privacy; otherwise the panel says it is unavailable.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'compare', description: 'Compare two players')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('compare')]
 pub struct CompareCommand {
 	app &App

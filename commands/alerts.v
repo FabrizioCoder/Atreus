@@ -33,6 +33,7 @@ fn (f FeedChoice) kind() string {
 
 @[veyfert.Contexts('guild')]
 @[veyfert.Declare(name: 'alerts', description: 'Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel, recaps')]
+@[veyfert.Integrations('guild_install')]
 @[veyfert.Locale('alerts')]
 @[veyfert.Perms('manage_guild')]
 pub struct Alerts {

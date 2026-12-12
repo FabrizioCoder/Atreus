@@ -13,6 +13,7 @@ import veyfert.discord
 
 @[veyfert.Contexts('guild')]
 @[veyfert.Declare(name: 'track', description: 'Follow a player: their games are posted in a channel')]
+@[veyfert.Integrations('guild_install')]
 @[veyfert.Locale('track')]
 @[veyfert.Perms('manage_guild')]
 pub struct TrackCommand {

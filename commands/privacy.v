@@ -8,7 +8,9 @@ import veyfert.discord
 
 // /privacy says what Atreus keeps about the user and deletes all of it on request (#28).
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'privacy', description: 'What Atreus stores about you, and deleting it')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('privacy')]
 pub struct Privacy {
 	app &App

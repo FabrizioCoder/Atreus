@@ -16,7 +16,9 @@ import veyfert
 // follows the game once it is played; one DM per game. The worker polls the users who turned it
 // on with the tracking share of the request budget.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'lanecheck', description: 'A DM with your lane matchup when your ranked game starts')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('lanecheck')]
 pub struct LaneCheckCommand {
 	app &App

@@ -22,7 +22,9 @@ const teams_splits = 5
 const teams_close = 0.05 // a difference up to 5% shows green
 const teams_default_ladder = 1200.0 // Gold IV, when nobody in the lobby is ranked
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'teams', description: 'Balanced 5v5 teams for a custom game from ten players')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('teams')]
 pub struct TeamsCommand {
 	app &App

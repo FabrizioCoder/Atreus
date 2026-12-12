@@ -11,7 +11,9 @@ import veyfert
 // cached for 6 hours (riot.ep_rotation) and the card, keyed by the champions in it, for the
 // whole week.
 
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'rotation', description: 'This week’s free champions')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('rotation')]
 pub struct RotationCommand {
 	app &App

@@ -104,6 +104,35 @@ fn test_profile_by_riot_id() ! {
 	assert card.contains('Ranked') && card.contains('Champions')
 }
 
+// in_dm is the same interaction sent from a DM: no server, and `user` instead of `member`.
+fn in_dm(payload string) string {
+	user := payload.find_between('"member":{"user":', ',"roles"')
+	member := '"member":{' + payload.find_between('"member":{', '},"app_permissions"') + '}'
+	return payload.replace('"guild_id":"30",', '').replace(member, '"user":${user},"context":1')
+}
+
+// A DM has no server and no member (#74): the command answers, and the same person can turn its
+// pages there.
+fn test_profile_in_a_dm() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	dm := in_dm(testing.command_interaction('profile', s.pt_by_id()))
+	assert !dm.contains('guild_id') && !dm.contains('"member"'), dm
+	assert dm.contains('"user":{"id":"7"'), dm
+	first := s.bot.handle_http(dm, 2 * time.second).body
+	assert first.contains('"type":5') && !first.contains('"flags":64'), first
+	card := s.api.wait(1, 15 * time.second) or { return error('no card') }.body
+	assert card.contains('attachment://card.png'), card
+	button := 'pg:profile:' + card.all_after('pg:profile:').all_before('"')
+	mine := s.bot.handle_http(in_dm(testing.component_interaction(button, [])), 2 * time.second).body
+	assert mine.contains('"type":6'), mine
+	other := s.bot.handle_http(in_dm(testing.component_interaction(button, [], user_id: '8')),
+		2 * time.second).body
+	assert other.contains('"type":4') && other.contains('"flags":64'), other
+}
+
 // Every page renders from the stored arguments.
 fn test_profile_pages_render() ! {
 	mut s := lk_setup()

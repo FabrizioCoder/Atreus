@@ -17,7 +17,9 @@ import veyfert.discord
 const match_pages = ['summary', 'scoreboard', 'timeline']
 
 // `match` is a V keyword
+@[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'match', description: 'One recent match in depth')]
+@[veyfert.Integrations('guild_install, user_install')]
 @[veyfert.Locale('match_')]
 pub struct MatchCommand {
 	app &App

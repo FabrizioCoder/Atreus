@@ -14,6 +14,7 @@ const announcement_channel = 5
 
 @[veyfert.Contexts('guild')]
 @[veyfert.Declare(name: 'settings', description: 'Server language, default region and feed channel')]
+@[veyfert.Integrations('guild_install')]
 @[veyfert.Locale('settings')]
 @[veyfert.Perms('manage_guild')]
 pub struct Settings {
