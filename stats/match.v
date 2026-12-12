@@ -10,7 +10,8 @@ pub const blue = 100
 pub const red = 200
 
 // Score is the Atreus score of one player: 0 to 100, from kill participation, damage share,
-// KDA, vision and farm. Supports are not judged on farm.
+// KDA, vision and farm. Supports are not judged on farm, and Arena, which has neither wards nor
+// minions, is judged on the first three alone.
 pub struct Score {
 pub:
 	puuid     string
@@ -34,7 +35,7 @@ pub enum Highlight {
 pub fn team_kills(m riot.Match, team int) int {
 	mut n := 0
 	for p in m.info.participants {
-		if p.team_id == team {
+		if side_of(p) == team {
 			n += p.kills
 		}
 	}
@@ -44,7 +45,7 @@ pub fn team_kills(m riot.Match, team int) int {
 fn team_damage(m riot.Match, team int) int {
 	mut n := 0
 	for p in m.info.participants {
-		if p.team_id == team {
+		if side_of(p) == team {
 			n += p.total_damage_dealt_to_champions
 		}
 	}
@@ -56,10 +57,10 @@ fn clamp01(x f64) f64 {
 }
 
 pub fn score_of(m riot.Match, p riot.Participant) Score {
-	kills := team_kills(m, p.team_id)
+	kills := team_kills(m, side_of(p))
 	involved := p.kills + p.assists
 	kp := if kills == 0 { 0.0 } else { f64(involved) / f64(kills) }
-	dmg_total := team_damage(m, p.team_id)
+	dmg_total := team_damage(m, side_of(p))
 	share := if dmg_total == 0 {
 		0.0
 	} else {
@@ -68,9 +69,11 @@ pub fn score_of(m riot.Match, p riot.Participant) Score {
 	minutes := math.max(1.0, f64(m.info.game_duration) / 60.0)
 	kda := f64(p.kills + p.assists) / f64(if p.deaths == 0 { 1 } else { p.deaths })
 	vision := clamp01(f64(p.vision_score) / minutes / 2.5)
+	arena := is_arena(m)
+	// A team of three shares its kills and damage among fewer players than one of five.
 	parts := {
-		Highlight.kill_participation: clamp01(kp / 0.75)
-		.damage:                      clamp01(share / 0.3)
+		Highlight.kill_participation: clamp01(kp / if arena { 1.0 } else { 0.75 })
+		.damage:                      clamp01(share / if arena { 0.5 } else { 0.3 })
 		.deathless:                   clamp01(kda / 8)
 		.vision:                      vision
 		.farm:                        if p.team_position == 'UTILITY' {
@@ -79,12 +82,20 @@ pub fn score_of(m riot.Match, p riot.Participant) Score {
 			clamp01(f64(p.cs()) / minutes / 9)
 		}
 	}
-	weights := {
-		Highlight.kill_participation: 0.30
-		.damage:                      0.25
-		.deathless:                   0.20
-		.vision:                      0.15
-		.farm:                        0.10
+	weights := if arena {
+		{
+			Highlight.kill_participation: 0.40
+			.damage:                      0.33
+			.deathless:                   0.27
+		}
+	} else {
+		{
+			Highlight.kill_participation: 0.30
+			.damage:                      0.25
+			.deathless:                   0.20
+			.vision:                      0.15
+			.farm:                        0.10
+		}
 	}
 	mut total := 0.0
 	mut best := Highlight.kill_participation

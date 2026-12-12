@@ -974,3 +974,44 @@ fn test_lane_check_card() ! {
 	assert img.height == height_default
 	save('lane-check.png', img)
 }
+
+// The Arena scoreboard: six teams of three and eight duos both fit, with readable text.
+fn test_arena_scoreboard() ! {
+	r := renderer()
+	for shape in [[6, 3], [8, 2]] {
+		mut teams := []TeamBlock{}
+		for t in 0 .. shape[0] {
+			teams << TeamBlock{
+				title:  '${t + 1}.º lugar'
+				win:    t < shape[0] / 2
+				color:  if t < shape[0] / 2 { win } else { loss }
+				totals: '63,9K oro'
+				rows:   []ScoreRow{len: shape[1], init: ScoreRow{
+					name:   'Un nombre muy largo ${index}'
+					kda:    '15 / 10 / 24'
+					damage: 0.5
+					dmg:    '65k'
+					me:     t == 3 && index == 0
+					note:   if t == 3 && index == 0 { 'Tú · MVP 83' } else { '' }
+				}}
+			}
+		}
+		board := MatchScoreboard{
+			tabs:         MatchTabs{
+				labels: ['Resumen', 'Marcador']
+				short:  'Arena · 25:41'
+				trace:  'Sombra Arcana#LAS'
+			}
+			damage_label: 'Daño'
+			grid:         true
+			teams:        teams
+		}
+		svg := board.svg(r)
+		text := svg.str()
+		assert text.contains('${shape[0]}.º lugar'.to_upper()) && text.contains('15 / 10 / 24')
+		assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+		img := board.render(r)!
+		assert img.height == height_default
+		save('match-arena-${shape[0]}.png', img)
+	}
+}

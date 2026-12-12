@@ -102,16 +102,28 @@ page again from them.
 |---|---|---|
 | `/profile` | Summary, Ranked, Champions | summoner, league entries, top 30 mastery, last 20 match IDs and the matches, live game |
 | `/rank` | one, all queues or the one asked for | summoner, league entries |
-| `/history` | 3 pages of 7 | last 21 match IDs and the matches, filtered by queue |
-| `/match` | Summary, Scoreboard, Timeline (Arena: no timeline; remake: summary only) | match IDs, the match, its timeline |
+| `/history` | 3 pages of 7 | last 21 match IDs and the matches, filtered by queue (the Arena filter asks for each Arena queue) |
+| `/match` | Summary, Scoreboard, Timeline (Arena: no timeline, and the scoreboard has a block per team; remake: summary only) | match IDs, the match, its timeline |
 | `/mastery` | one: top 10 champions, the bar is progress to the next level (#34) | all champion masteries, mastery score |
 | `/compare` | Stats, Champions (#39) | for each player: the last 20 ranked match IDs and the matches, league entries; head-to-head only between two linked players who both turned it on in `/privacy` |
-| `/live` | Teams, Runes and bans (#33) | the live game, then each player's league entries (at most 10, Summoner's Rift only); win rates, form and the insight line only from matches already cached |
+| `/live` | Teams, Runes and bans (#33); Arena: one list of players | the live game, then each player's league entries (at most 10, Summoner's Rift only); win rates, form and the insight line only from matches already cached |
 | `/lastplayed` | one: when a champion was last played, and the last game with it (#34) | the champion's mastery (404 is "never played"), last 20 match IDs and the matches |
 
 LP changes and the LP graph come from the LP snapshots (`store.Snapshots`, #49): a game shows
 its LP only when snapshots before and after it exist; otherwise the LP column is hidden rather
 than guessed. Riot's league-v4 has no Arena rating, so Arena shows as unranked.
+
+### Arena
+
+`stats.is_arena` recognizes Arena by its game mode (`CHERRY`) or its queue: 1750 and 1740 (six
+teams of three), and 1700 and 1710 (the duos of before). Riot's public queue list has only the last
+two, so a new queue ID shows up as Arena through the mode; add it to `stats.arena_queues` so the
+`/history` filter finds it too.
+
+- A team is `playerSubteamId` (`stats.side_of`). `teamId` only says who finished in the top half.
+- The result is the place. Scores leave out vision and farm, which Arena does not have.
+- The live API lists all 18 players as one team, without saying who plays with whom, so `/live`
+  shows one list.
 
 `match` is a V keyword, so its `CommandTexts` field is `match_`
 (`@[veyfert.Locale('match_')]`); its catalog keys are still `cmd.match.*`.
