@@ -262,7 +262,7 @@ fn (a &App) lastplayed_page(raw string, _ int, fresh bool, tr i18n.Translator) !
 			...card
 			has_game: true
 			win:      g.win
-			result:   tr.t(if g.win { 'lastplayed.win' } else { 'lastplayed.loss' }, {})
+			result:   game_result(g, tr)
 			game_sub: '${queue_name(g.queue, tr)} · ${g.ended.day} ${tr.t('month.short.${g.ended.month}', {})}'
 			kda:      '${g.kills}/${g.deaths}/${g.assists}'
 			count:    tr.p('lastplayed.count', with.len, {

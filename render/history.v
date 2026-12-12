@@ -25,12 +25,13 @@ pub enum RowResult {
 pub struct HistoryRow {
 pub:
 	result   RowResult
-	square   string // file
-	title    string // 'Victoria', 'Arena'
-	sub      string // 'SOLO/DÚO · 28:10'
-	main     string // '8 / 2 / 11', '3.º lugar'
-	main_sub string // '9.5 KDA'; '' for Arena
-	detail   string // '212 CS · 7.5', 'Dúo con Lulu'
+	square   string   // file
+	title    string   // 'Victoria', 'Arena'
+	sub      string   // 'SOLO/DÚO · 28:10'
+	main     string   // '8 / 2 / 11', '3.º lugar'
+	main_sub string   // '9.5 KDA'; Arena: '8 / 6 / 5'
+	detail   string   // '212 CS · 7.5'; Arena: 'con'
+	mates    []string // Arena: the squares of the rest of the team, after `detail`
 	items    []string
 	lp       string // '+21'; '' when unknown
 	lp_up    bool
@@ -147,6 +148,11 @@ fn history_row(mut s Svg, r &Renderer, top f64, row HistoryRow, show_lp bool) {
 		color: muted
 	}
 	s.text(510, top + 41, r.fonts.fit(row.detail, detail, 155), detail)
+	mut mx := 510 + r.fonts.width(row.detail, detail) + 10
+	for mate in row.mates#[..2] {
+		rounded_image(mut s, mx, top + 14, 40, 8, mate)
+		mx += 46
+	}
 	for i in 0 .. 6 {
 		file := if i < row.items.len { row.items[i] } else { '' }
 		rounded_image(mut s, 676 + i * 42, top + 15, 38, 6, file)

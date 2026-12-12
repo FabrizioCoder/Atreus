@@ -60,6 +60,7 @@ pub:
 	wr_label  string // 'WR campeón · partidas'
 	avg_label string // 'Promedio'
 	vs        string
+	note      string // under the teams, when there are no ranks: '' hides it
 	teams     []LiveTeam
 }
 
@@ -80,6 +81,9 @@ fn live_col_x(i int) f64 {
 	return f64(margin) + f64(i) * (live_col_w + live_gap)
 }
 
+// live_one_line is the height under which a row has room for one line of text only.
+const live_one_line = 46.0
+
 // live_rows fits the longest team between `top` and `bottom`: 5 rows keep the design's 68 px,
 // Arena's longer lists get smaller rows.
 fn live_rows(teams []LiveTeam, top f64, bottom f64) (f64, f64) {
@@ -88,7 +92,7 @@ fn live_rows(teams []LiveTeam, top f64, bottom f64) (f64, f64) {
 		n = math.max(n, t.players.len)
 	}
 	pitch := math.min(77.5, (bottom - top) / f64(n))
-	return pitch, pitch - 10
+	return pitch, pitch - if pitch < 60 { 6 } else { 10 }
 }
 
 fn live_row_box(mut s Svg, x f64, top f64, h f64, me bool) {
@@ -165,6 +169,9 @@ pub fn (c LiveTeams) svg(r &Renderer) Svg {
 			top += pitch
 		}
 	}
+	if c.note != '' {
+		s.text(margin, 699, r.fonts.fit(c.note, live_head, width - 2 * margin), live_head)
+	}
 	// The average rank of each team, when someone in it is ranked.
 	if c.teams.len >= 2 && (c.teams[0].average != '' || c.teams[1].average != '') {
 		s.line(margin, 667, width - margin, 667, line_color, 1)
@@ -195,14 +202,20 @@ pub fn (c LiveTeams) svg(r &Renderer) Svg {
 fn live_team_row(mut s Svg, r &Renderer, x f64, top f64, h f64, p LivePlayer) {
 	live_row_box(mut s, x, top, h, p.me)
 	mid := top + h / 2
-	sq := math.min(50.0, h - 14)
+	one_line := h < live_one_line
+	sq := math.min(50.0, h - if one_line { 6 } else { 14 })
 	rounded_image(mut s, x + 10, mid - sq / 2, sq, 8, p.square)
 	nx := x + sq + 25
 	right := x + live_col_w - 14
 	// The rank sits at a fixed column; the name stops before it.
 	rank_x := x + 285
-	s.text(nx, mid - 2, r.fonts.fit(p.name, live_name, rank_x - nx - 10), live_name)
-	s.text(nx, mid + 22, r.fonts.fit(p.sub, live_sub, rank_x - nx - 10), live_sub)
+	if one_line {
+		s.text(nx, mid + 7, r.fonts.fit(p.name, live_name, rank_x - nx - 10), live_name)
+		s.text(rank_x, mid + 6, r.fonts.fit(p.sub, live_sub, 150), live_sub)
+	} else {
+		s.text(nx, mid - 2, r.fonts.fit(p.name, live_name, rank_x - nx - 10), live_name)
+		s.text(nx, mid + 22, r.fonts.fit(p.sub, live_sub, rank_x - nx - 10), live_sub)
+	}
 	num_style := TextStyle{
 		size:   19
 		weight: 500

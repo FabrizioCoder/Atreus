@@ -19,19 +19,31 @@ pub:
 	assists       int
 	cs            int
 	items         []int // the six item slots; 0 is empty. The trinket is left out.
-	placement     int   // Arena: 1 to 8; 0 elsewhere
-	partner       int   // Arena: the duo partner's champion; 0 elsewhere
+	placement     int   // Arena: 1 is the winner; 0 elsewhere
+	mates         []int // Arena: the champions of the rest of the team; empty elsewhere
 	seconds       i64
 	team          int // 100 blue, 200 red; Arena: the subteam
 	vision        int // vision score
 	damage        int // damage dealt to champions
 }
 
-// arena_queues are the queue IDs of Arena.
-pub const arena_queues = [1700, 1710]
+// arena_queues are the queue IDs of Arena: teams of three (1750 and 1740), then the duos of
+// before. Riot's public queue list has only the duos.
+pub const arena_queues = [1750, 1740, 1700, 1710]
+
+// is_arena reads the mode too, so the next queue ID of Arena is drawn as Arena at once.
+pub fn is_arena(m riot.Match) bool {
+	return m.info.game_mode == 'CHERRY' || m.info.queue_id in arena_queues
+}
 
 pub fn (g Game) is_arena() bool {
-	return g.queue in arena_queues
+	return g.placement > 0 || g.queue in arena_queues
+}
+
+// side_of is the team a player is on. Arena's teams are the subteams: Riot puts its players in
+// 100 or 200 by whether they finished in the top half.
+pub fn side_of(p riot.Participant) int {
+	return if p.player_subteam_id != 0 { p.player_subteam_id } else { p.team_id }
 }
 
 // games_of takes a player's line out of each match, newest first. Remakes are left out: they
@@ -46,11 +58,11 @@ pub fn games_of(puuid string, matches []riot.Match) []Game {
 			if p.puuid != puuid {
 				continue
 			}
-			mut partner := 0
-			if m.info.queue_id in arena_queues && p.player_subteam_id != 0 {
+			mut mates := []int{}
+			if is_arena(m) {
 				for o in m.info.participants {
-					if o.puuid != puuid && o.player_subteam_id == p.player_subteam_id {
-						partner = o.champion_id
+					if o.participant_id != p.participant_id && side_of(o) == side_of(p) {
+						mates << o.champion_id
 					}
 				}
 			}
@@ -74,13 +86,9 @@ pub fn games_of(puuid string, matches []riot.Match) []Game {
 				cs:            p.cs()
 				items:         [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5]
 				placement:     p.placement
-				partner:       partner
+				mates:         mates
 				seconds:       m.info.game_duration
-				team:          if p.player_subteam_id != 0 {
-					p.player_subteam_id
-				} else {
-					p.team_id
-				}
+				team:          side_of(p)
 				vision:        p.vision_score
 				damage:        p.total_damage_dealt_to_champions
 			}

@@ -272,7 +272,7 @@ fn (a &App) compare_page(raw string, page int, fresh bool, tr i18n.Translator) !
 			games:          if allowed {
 				together#[..3].map(render.CompareGame{
 					win:      it.a.win
-					result:   tr.t(if it.a.win { 'lastplayed.win' } else { 'lastplayed.loss' }, {})
+					result:   game_result(it.a, tr)
 					square_a: look.square(it.a.champion)
 					square_b: look.square(it.b.champion)
 					meta:     '${queue_name(it.a.queue, tr)} · ${compare_ago(now - it.a.ended, tr)}'

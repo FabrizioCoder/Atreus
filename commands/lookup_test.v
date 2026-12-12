@@ -391,6 +391,42 @@ fn test_history_rows() {
 		placement: 3
 	}, map[string]int{}, StaticLook{}, es)
 	assert arena.result == .arena && arena.main == '3.º lugar' && arena.lp == ''
+	assert arena.main_sub == '8 / 2 / 11' && arena.sub == '25:07' && arena.detail == ''
+	trio := history_row(stats.Game{
+		...game
+		queue:     1750
+		placement: 4
+		mates:     [92, 432]
+	}, map[string]int{}, StaticLook{}, es)
+	assert trio.title == 'Arena' && trio.main == '4.º lugar'
+	assert trio.detail == 'con' && trio.mates.len == 2
+	assert game_result(stats.Game{ queue: 1750, placement: 1 }, en) == '1st place'
+	assert game_result(game, en) == 'Victory'
+}
+
+// Riot filters match IDs by one queue, and Arena has several.
+fn test_history_of_arena_reads_every_arena_queue() ! {
+	assert newest_ids([['LA2_30', 'LA2_9'], [], ['LA2_100', 'LA2_30']], 10) == [
+		'LA2_100',
+		'LA2_30',
+		'LA2_9',
+	]
+	assert newest_ids([['LA2_3', 'LA2_2'], ['LA2_4']], 2) == ['LA2_4', 'LA2_3']
+	places := [stats.Game{
+		placement: 1
+	}, stats.Game{
+		placement: 4
+	}]
+	assert average_place(places) == 2.5 && average_place([]stats.Game{}) == 0
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	mut rc := s.app.riot_client()!
+	p := region_of('kr') or { return error('no region') }
+	before := s.server.calls('/asia/lol/match/v5/matches/by-puuid')
+	history_ids(mut rc, p, s.puuid, HistoryQueue.arena, 21)!
+	assert s.server.calls('/asia/lol/match/v5/matches/by-puuid') - before == stats.arena_queues.len
 }
 
 fn (s LookupSetup) mt_args(match_id string) string {
@@ -494,12 +530,22 @@ fn test_match_labels() {
 		}
 	}
 	assert match_labels(ranked, tr) == ['Resumen', 'Marcador', 'Línea de tiempo']
-	arena := riot.Match{
+	for queue in stats.arena_queues {
+		arena := riot.Match{
+			info: riot.MatchInfo{
+				queue_id: queue
+			}
+		}
+		assert match_labels(arena, tr).len == 2 && match_queue(arena, tr) == 'Arena'
+		assert queue_name(queue, tr) == 'Arena'
+	}
+	newer := riot.Match{
 		info: riot.MatchInfo{
-			queue_id: 1700
+			game_mode: 'CHERRY'
+			queue_id:  1799
 		}
 	}
-	assert match_labels(arena, tr).len == 2
+	assert match_labels(newer, tr).len == 2 && match_queue(newer, tr) == 'Arena'
 	remake := riot.Match{
 		info: riot.MatchInfo{
 			queue_id:           420
@@ -507,6 +553,60 @@ fn test_match_labels() {
 		}
 	}
 	assert match_labels(remake, tr) == ['Resumen']
+}
+
+// An Arena game of six teams of three: the scoreboard has a block per team, by placement.
+fn test_match_arena() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	es := i18n.new(i18n.spanish)
+	mut players := []riot.Participant{}
+	for i in 0 .. 18 {
+		team := i % 6 + 1
+		players << riot.Participant{
+			participant_id:                  i + 1
+			puuid:                           'p${i}'
+			riot_id_game_name:               'Jugador ${i}'
+			champion_name:                   'C${i}'
+			team_id:                         if team > 3 { 100 } else { 200 }
+			win:                             team > 3
+			player_subteam_id:               team
+			placement:                       7 - team
+			kills:                           i
+			gold_earned:                     10000
+			total_damage_dealt_to_champions: 1000 * (i + 1)
+			total_damage_taken:              5000
+		}
+	}
+	m := riot.Match{
+		info: riot.MatchInfo{
+			game_mode:     'CHERRY'
+			queue_id:      1750
+			game_duration: 1541
+			participants:  players
+		}
+	}
+	me := players[8] // subteam 3, so fourth
+	tabs := render.MatchTabs{
+		labels: match_labels(m, es)
+	}
+	sum := s.app.match_summary(m, me, tabs, StaticLook{}, es)
+	assert sum.result == '4.º lugar' && sum.outcome == .arena
+	assert sum.role == 'Con C2 + C14', sum.role
+	assert sum.stats.map(it.label) == ['Oro', 'Daño', 'KP', 'Recibido']
+	assert sum.stats[2].sub == '8 / 24', 'the kills of the team of three'
+	board := s.app.match_scoreboard(m, me, tabs, StaticLook{}, es)
+	assert board.grid && board.teams.len == 6
+	assert board.teams.all(it.rows.len == 3)
+	assert board.teams.map(it.title) == ['1.º lugar', '2.º lugar', '3.º lugar', '4.º lugar',
+		'5.º lugar', '6.º lugar']
+	assert board.teams.map(it.win) == [true, true, true, false, false, false]
+	assert board.teams[3].rows.map(it.name) == ['Jugador 2', 'Jugador 8', 'Jugador 14']
+	assert board.teams[3].rows.map(it.me) == [false, true, false]
+	assert board.teams[3].totals == '30,0K oro', board.teams[3].totals
+	assert board.render(s.app.card_renderer()!)!.height == 675
 }
 
 fn test_match_formats() {
@@ -651,6 +751,36 @@ fn test_live_aram_game() ! {
 	p := f(live_args(22, 'Player 24'), 0, false, es)!
 	assert p.image.height == 780
 	assert p.summary.contains('ARAM') && p.summary.contains('<t:'), p.summary
+	assert s.server.calls('/kr/lol/league') == 0
+}
+
+// Riot lists the 18 players of Arena as one team and does not say who plays with whom.
+fn test_live_arena_game() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	mut players := []string{}
+	for i in 0 .. 18 {
+		players << '{"puuid":"arena-${i}","riotId":"Jugador ${i}#FAKE","championId":${i + 1},"teamId":100,"spell1Id":2201,"spell2Id":2202,"bot":false}'
+	}
+	s.server.fail(fake.Fault{
+		prefix: '/kr/lol/spectator'
+		status: 200
+		times:  -1
+		body:   '{"gameId":5,"gameMode":"CHERRY","gameType":"MATCHED","gameQueueConfigId":1750,"mapId":30,"gameLength":60,"participants":[${players.join(',')}],"bannedChampions":[]}'
+	})
+	f := s.app.pagers['live'] or { return error('live is not paged') }
+	args := json2.encode(ProfileArgs{
+		platform:  'kr'
+		game_name: 'Jugador 4'
+		tag_line:  'FAKE'
+		puuid:     'arena-4'
+	})
+	p := f(args, 0, false, i18n.new(i18n.spanish))!
+	assert p.labels == ['Jugadores'] && p.image.height == 780
+	assert p.summary.contains('Arena'), p.summary
+	assert !p.alt.contains('contra'), p.alt
 	assert s.server.calls('/kr/lol/league') == 0
 }
 

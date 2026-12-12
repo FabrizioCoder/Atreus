@@ -141,6 +141,11 @@ fn live_insights(lines []LiveLine, look StaticLook, tr i18n.Translator) []string
 	return out#[..2]
 }
 
+// live_is_arena is whether the game is Arena, whose players Riot lists as one team of 18.
+fn live_is_arena(g riot.CurrentGame) bool {
+	return g.game_mode == 'CHERRY' || g.game_queue_config_id in stats.arena_queues
+}
+
 fn (a &App) live_page(raw string, page int, fresh bool, tr i18n.Translator) !Page {
 	args := json2.decode[ProfileArgs](raw)!
 	p := region_of(args.platform) or { return error('live: bad platform ${args.platform}') }
@@ -196,9 +201,29 @@ fn (a &App) live_page(raw string, page int, fresh bool, tr i18n.Translator) !Pag
 	look := a.static_look(tr)
 	me := g.participants.filter(it.puuid == args.puuid)
 	my_champion := if me.len > 0 { look.champion_name(me[0].champion_id, '') } else { '' }
+	arena := live_is_arena(g)
 	mut teams := []render.LiveTeam{}
 	mut champions := []string{}
-	for ti, team_id in [100, 200] {
+	if arena {
+		// The live API does not say who teams with whom: one list, in two columns.
+		champions << lines.map(look.champion_name(it.part.champion_id, '')).join(', ')
+		half := (lines.len + 1) / 2
+		for i, column in [lines[..half], lines[half..]] {
+			mut players := []render.LivePlayer{}
+			for l in column {
+				players << render.LivePlayer{
+					...a.live_player(l, l.part.puuid == args.puuid, false, look, tr)
+					sub: look.champion_name(l.part.champion_id, '')
+				}
+			}
+			teams << render.LiveTeam{
+				title:   if i == 0 { tr.p('live.players', lines.len, {}) } else { '' }
+				color:   render.coral
+				players: players
+			}
+		}
+	}
+	for ti, team_id in if arena { []int{} } else { [100, 200] } {
 		team := lines.filter(it.part.team_id == team_id)
 		champions << team.map(look.champion_name(it.part.champion_id, '')).join(', ')
 		mut ban_files := []string{}
@@ -223,20 +248,31 @@ fn (a &App) live_page(raw string, page int, fresh bool, tr i18n.Translator) !Pag
 	}
 	queue_label := if g.game_type.starts_with('CUSTOM') {
 		tr.t('live.custom', {})
+	} else if arena {
+		tr.t('queue.arena', {})
 	} else {
 		queue_name(g.game_queue_config_id, tr)
 	}
 	map_key := 'live.map.${g.map_id}'
-	meta := if tr.has(map_key) { '${tr.t(map_key, {})} · ${queue_label}' } else { queue_label }
+	meta := if tr.has(map_key) && !arena {
+		'${tr.t(map_key, {})} · ${queue_label}'
+	} else {
+		queue_label
+	}
 	tabs := render.LiveTabs{
-		labels: [tr.t('live.tab.teams', {}), tr.t('live.tab.runes', {})]
+		// Arena has no runes, and its spells are the same for everyone.
+		labels: if arena {
+			[tr.t('live.tab.players', {})]
+		} else {
+			[tr.t('live.tab.teams', {}), tr.t('live.tab.runes', {})]
+		}
 		meta:   meta
 		trace:  tr.t(if ranked { 'live.trace' } else { 'live.trace_unranked' }, {
 			'riot_id': '${args.game_name}#${args.tag_line}'
 		})
 	}
 	r := a.card_renderer()!
-	image := if page == 1 {
+	image := if page == 1 && !arena {
 		render.LiveRunes{
 			tabs:        tabs
 			bans_label:  tr.t('live.bans', {})
@@ -258,16 +294,24 @@ fn (a &App) live_page(raw string, page int, fresh bool, tr i18n.Translator) !Pag
 			wr_label:  tr.t('live.wr', {})
 			avg_label: tr.t('live.average', {})
 			vs:        tr.t('live.vs', {})
+			note:      if arena { tr.t('live.arena_note', {}) } else { '' }
 			teams:     teams
 		}.render(r)!
 	}
 	return Page{
 		image:   image
-		alt:     tr.t('live.alt', {
-			'riot_id': riot_id
-			'blue':    champions[0]
-			'red':     champions[1]
-		})
+		alt:     if arena {
+			tr.t('live.alt_arena', {
+				'riot_id':   riot_id
+				'champions': champions[0]
+			})
+		} else {
+			tr.t('live.alt', {
+				'riot_id': riot_id
+				'blue':    champions[0]
+				'red':     champions[1]
+			})
+		}
 		summary: tr.t('live.summary', {
 			'riot_id':  riot_id
 			'champion': my_champion

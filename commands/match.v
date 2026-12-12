@@ -76,12 +76,17 @@ fn (c MatchCommand) run(mut ctx veyfert.CommandContext) ! {
 fn match_labels(m riot.Match, tr i18n.Translator) []string {
 	n := if m.info.remake() {
 		1
-	} else if m.info.queue_id in stats.arena_queues {
+	} else if stats.is_arena(m) {
 		2
 	} else {
 		3
 	}
 	return match_pages[..n].map(tr.t('match.tab.${it}', {}))
+}
+
+// match_queue is the queue's short name; an Arena queue newer than Atreus is still Arena.
+fn match_queue(m riot.Match, tr i18n.Translator) string {
+	return if stats.is_arena(m) { tr.t('queue.arena', {}) } else { queue_name(m.info.queue_id, tr) }
 }
 
 fn (a &App) match_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
@@ -101,7 +106,7 @@ fn (a &App) match_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 	at := if page < 0 || page >= labels.len { 0 } else { page }
 	riot_id := '${args.game_name}#${args.tag_line}'
 	length := '${m.info.game_duration / 60}:${m.info.game_duration % 60:02}'
-	queue := queue_name(m.info.queue_id, tr)
+	queue := match_queue(m, tr)
 	ended := time.unix_milli(if m.info.game_end_timestamp > 0 {
 		m.info.game_end_timestamp
 	} else {
@@ -132,7 +137,7 @@ fn (a &App) match_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 	}
 	result := if m.info.remake() {
 		tr.t('match.remake', {})
-	} else if m.info.queue_id in stats.arena_queues {
+	} else if stats.is_arena(m) {
 		place(me.placement, tr)
 	} else {
 		tr.t(if me.win { 'history.win' } else { 'history.loss' }, {})
@@ -165,7 +170,7 @@ fn (l StaticLook) spell(key int) string {
 fn (a &App) match_summary(m riot.Match, me riot.Participant, tabs render.MatchTabs, look StaticLook, tr i18n.Translator) render.MatchSummary {
 	minutes := math.max(1.0, f64(m.info.game_duration) / 60.0)
 	score := stats.score_of(m, me)
-	arena := m.info.queue_id in stats.arena_queues
+	arena := stats.is_arena(m)
 	remake := m.info.remake()
 	mut role := []string{}
 	if me.team_position != '' {
@@ -175,6 +180,15 @@ fn (a &App) match_summary(m riot.Match, me riot.Participant, tabs render.MatchTa
 		role << tr.t('match.vs', {
 			'champion': look.champion_name(opp.champion_id, opp.champion_name)
 		})
+	}
+	if arena {
+		mates := m.info.participants.filter(it.participant_id != me.participant_id
+			&& stats.side_of(it) == stats.side_of(me))
+		if mates.len > 0 {
+			role << tr.t('match.with', {
+				'champions': mates.map(look.champion_name(it.champion_id, it.champion_name)).join(' + ')
+			})
+		}
 	}
 	// LP comes from the snapshots around this game (#49), when there are any.
 	mut lp := ''
@@ -222,19 +236,7 @@ fn (a &App) match_summary(m riot.Match, me riot.Participant, tabs render.MatchTa
 		kda_label:   'K / D / A'
 		kda:         '${me.kills} / ${me.deaths} / ${me.assists}'
 		ratio:       '${tr.decimal(kda, 2)} KDA'
-		stats:       [
-			render.MatchStat{'CS', me.cs().str(), tr.t('match.per_min', {
-				'n': tr.decimal(f64(me.cs()) / minutes, 1)
-			})},
-			render.MatchStat{tr.t('match.damage', {}), compact(me.total_damage_dealt_to_champions,
-				tr), tr.t('match.team_share', {
-				'pct': tr.percent(score.dmg_share, 0)
-			})},
-			render.MatchStat{'KP', tr.percent(score.kp, 0), '${score.involved} / ${score.kills}'},
-			render.MatchStat{tr.t('match.vision', {}), me.vision_score.str(), tr.t('match.per_min', {
-				'n': tr.decimal(f64(me.vision_score) / minutes, 1)
-			})},
-		]
+		stats:       summary_stats(me, score, minutes, arena, taken_share(m, me), tr)
 		items_label: tr.t('match.items', {})
 		items:       [me.item0, me.item1, me.item2, me.item3, me.item4, me.item5].map(if it == 0 {
 			''
@@ -252,6 +254,49 @@ fn (a &App) match_summary(m riot.Match, me riot.Participant, tabs render.MatchTa
 		mvp:         is_mvp
 		highlight:   highlight_text(score, me, minutes, tr)
 	}
+}
+
+// taken_share is the part of the team's damage taken that went to one player.
+fn taken_share(m riot.Match, me riot.Participant) f64 {
+	mut total := 0
+	for p in m.info.participants {
+		if stats.side_of(p) == stats.side_of(me) {
+			total += p.total_damage_taken
+		}
+	}
+	return if total == 0 { 0.0 } else { f64(me.total_damage_taken) / f64(total) }
+}
+
+// summary_stats are the four tiles of the summary. Arena has no minions and no wards: gold and
+// damage taken replace them.
+fn summary_stats(me riot.Participant, score stats.Score, minutes f64, arena bool, taken f64, tr i18n.Translator) []render.MatchStat {
+	damage := render.MatchStat{tr.t('match.damage', {}), compact(me.total_damage_dealt_to_champions,
+		tr), tr.t('match.team_share', {
+		'pct': tr.percent(score.dmg_share, 0)
+	})}
+	kp := render.MatchStat{'KP', tr.percent(score.kp, 0), '${score.involved} / ${score.kills}'}
+	if arena {
+		return [
+			render.MatchStat{tr.t('match.gold', {}), compact(me.gold_earned, tr), tr.t('match.per_min', {
+				'n': tr.int(int(f64(me.gold_earned) / minutes))
+			})},
+			damage,
+			kp,
+			render.MatchStat{tr.t('match.taken', {}), compact(me.total_damage_taken, tr), tr.t('match.team_share', {
+				'pct': tr.percent(taken, 0)
+			})},
+		]
+	}
+	return [
+		render.MatchStat{'CS', me.cs().str(), tr.t('match.per_min', {
+			'n': tr.decimal(f64(me.cs()) / minutes, 1)
+		})},
+		damage,
+		kp,
+		render.MatchStat{tr.t('match.vision', {}), me.vision_score.str(), tr.t('match.per_min', {
+			'n': tr.decimal(f64(me.vision_score) / minutes, 1)
+		})},
+	]
 }
 
 fn highlight_text(s stats.Score, me riot.Participant, minutes f64, tr i18n.Translator) string {
@@ -350,43 +395,12 @@ fn (a &App) match_scoreboard(m riot.Match, me riot.Participant, tabs render.Matc
 		tr:   tr
 	}
 	damage_label := tr.t('match.damage_champions', {})
-	if m.info.queue_id in stats.arena_queues {
-		// Eight duos by placement, both champions on one row.
-		mut duos := map[int][]riot.Participant{}
-		for p in m.info.participants {
-			duos[p.player_subteam_id] << p
-		}
-		mut pairs := duos.values()
-		pairs.sort(a[0].placement < b[0].placement)
-		mut rows := []render.ScoreRow{}
-		for pair in pairs {
-			first := r.row(pair[0])
-			second := if pair.len > 1 { r.row(pair[1]) } else { render.ScoreRow{} }
-			rows << render.ScoreRow{
-				...first
-				square2: second.square
-				name:    '${place(pair[0].placement, tr)} · ${first.name}${if pair.len > 1 {
-					' + ' + second.name
-				} else {
-					''
-				}}'
-				cs:      ''
-				me:      first.me || second.me
-				note:    if first.me { first.note } else { second.note }
-			}
-		}
+	if stats.is_arena(m) {
 		return render.MatchScoreboard{
 			tabs:         tabs
-			damage_label: damage_label
-			items_label:  tr.t('match.items', {})
-			teams:        [
-				render.TeamBlock{
-					title: tr.t('match.arena_title', {})
-					win:   true
-					color: render.coral
-					rows:  rows
-				},
-			]
+			damage_label: tr.t('match.damage', {})
+			grid:         true
+			teams:        arena_teams(m, r, tr)
 		}
 	}
 	mut teams := []render.TeamBlock{}
@@ -423,6 +437,33 @@ fn (a &App) match_scoreboard(m riot.Match, me riot.Participant, tabs render.Matc
 		items_label:  tr.t('match.items', {})
 		teams:        teams
 	}
+}
+
+// arena_teams are the teams of an Arena game by placement: six of three, or eight duos.
+fn arena_teams(m riot.Match, r ScoreRows, tr i18n.Translator) []render.TeamBlock {
+	mut by := map[int][]riot.Participant{}
+	for p in m.info.participants {
+		by[stats.side_of(p)] << p
+	}
+	mut teams := by.values()
+	teams.sort(a[0].placement < b[0].placement)
+	mut out := []render.TeamBlock{}
+	for team in teams {
+		mut gold := 0
+		for p in team {
+			gold += p.gold_earned
+		}
+		out << render.TeamBlock{
+			title:  place(team[0].placement, tr)
+			win:    team[0].win
+			color:  if team[0].win { render.win } else { render.loss }
+			totals: tr.t('match.arena_gold', {
+				'gold': tr.decimal(f64(gold) / 1000, 1) + 'K'
+			})
+			rows:   team.map(r.row(it))
+		}
+	}
+	return out
 }
 
 fn clock(ms int) string {

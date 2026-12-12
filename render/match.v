@@ -129,8 +129,8 @@ pub fn (m MatchSummary) svg(r &Renderer) Svg {
 		if i >= 4 {
 			break
 		}
-		tx := x + i * 138
-		s.rect(tx, 291, 125, 110, fill: surface, stroke: line_color, stroke_width: 1.5, rx: 14)
+		tx := x + i * 141
+		s.rect(tx, 291, 129, 110, fill: surface, stroke: line_color, stroke_width: 1.5, rx: 14)
 		s.text(tx + 16, 314, r.fonts.fit(st.label, profile_label, 100), profile_label)
 		value := TextStyle{
 			size:   30
@@ -141,7 +141,7 @@ pub fn (m MatchSummary) svg(r &Renderer) Svg {
 			size:  18
 			color: muted
 		}
-		s.text(tx + 16, 385, r.fonts.fit(st.sub, sub, 100), sub)
+		s.text(tx + 16, 385, r.fonts.fit(st.sub, sub, 106), sub)
 	}
 	s.text(x, 447, m.items_label, profile_label)
 	for i in 0 .. 6 {
@@ -175,16 +175,15 @@ pub fn (m MatchSummary) svg(r &Renderer) Svg {
 
 pub struct ScoreRow {
 pub:
-	square  string
-	square2 string // Arena: the partner
-	name    string
-	kda     string
-	cs      string
-	damage  f64 // 0..1 of the game's highest
-	dmg     string
-	items   []string
-	me      bool
-	note    string // 'TÚ · MVP 83'
+	square string
+	name   string
+	kda    string
+	cs     string
+	damage f64 // 0..1 of the game's highest
+	dmg    string
+	items  []string
+	me     bool
+	note   string // 'TÚ · MVP 83'
 }
 
 pub struct TeamBlock {
@@ -201,14 +200,18 @@ pub:
 	tabs         MatchTabs
 	damage_label string
 	items_label  string
+	grid         bool // Arena: many small teams, two per line, by placement
 	teams        []TeamBlock
 }
 
 pub fn (b MatchScoreboard) svg(r &Renderer) Svg {
 	mut s := b.tabs.frame(1).draw(r)
+	if b.grid {
+		b.draw_grid(mut s, r)
+		return s
+	}
 	mut y := 110.0
-	// Arena is one block of eight duos: more room per row.
-	pitch := if b.teams.len == 1 { 52.0 } else { 42.0 }
+	pitch := 42.0
 	row_h := pitch - 4
 	for ti, t in b.teams {
 		head := TextStyle{
@@ -243,6 +246,103 @@ pub fn (b MatchScoreboard) svg(r &Renderer) Svg {
 	return s
 }
 
+const grid_gap = 20.0
+const grid_col_w = (f64(width) - 2 * margin - grid_gap) / 2
+const grid_top = 88.0
+const grid_bottom = 604.0
+const grid_head = 30.0 // a team's title line
+const grid_space = 12.0 // between two lines of teams
+
+// draw_grid fits the teams two per line, first and second place on top, whatever their number
+// and size: six teams of three and eight duos take the same space.
+fn (b MatchScoreboard) draw_grid(mut s Svg, r &Renderer) {
+	mut players := 1
+	for t in b.teams {
+		players = math.max(players, t.rows.len)
+	}
+	lines := math.max(1, (b.teams.len + 1) / 2)
+	block := (grid_bottom - grid_top - grid_space * (lines - 1)) / f64(lines)
+	pitch := math.min(50.0, (block - grid_head) / f64(players))
+	head := TextStyle{
+		...profile_label
+		weight: 700
+	}
+	for i, t in b.teams {
+		x := margin + f64(i % 2) * (grid_col_w + grid_gap)
+		y := grid_top + f64(i / 2) * (block + grid_space)
+		base := y + 20
+		title := TextStyle{
+			...head
+			color: t.color
+		}
+		s.text(x, base, r.fonts.fit(t.title, title, 150), title)
+		for row in t.rows {
+			if row.note != '' {
+				note := TextStyle{
+					...head
+					color:    violet
+					tracking: 0
+				}
+				nx := x + r.fonts.width(r.fonts.fit(t.title, title, 150), title) + 14
+				s.text(nx, base, r.fonts.fit(row.note, note, x + 302 - nx), note)
+			}
+		}
+		if i < 2 {
+			label := TextStyle{
+				...profile_label
+				color: dim
+			}
+			s.text(x + 312, base, r.fonts.fit(b.damage_label, label, 90), label)
+		}
+		s.text(x + grid_col_w, base, t.totals, TextStyle{
+			...profile_label
+			tracking: 0
+			anchor:   .end
+		})
+		for ri, row in t.rows {
+			grid_row(mut s, r, x, y + grid_head + f64(ri) * pitch, pitch - 5, row, t.color)
+		}
+	}
+}
+
+fn grid_row(mut s Svg, r &Renderer, x f64, top f64, h f64, row ScoreRow, color string) {
+	if row.me {
+		s.rect(x, top, grid_col_w, h, fill: violet, opacity: 0.14, rx: 10)
+		s.rect(x + 1, top, grid_col_w - 2, h, stroke: violet, stroke_width: 2, rx: 10)
+	} else {
+		s.rect(x, top, grid_col_w, h, fill: surface, rx: 10)
+	}
+	s.rect(x, top, 4, h, fill: color, rx: 2)
+	mid := top + h / 2
+	sq := math.min(32.0, h - 6)
+	rounded_image(mut s, x + 12, mid - sq / 2, sq, 6, row.square)
+	name := TextStyle{
+		size:   18
+		weight: 700
+	}
+	s.text(x + 52, mid + 6, r.fonts.fit(row.name, name, 150), name)
+	kda := TextStyle{
+		size:   18
+		weight: 500
+	}
+	s.text(x + 210, mid + 6, r.fonts.fit(row.kda, kda, 98), kda)
+	s.text(x + 312, mid + 3, row.dmg, TextStyle{
+		size:   18
+		weight: 700
+	})
+	s.rect(x + 312, mid + 9, 50, 5, fill: surface2, rx: 2.5)
+	if row.damage > 0 {
+		s.rect(x + 312, mid + 9, 50 * math.min(1.0, row.damage), 5, fill: color, rx: 2.5)
+	}
+	for i in 0 .. 6 {
+		rounded_image(mut s, x + 374 + i * 27, mid - 12, 24, 5, if i < row.items.len {
+			row.items[i]
+		} else {
+			''
+		})
+	}
+}
+
 fn score_row(mut s Svg, r &Renderer, top f64, h f64, row ScoreRow, color string) {
 	if row.me {
 		s.rect(margin, top, width - 2 * margin, h, fill: violet, opacity: 0.14, rx: 10)
@@ -252,12 +352,8 @@ fn score_row(mut s Svg, r &Renderer, top f64, h f64, row ScoreRow, color string)
 	}
 	s.rect(margin, top, 4, h, fill: color, rx: 2)
 	mid := top + h / 2
-	mut nx := 100.0
+	nx := 100.0
 	rounded_image(mut s, 61, mid - 14, 28, 6, row.square)
-	if row.square2 != '' {
-		rounded_image(mut s, 93, mid - 14, 28, 6, row.square2)
-		nx = 132
-	}
 	name := TextStyle{
 		size:   20
 		weight: 700

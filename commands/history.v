@@ -62,13 +62,50 @@ fn (q HistoryQueue) query(count int) riot.MatchIdsQuery {
 				queue: 450
 			}
 		}
+		// Riot filters by one queue and Arena has several: history_ids asks for each.
 		.arena {
 			riot.MatchIdsQuery{
 				count: count
-				queue: 1700
+				queue: stats.arena_queues[0]
 			}
 		}
 	}
+}
+
+// history_ids are the newest `count` matches of the queue picked, or of all of them.
+fn history_ids(mut rc riot.Client, p riot.Platform, puuid string, picked ?HistoryQueue, count int) ![]string {
+	q := picked or { return rc.match_ids(p, puuid, count: count)! }
+	if q != .arena {
+		return rc.match_ids(p, puuid, q.query(count))!
+	}
+	mut lists := [][]string{}
+	for id in stats.arena_queues {
+		lists << rc.match_ids(p, puuid, riot.MatchIdsQuery{
+			count: count
+			queue: id
+		})!
+	}
+	return newest_ids(lists, count)
+}
+
+// newest_ids joins lists of match IDs. A platform numbers its games in order, so the number
+// after the platform sorts them by time.
+fn newest_ids(lists [][]string, count int) []string {
+	mut out := []string{}
+	for list in lists {
+		out << list.filter(it !in out)
+	}
+	out.sort_with_compare(fn (a &string, b &string) int {
+		x, y := a.all_after('_').u64(), b.all_after('_').u64()
+		return if x > y {
+			-1
+		} else if x < y {
+			1
+		} else {
+			0
+		}
+	})
+	return out#[..count]
 }
 
 @[veyfert.Contexts('guild, bot_dm, private_channel')]
@@ -114,14 +151,7 @@ fn (a &App) history_page(raw string, page int, fresh bool, tr i18n.Translator) !
 	}
 	count := history_per_page * history_pages
 	picked := history_queue_of(args.queue)
-	q := if pq := picked {
-		pq.query(count)
-	} else {
-		riot.MatchIdsQuery{
-			count: count
-		}
-	}
-	ids := rc.match_ids(p, args.puuid, q)!
+	ids := history_ids(mut rc, p, args.puuid, picked, count)!
 	matches, lost := rc.matches_by_id(ids, matches_at_once)
 	if lost > 0 {
 		a.log.warn('history: matches unavailable', {
@@ -165,13 +195,25 @@ fn (a &App) history_page(raw string, page int, fresh bool, tr i18n.Translator) !
 	}
 	rec := stats.record(shown.filter(!it.is_arena()).map(it.win))
 	lines := stats.champion_lines(shown)
+	// Arena has places instead of wins; a page with nothing else shows the average one.
+	all_arena := shown.all(it.is_arena())
+	average := if all_arena { tr.decimal(average_place(shown), 1) } else { '' }
 	mut pills := [
-		render.Pill{
-			text: tr.t('profile.record', {
-				'wins':   rec.wins.str()
-				'losses': rec.losses.str()
-			})
-			kind: .win
+		if all_arena {
+			render.Pill{
+				text: tr.t('history.average_place', {
+					'n': average
+				})
+				kind: .hot
+			}
+		} else {
+			render.Pill{
+				text: tr.t('profile.record', {
+					'wins':   rec.wins.str()
+					'losses': rec.losses.str()
+				})
+				kind: .win
+			}
 		},
 		render.Pill{
 			text: tr.t('history.kda', {
@@ -227,20 +269,35 @@ fn (a &App) history_page(raw string, page int, fresh bool, tr i18n.Translator) !
 			'riot_id': riot_id
 			'page':    (at + 1).str()
 		})
-		summary: tr.t('history.summary', {
+		summary: tr.t(if all_arena { 'history.summary_arena' } else { 'history.summary' }, {
 			'riot_id': shown_id(args.game_name, args.tag_line)
 			'region':  p.short()
 			'wins':    rec.wins.str()
 			'losses':  rec.losses.str()
+			'n':       average
 		})
 		labels:  labels
 	}
 }
 
+// average_place is the average Arena placement.
+fn average_place(games []stats.Game) f64 {
+	mut sum, mut n := 0, 0
+	for g in games {
+		if g.placement > 0 {
+			sum += g.placement
+			n++
+		}
+	}
+	return if n == 0 { 0.0 } else { f64(sum) / f64(n) }
+}
+
+// kda_of leaves Arena out, whose fights never stop, unless there is nothing else.
 fn kda_of(games []stats.Game) f64 {
 	mut k, mut d, mut a := 0, 0, 0
+	all_arena := games.all(it.is_arena())
 	for g in games {
-		if g.is_arena() {
+		if g.is_arena() && !all_arena {
 			continue
 		}
 		k += g.kills
@@ -260,20 +317,16 @@ fn history_row(g stats.Game, deltas map[string]int, look StaticLook, tr i18n.Tra
 	when := history_ago(time.now() - g.ended, tr)
 	if g.is_arena() {
 		return render.HistoryRow{
-			result: .arena
-			square: look.square(g.champion)
-			title:  tr.t('queue.arena', {})
-			sub:    queue
-			main:   if g.placement > 0 { place(g.placement, tr) } else { '' }
-			detail: if g.partner > 0 {
-				tr.t('history.duo', {
-					'champion': look.champion_name(g.partner, '')
-				})
-			} else {
-				''
-			}
-			items:  items
-			ago:    when
+			result:   .arena
+			square:   look.square(g.champion)
+			title:    tr.t('queue.arena', {})
+			sub:      '${g.seconds / 60}:${g.seconds % 60:02}'
+			main:     if g.placement > 0 { place(g.placement, tr) } else { '' }
+			main_sub: '${g.kills} / ${g.deaths} / ${g.assists}'
+			detail:   if g.mates.len > 0 { tr.t('history.with', {}) } else { '' }
+			mates:    g.mates.map(look.square(it))
+			items:    items
+			ago:      when
 		}
 	}
 	line := stats.ChampionLine{
@@ -304,6 +357,14 @@ fn history_row(g stats.Game, deltas map[string]int, look StaticLook, tr i18n.Tra
 fn queue_name(id int, tr i18n.Translator) string {
 	key := 'queue.id.${id}'
 	return if tr.has(key) { tr.t(key, {}) } else { tr.t('queue.other', {}) }
+}
+
+// game_result is how a game ended for the player: the place in Arena, a win or a loss elsewhere.
+fn game_result(g stats.Game, tr i18n.Translator) string {
+	if g.placement > 0 {
+		return place(g.placement, tr)
+	}
+	return tr.t(if g.win { 'lastplayed.win' } else { 'lastplayed.loss' }, {})
 }
 
 // place is an Arena placement: 3rd place, 3.º lugar. The ordinal is written per language.

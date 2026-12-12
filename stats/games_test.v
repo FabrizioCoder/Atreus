@@ -439,3 +439,84 @@ fn test_team_score() {
 	assert team_score(2000, 5, 5, 10) == 2100, 'five games weigh half'
 	assert team_score(2000, 0, 0, 10) == 2000
 }
+
+// arena_match is an Arena game as match-v5 sends it: `teams` subteams of `size`, listed out of
+// order, with the top half in team 100. Player 'p<subteam>-<n>'; subteam n finishes n-th.
+fn arena_match(queue int, teams int, size int) riot.Match {
+	mut players := []riot.Participant{}
+	for n in 0 .. size {
+		for t := teams; t >= 1; t-- {
+			players << riot.Participant{
+				participant_id:                  players.len + 1
+				puuid:                           'p${t}-${n}'
+				champion_id:                     t * 10 + n
+				team_id:                         if t <= teams / 2 { blue } else { red }
+				win:                             t <= teams / 2
+				player_subteam_id:               t
+				placement:                       t
+				kills:                           4
+				assists:                         6
+				deaths:                          5
+				total_damage_dealt_to_champions: 10000 * (n + 1)
+			}
+		}
+	}
+	return riot.Match{
+		metadata: riot.MatchMetadata{
+			match_id: 'LA2_1'
+		}
+		info:     riot.MatchInfo{
+			game_mode:     'CHERRY'
+			queue_id:      queue
+			game_duration: 1500
+			participants:  players
+		}
+	}
+}
+
+// Arena went from duos to teams of three in new queues. Its team is the subteam, not the half of
+// the lobby that Riot puts in team 100.
+fn test_arena_teams() {
+	for queue in [1750, 1740, 1799] {
+		m := arena_match(queue, 6, 3)
+		assert is_arena(m), 'queue ${queue}'
+		g := games_of('p4-1', [m])[0]
+		assert g.is_arena() && g.placement == 4 && g.team == 4
+		assert g.mates == [40, 42], g.mates.str()
+		s := score_of(m, participant(m, 'p4-1') or { panic('no player') })
+		assert s.kills == 12 && s.involved == 10, 'the kills of three players, not of nine'
+		assert math.abs(s.dmg_share - 1.0 / 3.0) < 0.001
+		assert s.highlight !in [.vision, .farm]
+	}
+	duo := games_of('p8-0', [arena_match(1700, 8, 2)])[0]
+	assert duo.mates == [81] && duo.placement == 8
+	ranked := sample_match('LA1_1', 1000, 30, 'me', 103, true, 5, 2, 7, 200, 'MIDDLE')
+	assert !is_arena(ranked) && games_of('me', [ranked])[0].mates.len == 0
+}
+
+// Arena has no wards and no minions, so a perfect game there still reaches 100.
+fn test_arena_score_is_out_of_100() {
+	m := riot.Match{
+		info: riot.MatchInfo{
+			game_mode:     'CHERRY'
+			game_duration: 1500
+			participants:  [
+				riot.Participant{
+					puuid:                           'a'
+					player_subteam_id:               1
+					kills:                           10
+					assists:                         10
+					total_damage_dealt_to_champions: 60000
+				},
+				riot.Participant{
+					puuid:                           'b'
+					player_subteam_id:               1
+					kills:                           10
+					assists:                         10
+					total_damage_dealt_to_champions: 60000
+				},
+			]
+		}
+	}
+	assert score_of(m, m.info.participants[0]).value == 100
+}
