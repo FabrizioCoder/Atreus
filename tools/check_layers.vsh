@@ -19,6 +19,7 @@ const layers = {
 	'stats':      5
 	'commands':   6
 	'edge':       6
+	'web':        6
 	'cmd':        7
 	'tools':      7
 	'tests':      7

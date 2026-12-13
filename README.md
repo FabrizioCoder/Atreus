@@ -16,7 +16,7 @@ Status: **early development**. The roadmap lives in the [issues](../../issues) a
 | Piece | Choice |
 |---|---|
 | Discord connection | Gateway with sharding (veyfert). A stateless HTTP-interactions mode is a documented fallback |
-| Binaries | `bot` (shards and commands) and `worker` (tracking, crawler, jobs) |
+| Binaries | `bot` (shards and commands), `worker` (tracking, crawler, jobs) and `web` (the website, on viltrum) |
 | Storage | PostgreSQL for durable data, Redis for cache, rate limits and gateway sessions |
 | Riot API | One client with a distributed per-region rate limiter, TTL cache and request coalescing |
 

@@ -6,7 +6,7 @@ watch, and how to back up, restore and roll back. Performance targets are in
 
 ## Development stack
 
-[`compose.yaml`](../compose.yaml) runs PostgreSQL, Redis, the bot and the worker, built from the
+[`compose.yaml`](../compose.yaml) runs PostgreSQL, Redis, the bot, the worker and the website, built from the
 [Dockerfile](../Dockerfile):
 
 ```sh
@@ -18,14 +18,14 @@ docker compose --profile observability up -d   # adds Prometheus and Grafana (be
 
 The compose file sets `DATABASE_URL`, `REDIS_URL` and `HEALTH_ADDR` for the containers, so the
 same `.env` works on the host (127.0.0.1) and in the stack. PostgreSQL (5432), Redis (6379),
-Prometheus (9090) and Grafana (3000) listen on 127.0.0.1 only.
+the website (8080), Prometheus (9090) and Grafana (3000) listen on 127.0.0.1 only.
 
 ## Production
 
 [`deploy/compose.production.yaml`](../deploy/compose.production.yaml) is the layout the
 production host runs:
 
-- The same image runs the bot (`/app/bot`) and the worker (`/app/worker`).
+- The same image runs the bot (`/app/bot`), the worker (`/app/worker`) and the website (`/app/web`).
   `ATREUS_TAG` picks the release.
 - PostgreSQL and Redis sit on an internal network that only these containers reach. No port is
   published: the bot and the worker only call out, to Discord and Riot.
@@ -37,13 +37,13 @@ production host runs:
 - The bot and the worker may use 1 GB of memory each. Docker restarts the one that passes it, so a
   leak cannot take the host's memory.
 
-A release is a new image tag: build it, set `ATREUS_TAG`, then run `docker compose up -d bot worker`.
+A release is a new image tag: build it, set `ATREUS_TAG`, then run `docker compose up -d bot worker web`.
 Migrations apply at start ([database.md](database.md)). To roll back, set the previous tag and run
 the same command. If the release added a migration, roll the schema back first (below).
 
 ## Health and shutdown
 
-Each process serves a few pages on `HEALTH_ADDR` (bot 9100, worker 9101):
+Each process serves a few pages on `HEALTH_ADDR` (bot 9100, worker 9101, web 9102):
 
 | Path | Answer |
 |---|---|
@@ -57,12 +57,26 @@ On SIGTERM or SIGINT:
 - **The bot** closes the gateway, so no new interaction arrives. It then waits up to 25 seconds
   for the deferred commands still working to send their answer (`InFlight.drain`), saves the
   gateway sessions so the next start resumes them, and exits.
+- **The website** stops accepting connections and closes the open ones within a second.
 - **The worker** stops claiming jobs and lets the running job finish (up to 30 seconds; after
   that its lease runs out and another worker takes it). It then stops tracking, the crawler,
   Lane Check, feeds and retention.
 
 Both compose files give the containers `stop_grace_period: 45s`, so Docker does not kill them
 before this finishes.
+
+## The website
+
+`web` serves [`site/`](../site/README.md) with [viltrum](https://github.com/Tuntii/viltrum), the web
+framework in V's standard library. It runs apart from the bot because a panic in V ends the
+process: a fault in the website cannot stop the bot.
+
+- It gets no secrets, and in production its network reaches neither the databases nor the internet.
+- It speaks plain HTTP. To publish it, an HTTPS proxy on the host joins the `atreus-web` network and
+  sends a domain to `http://atreus-web:8080`. The proxy adds `Strict-Transport-Security`. Then set
+  `ATREUS_WEBSITE` to the address, so `/about` links it.
+- Only a count of answers by status is kept (`web_requests_total`). There is no access log; the
+  proxy may have its own.
 
 ## Observability
 

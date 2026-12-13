@@ -19,8 +19,11 @@ in what the environment lacks (copy [.env.example](../.env.example)); production
 | Variable | Default | Meaning |
 |---|---|---|
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
-| `HEALTH_ADDR` | `127.0.0.1:9100` (bot), `127.0.0.1:9101` (worker) | Address of `/healthz`, `/readyz`, `/metrics` and `/health/shards`. Use `0.0.0.0:9100` in containers |
+| `HEALTH_ADDR` | `127.0.0.1:9100` (bot), `127.0.0.1:9101` (worker), `127.0.0.1:9102` (web) | Address of `/healthz`, `/readyz`, `/metrics` and `/health/shards`. Use `0.0.0.0:9100` in containers |
 | `ATREUS_WEBSITE` | the repository | Shown by `/about` |
+| `WEB_ADDR` | `127.0.0.1:8080` | Web: address the website listens on, without HTTPS. Use `0.0.0.0:8080` in containers, behind a proxy |
+| `WEB_WORKERS` | `1` | Web: event loops, one thread each |
+| `SITE_DIR` | `site` | Web: the directory of the website |
 | `REDIS_POOL` | `8` (bot), `4` (worker) | Redis connections per process |
 | `DATABASE_POOL` | `8` | PostgreSQL connections per process |
 | `MIGRATE_ON_START` | `true` | Apply pending database migrations at start ([database.md](database.md#migrations)) |

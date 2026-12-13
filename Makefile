@@ -20,6 +20,7 @@ build:
 	@mkdir -p $(BIN)
 	$(ENV) v -W -o $(BIN)/bot cmd/bot
 	$(ENV) v -W -o $(BIN)/worker cmd/worker
+	$(ENV) v -W -o $(BIN)/web cmd/web
 	$(ENV) v -W -o $(BIN)/soak tools/soak
 	$(ENV) v -W -o $(BIN)/migrate tools/migrate
 

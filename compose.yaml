@@ -66,6 +66,16 @@ services:
       REDIS_URL: redis://redis:6379/0
       HEALTH_ADDR: 0.0.0.0:9101
 
+  # The website (cmd/web): http://127.0.0.1:8080
+  web:
+    build: .
+    command: ["/app/web"]
+    environment:
+      WEB_ADDR: 0.0.0.0:8080
+      HEALTH_ADDR: 0.0.0.0:9102
+    ports: ["127.0.0.1:8080:8080"]
+    tmpfs: [/data/static] # the image declares it as a volume; web does not use it
+
   prometheus:
     image: prom/prometheus:v2.55.1
     profiles: [observability]

@@ -14,12 +14,12 @@ Needs git, make, a C compiler, OpenSSL, libpq and zlib headers (Debian/Ubuntu:
 ```sh
 tools/bootstrap.sh     # builds V into .toolchain/v, checks out veyfert, builds .toolchain/resvg
 . tools/env.sh         # pinned V first on PATH; VFLAGS and ATREUS_RESVG point at the pins
-make build             # bin/bot and bin/worker
+make build             # bin/bot, bin/worker and bin/web
 make ci                # everything CI runs
 ```
 
 Or with Docker only: `docker build --target toolchain -t atreus-toolchain .` gives an image with
-the same toolchain, and `docker build -t atreus .` the runtime image with both binaries.
+the same toolchain, and `docker build -t atreus .` the runtime image with the binaries.
 
 `.toolchain/` is ignored by git. `tools/bootstrap.sh` is idempotent: it only rebuilds when a pin
 changed.

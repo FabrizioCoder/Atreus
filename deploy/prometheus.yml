@@ -8,3 +8,6 @@ scrape_configs:
   - job_name: worker
     static_configs:
       - targets: ["worker:9101"]
+  - job_name: web
+    static_configs:
+      - targets: ["web:9102"]

@@ -46,7 +46,8 @@ and both call Riot only through the shared client in `riot/`. See
 | `commands/` | 6 | Slash commands, components and their responses |
 | `crawl/` | 6 | The statistics crawler: ladder seeds, match ingestion, the hourly aggregates and patch retention ([stats.md](stats.md)) |
 | `edge/` | 6 | Discord-edge infrastructure: shard topology and health, gateway sessions, command registration, the Discord cache adapter |
-| `cmd/bot`, `cmd/worker` | 7 | Entry points: wiring, flags, lifecycle |
+| `web/` | 6 | The website: routes, headers and, later, pages made from data; the only module that uses viltrum |
+| `cmd/bot`, `cmd/worker`, `cmd/web` | 7 | Entry points: wiring, flags, lifecycle |
 | `tools/` | 7 | Developer and CI tools; not part of the binaries |
 
 ## Import rules
