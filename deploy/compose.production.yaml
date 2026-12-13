@@ -1,10 +1,11 @@
-# Production layout (#61, docs/operations.md): bot, worker, PostgreSQL and Redis on one host.
+# Production layout (#61, docs/operations.md): bot, worker, web, PostgreSQL and Redis on one host.
 # Everything is named atreus-*. No port is published: the bot and worker only call out (Discord,
-# Riot), and PostgreSQL and Redis are on an internal network only these containers reach.
+# Riot), and PostgreSQL and Redis are on an internal network only these containers reach. web has
+# a network of its own: whoever runs the host's HTTPS proxy connects it there, to atreus-web:8080.
 # Next to this file, mode 600 and never in git: atreus.env (DISCORD_TOKEN, RIOT_API_KEY,
 # DATABASE_URL, REDIS_URL...) and postgres.env (POSTGRES_PASSWORD); .env sets ATREUS_TAG, the release.
 #   docker compose up -d        start or update      docker compose ps     state
-#   docker compose stop         stop everything      docker compose logs -f bot worker
+#   docker compose stop         stop everything      docker compose logs -f bot worker web
 name: atreus
 
 x-logging: &logging
@@ -91,12 +92,37 @@ services:
       redis: {condition: service_healthy}
     logging: *logging
 
+  # The website. It gets no secrets and reaches neither the databases nor the internet.
+  web:
+    image: atreus:${ATREUS_TAG}
+    container_name: atreus-web
+    restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["/app/web"]
+    environment:
+      WEB_ADDR: 0.0.0.0:8080
+    tmpfs: [/data/static] # the image declares it as a volume; web does not use it
+    networks: [atreus-web]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9102 && echo -en 'GET /readyz HTTP/1.1\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
 networks:
   atreus-internal:
     name: atreus-internal
     internal: true
   atreus-egress:
     name: atreus-egress
+  atreus-web:
+    name: atreus-web
+    internal: true
 
 volumes:
   atreus-pg:

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# Builds `bot` and `worker` with the toolchain pinned in toolchain.env.
+# Builds `bot`, `worker` and `web` with the toolchain pinned in toolchain.env.
 #   docker build --target toolchain -t atreus-toolchain .   # V, veyfert and resvg only
-#   docker build -t atreus .                                # runtime image with both binaries
+#   docker build -t atreus .                                # runtime image with the binaries
 
 FROM debian:bookworm-slim AS toolchain
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -25,7 +25,10 @@ FROM toolchain AS build
 COPY . .
 # migrate rolls a release's schema back by hand (docs/operations.md).
 RUN mkdir -p /out && v -prod -o /out/bot cmd/bot && v -prod -o /out/worker cmd/worker \
-	&& v -prod -o /out/migrate tools/migrate
+	&& v -prod -o /out/web cmd/web && v -prod -o /out/migrate tools/migrate
+# The website, with compressed copies beside the text files; web sends those when it can.
+RUN cp -r site /out/site && rm /out/site/README.md \
+	&& find /out/site -type f \( -name '*.html' -o -name '*.css' -o -name '*.svg' \) -exec gzip -9 -k -n {} +
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 libpq5 zlib1g \
@@ -33,10 +36,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 	&& useradd --system --uid 10001 --home /app atreus \
 	&& mkdir -p /data/static && chown atreus /data/static
 WORKDIR /app
-COPY --from=build /out/bot /out/worker /out/migrate /app/
+COPY --from=build /out/bot /out/worker /out/web /out/migrate /app/
+COPY --from=build /out/site /app/site
 USER atreus
 # Data Dragon store (#20): mount one volume for the bot and the worker.
 ENV STATIC_DIR=/data/static
 VOLUME /data/static
-# The command is chosen by the deployment: /app/bot or /app/worker.
+# The command is chosen by the deployment: /app/bot, /app/worker or /app/web.
 CMD ["/app/bot"]

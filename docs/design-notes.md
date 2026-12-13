@@ -65,7 +65,7 @@ matches (`matches`) and head-to-head records (#77).
 A player appears only when linked, and on head-to-head pages only with h2h consent
 (`users.h2h`), as `/compare` already requires.
 
-**Shape.** A third process, or a route in the bot's HTTP server, renders HTML with the card
+**Shape.** The website's process (`cmd/web`, [operations.md](operations.md#the-website)) renders HTML with the card
 colors from [site/](../site/README.md). The same Riot legal notice goes in the footer. No Riot
 calls are made: it reads only the database.
 

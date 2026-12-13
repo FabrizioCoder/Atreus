@@ -20,7 +20,8 @@ with the Riot legal notice in every footer.
    if needed, the governing law.
 2. Replace the "Invite: coming soon" button in `index.html` with the invite link once the
    launch checklist is done.
-3. Host the folder anywhere static: GitHub Pages, Cloudflare Pages or Netlify. Then set
+3. Publish it: `cmd/web` serves this folder ([docs/operations.md](../docs/operations.md#the-website))
+   and needs an HTTPS proxy in front. Any static host works too, such as GitHub Pages. Then set
    `ATREUS_WEBSITE` to its URL, so `/about` links it, and use the same URL in the Riot and
    Discord registrations.
 

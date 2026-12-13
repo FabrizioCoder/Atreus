@@ -50,7 +50,7 @@ jobs:
         run: make fmt-check
       - name: Import rules
         run: make check
-      - name: Build bot and worker (warnings are errors)
+      - name: Build bot, worker and web (warnings are errors)
         run: make build
       - name: Tests
         run: make test
