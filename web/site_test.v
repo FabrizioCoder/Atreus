@@ -44,6 +44,13 @@ fn test_no_broken_links() ! {
 		}
 	}
 	assert seen.len >= 8, seen.keys().str()
+	css := os.read_file(os.join_path(site_dir, 'style.css'))!
+	files := css.split("url('")[1..].map(it.all_before("'"))
+	assert files.len == 5, 'the five fonts: ${files}'
+	for file in files {
+		r := get('/' + file, '')!
+		assert r.starts_with('HTTP/1.1 200') && r.contains('Content-Type: font/woff2'), file
+	}
 }
 
 // The policy has to allow what the pages load, and the pages must not need more than it allows.
@@ -53,12 +60,10 @@ fn test_pages_fit_the_policy() ! {
 		for blocked in ['<script', '<iframe', '<form', ' style="', '<style', ' onclick='] {
 			assert !html.contains(blocked), '${page}: the policy blocks ${blocked}'
 		}
-		// Whatever a page loads from elsewhere is a font or its stylesheet.
+		// Nothing is loaded from another site, which would learn who visits: fonts come from here.
 		for part in html.split('<link ')[1..] {
 			tag := part.all_before('>')
-			if tag.contains('rel="stylesheet"') && tag.contains('href="https:') {
-				assert tag.contains('href="https://fonts.googleapis.com/'), '${page}: ${tag}'
-			}
+			assert !tag.contains('href="http') && !tag.contains('href="//'), '${page}: ${tag}'
 		}
 		assert !html.contains('src="http'), page
 	}

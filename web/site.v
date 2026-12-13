@@ -8,8 +8,8 @@ import viltrum
 import viltrum.engine
 import viltrum.http1
 
-// The site has no scripts, forms or frames, and only its fonts come from elsewhere.
-const content_policy = "default-src 'none'; img-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+// The site has no scripts, forms or frames, and nothing in it comes from elsewhere.
+const content_policy = "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 // cache_seconds is how long a browser or a proxy keeps a file before asking again.
 const cache_seconds = 300

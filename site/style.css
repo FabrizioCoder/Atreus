@@ -1,4 +1,10 @@
 /* Atreus product site (#67). The colors and type are the card system's (render/theme.v). */
+/* The fonts are served from here, so no other site learns who visits. */
+@font-face { font-family: 'Space Grotesk'; font-weight: 400; font-display: swap; src: url('fonts/SpaceGrotesk-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-weight: 500; font-display: swap; src: url('fonts/SpaceGrotesk-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-weight: 700; font-display: swap; src: url('fonts/SpaceGrotesk-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 500; font-display: swap; src: url('fonts/JetBrainsMono-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 700; font-display: swap; src: url('fonts/JetBrainsMono-Bold.woff2') format('woff2'); }
 :root {
 	--ink: #0B0C17;
 	--surface: #131428;
@@ -79,7 +85,7 @@ h3 { font-weight: 700; font-size: 20px; margin: 0 0 8px; }
 
 .group { margin-top: 40px; }
 .cmds { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
-.cmds li { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: grid; gap: 6px; }
+.cmds li { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: grid; align-content: start; gap: 6px; }
 .cmds code { justify-self: start; color: var(--text); border-color: var(--violet); }
 .cmds span { color: var(--muted); }
 

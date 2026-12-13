@@ -11,6 +11,7 @@ with the Riot legal notice in every footer.
 | `privacy.html` | Privacy policy, the public form of [docs/privacy.md](../docs/privacy.md) |
 | `terms.html` | Terms of use |
 | `style.css` | The card system's colors and type ([render/theme.v](../render/theme.v)) |
+| `fonts/` | Space Grotesk and JetBrains Mono, from [render/fonts](../render/fonts) cut to the Latin alphabets, with their licenses |
 | `img/` | Cards rendered by `make previews`, as WebP |
 
 **Before publishing** (the owner, [docs/launch.md](../docs/launch.md)):
@@ -24,6 +25,15 @@ with the Riot legal notice in every footer.
    and needs an HTTPS proxy in front. Any static host works too, such as GitHub Pages. Then set
    `ATREUS_WEBSITE` to its URL, so `/about` links it, and use the same URL in the Riot and
    Discord registrations.
+
+The pages load nothing from other sites, so no one else learns who visits; `web/site_test.v` checks
+it. To make the fonts again, with `pip install fonttools brotli`, for each file:
+
+```sh
+python3 -m fontTools.subset render/fonts/SpaceGrotesk-Bold.ttf --flavor=woff2 --layout-features='*' \
+	--unicodes='U+0000-024F,U+1E00-1EFF,U+2000-206F,U+2070-209F,U+20A0-20CF,U+2100-214F,U+2190-21FF,U+2212,U+2215,U+FEFF,U+FFFD' \
+	--output-file=site/fonts/SpaceGrotesk-Bold.woff2
+```
 
 When commands or stored data change, update `commands.html` or `privacy.html` in the same pull
 request as `docs/commands.md` or `docs/privacy.md`.
