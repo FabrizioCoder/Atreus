@@ -497,9 +497,10 @@ fn (a &App) profile_champions(d ProfileData, lines []stats.ChampionLine, tabs re
 // StaticLook finds the Data Dragon pictures and names a card needs; with no synced store every
 // picture is '' (a blank tile) and names fall back to Riot's internal ones.
 struct StaticLook {
-	store ?&staticdata.Store
-	patch string
-	data  ?&staticdata.Data
+	store    ?&staticdata.Store
+	patch    string
+	data     ?&staticdata.Data
+	augments ?&staticdata.Augments // Arena only: see arena_look
 }
 
 fn (a &App) static_look(tr i18n.Translator) StaticLook {
@@ -517,6 +518,37 @@ fn (a &App) static_look(tr i18n.Translator) StaticLook {
 		store: st
 		patch: patch
 		data:  data
+	}
+}
+
+// arena_look is static_look with the augments, which no other card needs.
+fn (a &App) arena_look(tr i18n.Translator) StaticLook {
+	look := a.static_look(tr)
+	mut st := look.store or { return look }
+	augments := st.augments(staticdata.locale_for(tr.locale.tag)) or {
+		a.log.warn('augments unavailable', obs.err_fields(err))
+		return look
+	}
+	return StaticLook{
+		...look
+		augments: augments
+	}
+}
+
+// augment is blank, without a name, when the list does not have it.
+fn (l StaticLook) augment(id int) render.AugmentTile {
+	st := l.store or { return render.AugmentTile{} }
+	list := l.augments or { return render.AugmentTile{} }
+	a := list.get(id) or { return render.AugmentTile{} }
+	return render.AugmentTile{
+		icon:  existing_file(st.augment_icon(a))
+		name:  a.name
+		grade: match a.rarity() {
+			.silver { .silver }
+			.gold { .gold }
+			.prismatic { .prismatic }
+			.other { .other }
+		}
 	}
 }
 

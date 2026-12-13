@@ -7,6 +7,7 @@ import os
 import render
 import riot
 import riot.fake
+import staticdata
 import stats
 import store
 import time
@@ -521,7 +522,7 @@ fn test_match_models() ! {
 	assert line.tiles[3].you && line.tiles[3].value.ends_with('KP')
 }
 
-// A remake is only the summary; Arena has no timeline.
+// A remake is only the summary; Arena has the augments instead of the timeline.
 fn test_match_labels() {
 	tr := i18n.new(i18n.spanish)
 	ranked := riot.Match{
@@ -536,7 +537,8 @@ fn test_match_labels() {
 				queue_id: queue
 			}
 		}
-		assert match_labels(arena, tr).len == 2 && match_queue(arena, tr) == 'Arena'
+		assert match_labels(arena, tr) == ['Resumen', 'Marcador', 'Aumentos']
+		assert match_queue(arena, tr) == 'Arena'
 		assert queue_name(queue, tr) == 'Arena'
 	}
 	newer := riot.Match{
@@ -545,7 +547,7 @@ fn test_match_labels() {
 			queue_id:  1799
 		}
 	}
-	assert match_labels(newer, tr).len == 2 && match_queue(newer, tr) == 'Arena'
+	assert match_labels(newer, tr).len == 3 && match_queue(newer, tr) == 'Arena'
 	remake := riot.Match{
 		info: riot.MatchInfo{
 			queue_id:           420
@@ -578,6 +580,8 @@ fn test_match_arena() ! {
 			gold_earned:                     10000
 			total_damage_dealt_to_champions: 1000 * (i + 1)
 			total_damage_taken:              5000
+			player_augment1:                 1344
+			player_augment2:                 if i == 8 { 999999 } else { 390 }
 		}
 	}
 	m := riot.Match{
@@ -592,7 +596,21 @@ fn test_match_arena() ! {
 	tabs := render.MatchTabs{
 		labels: match_labels(m, es)
 	}
-	sum := s.app.match_summary(m, me, tabs, StaticLook{}, es)
+	look := StaticLook{
+		store:    staticdata.new_store('/nowhere')
+		augments: &staticdata.Augments{
+			by_id: {
+				1344: staticdata.Augment{
+					id:    1344
+					name:  'Forma Final'
+					grade: 'kPrismatic'
+				}
+			}
+		}
+	}
+	sum := s.app.match_summary(m, me, tabs, look, es)
+	assert sum.augments.map(it.name) == ['Forma Final'], 'without the one the list does not have'
+	assert s.app.match_summary(m, me, tabs, StaticLook{}, es).augments.len == 0
 	assert sum.result == '4.º lugar' && sum.outcome == .arena
 	assert sum.role == 'Con C2 + C14', sum.role
 	assert sum.stats.map(it.label) == ['Oro', 'Daño', 'KP', 'Recibido']
@@ -607,6 +625,11 @@ fn test_match_arena() ! {
 	assert board.teams[3].rows.map(it.me) == [false, true, false]
 	assert board.teams[3].totals == '30,0K oro', board.teams[3].totals
 	assert board.render(s.app.card_renderer()!)!.height == 675
+	picked := s.app.match_augments(m, me, tabs, look, es)
+	assert picked.grid && picked.augments && picked.teams.len == 6
+	assert picked.teams.all(it.rows.all(it.augments.len == 2))
+	assert picked.teams[3].rows[1].augments[0].grade == .prismatic
+	assert picked.render(s.app.card_renderer()!)!.height == 675
 }
 
 fn test_match_formats() {

@@ -103,7 +103,7 @@ page again from them.
 | `/profile` | Summary, Ranked, Champions | summoner, league entries, top 30 mastery, last 20 match IDs and the matches, live game |
 | `/rank` | one, all queues or the one asked for | summoner, league entries |
 | `/history` | 3 pages of 7 | last 21 match IDs and the matches, filtered by queue (the Arena filter asks for each Arena queue) |
-| `/match` | Summary, Scoreboard, Timeline (Arena: no timeline, and the scoreboard has a block per team; remake: summary only) | match IDs, the match, its timeline |
+| `/match` | Summary, Scoreboard, Timeline (Arena: Augments instead of Timeline, and the scoreboard has a block per team; remake: summary only) | match IDs, the match, its timeline |
 | `/mastery` | one: top 10 champions, the bar is progress to the next level (#34) | all champion masteries, mastery score |
 | `/compare` | Stats, Champions (#39) | for each player: the last 20 ranked match IDs and the matches, league entries; head-to-head only between two linked players who both turned it on in `/privacy` |
 | `/live` | Teams, Runes and bans (#33); Arena: one list of players | the live game, then each player's league entries (at most 10, Summoner's Rift only); win rates, form and the insight line only from matches already cached |
@@ -122,6 +122,10 @@ two, so a new queue ID shows up as Arena through the mode; add it to `stats.aren
 
 - A team is `playerSubteamId` (`stats.side_of`). `teamId` only says who finished in the top half.
 - The result is the place. Scores leave out vision and farm, which Arena does not have.
+- The summary names the player's augments, and the Augments page has everyone's. Riot sends only
+  their IDs; names, rarities and icons come from CommunityDragon
+  ([riot.md](riot.md#arena-augments)). The tile behind an icon is its rarity: silver, gold or
+  prismatic. Riot's policy forbids win rates of Arena augments, so cards show only what was picked.
 - The live API lists all 18 players as one team, without saying who plays with whom, so `/live`
   shows one list.
 

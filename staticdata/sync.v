@@ -91,6 +91,9 @@ pub fn (mut s Syncer) sync() !SyncResult {
 	dn, dmore := s.champion_details(patch)
 	images += dn
 	failed << dmore
+	an, amore := s.sync_augments()
+	images += an
+	failed << amore
 	notes, nmore := s.patch_notes(versions)
 	failed << nmore
 	s.prune()

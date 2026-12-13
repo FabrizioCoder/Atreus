@@ -197,7 +197,19 @@ The previous patch stays on disk, and older ones are removed.
 | Splash art | `splash/<Champion>_<skin>.jpg`, as downloaded (1215 × 717, already card size) | no |
 | Rank emblems | `emblems/<tier>.png`, cropped to the emblem and stored 600 px square by `render.prepare_image` | no |
 | Profile icons | `profileicon/<id>.png`, fetched the first time a card needs one | no |
+| Arena augments | `augments/<locale>.json` and the icons next to it (403, 1 MB) | no, refreshed daily |
 | Patch notes | `notes/<patch>/<locale>.json`, kept after the patch's data is pruned | per patch |
+
+### Arena augments
+
+match-v5 gives an augment as a number, and Data Dragon does not know them. The syncer takes the
+game client's list, `cherry-augments.json`, from CommunityDragon (`staticdata/augments.v`): names
+in both languages, rarity and icon. The file `cdragon/arena/<locale>.json` looks like the obvious
+source but lacks the augments Arena shares with ARAM, 13 % of those in the games checked on
+2026-12-13.
+
+The list has no patch of its own, so it is fetched again when it is a day old. If CommunityDragon
+fails, the copy on disk stays and the other cards are not affected.
 
 ### Patch notes
 

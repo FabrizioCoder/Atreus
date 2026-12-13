@@ -47,12 +47,59 @@ pub:
 	items_label string
 	items       []string
 	spells      []string
-	score       string // 'MVP · 83/100'
-	mvp         bool   // coral when the player was the best in the game
-	highlight   string
+	// Arena: the player's augments. They take the room of a smaller K / D / A.
+	augments_label string
+	augments       []AugmentTile
+	score          string // 'MVP · 83/100'
+	mvp            bool   // coral when the player was the best in the game
+	highlight      string
 }
 
 const match_right = 600.0
+
+// SummaryLayout is where the right column's parts start, from top to bottom.
+struct SummaryLayout {
+	label     f64 = 122
+	hero      f64 = 211
+	hero_size f64 = 84
+	ratio     f64 = 257 // 0 puts it to the right of the K / D / A
+	tiles     f64 = 291
+	items     f64 = 456
+	augments  f64
+}
+
+// layout makes room for the augments: up to three rows of two. With fewer rows, the space left
+// goes between the parts.
+fn (m MatchSummary) layout() SummaryLayout {
+	if m.augments.len == 0 {
+		return SummaryLayout{}
+	}
+	gap := f64(3 - math.min(3, (m.augments.len + 1) / 2)) * 9
+	return SummaryLayout{
+		label:     106
+		hero:      166
+		hero_size: 64
+		ratio:     0
+		tiles:     189 + gap
+		items:     335 + 2 * gap
+		augments:  426 + 3 * gap
+	}
+}
+
+// summary_augments lists up to six augments by name, two per row, in the order they were picked.
+fn summary_augments(mut s Svg, r &Renderer, x f64, y f64, label string, augments []AugmentTile) {
+	s.text(x, y - 9, label, profile_label)
+	name := TextStyle{
+		size:   18
+		weight: 500
+	}
+	for i, a in augments#[..6] {
+		cx := x + f64(i % 2) * 280
+		cy := y + f64(i / 2) * 35
+		augment_icon(mut s, cx, cy, 30, a)
+		s.text(cx + 40, cy + 21, r.fonts.fit(a.name, name, 228), name)
+	}
+}
 
 pub fn (m MatchSummary) svg(r &Renderer) Svg {
 	mut f := m.tabs.frame(0)
@@ -111,47 +158,65 @@ pub fn (m MatchSummary) svg(r &Renderer) Svg {
 		})
 	}
 	x := match_right
-	s.text(x, 122, m.kda_label, TextStyle{
+	at := m.layout()
+	s.text(x, at.label, m.kda_label, TextStyle{
 		...profile_label
 		color: muted
 	})
 	hero := TextStyle{
-		size:   84
+		size:   at.hero_size
 		weight: 700
 	}
-	s.text(x - 2, 211, r.fonts.fit(m.kda, hero, width - margin - x), hero)
-	s.text(x, 257, m.ratio, TextStyle{
+	ratio := TextStyle{
 		size:   26
 		weight: 500
 		color:  violet
-	})
+	}
+	if at.ratio > 0 {
+		s.text(x - 2, at.hero, r.fonts.fit(m.kda, hero, width - margin - x), hero)
+		s.text(x, at.ratio, m.ratio, ratio)
+	} else {
+		kda := r.fonts.fit(m.kda, hero, width - margin - x - r.fonts.width(m.ratio, ratio) - 24)
+		s.text(x - 2, at.hero, kda, hero)
+		s.text(width - margin, at.hero, m.ratio, TextStyle{
+			...ratio
+			anchor: .end
+		})
+	}
 	for i, st in m.stats {
 		if i >= 4 {
 			break
 		}
 		tx := x + i * 141
-		s.rect(tx, 291, 129, 110, fill: surface, stroke: line_color, stroke_width: 1.5, rx: 14)
-		s.text(tx + 16, 314, r.fonts.fit(st.label, profile_label, 100), profile_label)
+		s.rect(tx, at.tiles, 129, 110, fill: surface, stroke: line_color, stroke_width: 1.5, rx: 14)
+		s.text(tx + 16, at.tiles + 23, r.fonts.fit(st.label, profile_label, 100), profile_label)
 		value := TextStyle{
 			size:   30
 			weight: 700
 		}
-		s.text(tx + 16, 359, r.fonts.fit(st.value, value, 100), value)
+		s.text(tx + 16, at.tiles + 68, r.fonts.fit(st.value, value, 100), value)
 		sub := TextStyle{
 			size:  18
 			color: muted
 		}
-		s.text(tx + 16, 385, r.fonts.fit(st.sub, sub, 106), sub)
+		s.text(tx + 16, at.tiles + 94, r.fonts.fit(st.sub, sub, 106), sub)
 	}
-	s.text(x, 447, m.items_label, profile_label)
+	s.text(x, at.items - 9, m.items_label, profile_label)
 	for i in 0 .. 6 {
-		rounded_image(mut s, x + i * 62, 456, 54, 8, if i < m.items.len { m.items[i] } else { '' })
+		rounded_image(mut s, x + i * 62, at.items, 54, 8, if i < m.items.len {
+			m.items[i]
+		} else {
+			''
+		})
 	}
 	for i, sp in m.spells {
 		if i >= 2 {
 			break
 		}
-		rounded_image(mut s, 996 + i * 62, 456, 54, 8, sp)
+		rounded_image(mut s, 996 + i * 62, at.items, 54, 8, sp)
+	}
+	if m.augments.len > 0 {
+		summary_augments(mut s, r, x, at.augments, m.augments_label, m.augments)
 	}
 	if m.score != '' {
 		color := if m.mvp { coral } else { violet }
@@ -175,15 +240,16 @@ pub fn (m MatchSummary) svg(r &Renderer) Svg {
 
 pub struct ScoreRow {
 pub:
-	square string
-	name   string
-	kda    string
-	cs     string
-	damage f64 // 0..1 of the game's highest
-	dmg    string
-	items  []string
-	me     bool
-	note   string // 'TÚ · MVP 83'
+	square   string
+	name     string
+	kda      string
+	cs       string
+	damage   f64 // 0..1 of the game's highest
+	dmg      string
+	items    []string
+	me       bool
+	note     string        // 'TÚ · MVP 83'
+	augments []AugmentTile // Arena
 }
 
 pub struct TeamBlock {
@@ -201,11 +267,12 @@ pub:
 	damage_label string
 	items_label  string
 	grid         bool // Arena: many small teams, two per line, by placement
+	augments     bool // the third page of Arena: augments in place of damage and items
 	teams        []TeamBlock
 }
 
 pub fn (b MatchScoreboard) svg(r &Renderer) Svg {
-	mut s := b.tabs.frame(1).draw(r)
+	mut s := b.tabs.frame(if b.augments { 2 } else { 1 }).draw(r)
 	if b.grid {
 		b.draw_grid(mut s, r)
 		return s
@@ -287,7 +354,7 @@ fn (b MatchScoreboard) draw_grid(mut s Svg, r &Renderer) {
 				s.text(nx, base, r.fonts.fit(row.note, note, x + 302 - nx), note)
 			}
 		}
-		if i < 2 {
+		if i < 2 && !b.augments {
 			label := TextStyle{
 				...profile_label
 				color: dim
@@ -300,12 +367,12 @@ fn (b MatchScoreboard) draw_grid(mut s Svg, r &Renderer) {
 			anchor:   .end
 		})
 		for ri, row in t.rows {
-			grid_row(mut s, r, x, y + grid_head + f64(ri) * pitch, pitch - 5, row, t.color)
+			grid_row(mut s, r, x, y + grid_head + f64(ri) * pitch, pitch - 5, row, t.color, b.augments)
 		}
 	}
 }
 
-fn grid_row(mut s Svg, r &Renderer, x f64, top f64, h f64, row ScoreRow, color string) {
+fn grid_row(mut s Svg, r &Renderer, x f64, top f64, h f64, row ScoreRow, color string, augments bool) {
 	if row.me {
 		s.rect(x, top, grid_col_w, h, fill: violet, opacity: 0.14, rx: 10)
 		s.rect(x + 1, top, grid_col_w - 2, h, stroke: violet, stroke_width: 2, rx: 10)
@@ -319,6 +386,14 @@ fn grid_row(mut s Svg, r &Renderer, x f64, top f64, h f64, row ScoreRow, color s
 	name := TextStyle{
 		size:   18
 		weight: 700
+	}
+	if augments {
+		s.text(x + 52, mid + 6, r.fonts.fit(row.name, name, 220), name)
+		size := math.min(36.0, h - 4)
+		for i, a in row.augments#[..6] {
+			augment_icon(mut s, x + 290 + i * 41, mid - size / 2, size, a)
+		}
+		return
 	}
 	s.text(x + 52, mid + 6, r.fonts.fit(row.name, name, 150), name)
 	kda := TextStyle{
