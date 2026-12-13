@@ -11,10 +11,11 @@ import time
 import veyfert
 import veyfert.discord
 
-// /match (#32): one game in depth. Summary, scoreboard and timeline; Arena has no timeline and
-// a remake only the summary.
+// /match (#32): one game in depth. Summary, scoreboard and timeline; Arena has the augments
+// instead of the timeline, and a remake only the summary.
 
 const match_pages = ['summary', 'scoreboard', 'timeline']
+const arena_pages = ['summary', 'scoreboard', 'augments']
 
 // `match` is a V keyword
 @[veyfert.Contexts('guild, bot_dm, private_channel')]
@@ -74,14 +75,14 @@ fn (c MatchCommand) run(mut ctx veyfert.CommandContext) ! {
 }
 
 fn match_labels(m riot.Match, tr i18n.Translator) []string {
-	n := if m.info.remake() {
-		1
+	pages := if m.info.remake() {
+		match_pages[..1]
 	} else if stats.is_arena(m) {
-		2
+		arena_pages
 	} else {
-		3
+		match_pages
 	}
-	return match_pages[..n].map(tr.t('match.tab.${it}', {}))
+	return pages.map(tr.t('match.tab.${it}', {}))
 }
 
 // match_queue is the queue's short name; an Arena queue newer than Atreus is still Arena.
@@ -101,7 +102,8 @@ fn (a &App) match_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 		return err
 	}
 	me := stats.participant(m, args.puuid) or { return error('match: player not in the match') }
-	look := a.static_look(tr)
+	arena := stats.is_arena(m)
+	look := if arena { a.arena_look(tr) } else { a.static_look(tr) }
 	labels := match_labels(m, tr)
 	at := if page < 0 || page >= labels.len { 0 } else { page }
 	riot_id := '${args.game_name}#${args.tag_line}'
@@ -128,8 +130,12 @@ fn (a &App) match_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 			a.match_scoreboard(m, me, tabs, look, tr).render(r)!
 		}
 		2 {
-			timeline := rc.timeline(m.metadata.match_id)!
-			match_timeline(m, timeline, me, tabs, look, tr).render(r)!
+			if arena {
+				a.match_augments(m, me, tabs, look, tr).render(r)!
+			} else {
+				timeline := rc.timeline(m.metadata.match_id)!
+				match_timeline(m, timeline, me, tabs, look, tr).render(r)!
+			}
 		}
 		else {
 			a.match_summary(m, me, tabs, look, tr).render(r)!
@@ -137,7 +143,7 @@ fn (a &App) match_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 	}
 	result := if m.info.remake() {
 		tr.t('match.remake', {})
-	} else if stats.is_arena(m) {
+	} else if arena {
 		place(me.placement, tr)
 	} else {
 		tr.t(if me.win { 'history.win' } else { 'history.loss' }, {})
@@ -212,47 +218,54 @@ fn (a &App) match_summary(m riot.Match, me riot.Participant, tabs render.MatchTa
 	kda := f64(me.kills + me.assists) / f64(if me.deaths == 0 { 1 } else { me.deaths })
 	is_mvp := stats.mvp(m) == me.puuid
 	return render.MatchSummary{
-		tabs:        tabs
-		splash:      look.splash(me.champion_id)
-		result:      if remake {
+		tabs:           tabs
+		splash:         look.splash(me.champion_id)
+		result:         if remake {
 			tr.t('match.remake', {})
 		} else if arena {
 			place(me.placement, tr)
 		} else {
 			tr.t(if me.win { 'history.win' } else { 'history.loss' }, {})
 		}
-		outcome:     if arena {
+		outcome:        if arena {
 			render.RowResult.arena
 		} else if me.win {
 			render.RowResult.win
 		} else {
 			render.RowResult.loss
 		}
-		remake:      remake
-		champion:    look.champion_name(me.champion_id, me.champion_name)
-		role:        role.join(' · ')
-		lp:          lp
-		lp_up:       up
-		kda_label:   'K / D / A'
-		kda:         '${me.kills} / ${me.deaths} / ${me.assists}'
-		ratio:       '${tr.decimal(kda, 2)} KDA'
-		stats:       summary_stats(me, score, minutes, arena, taken_share(m, me), tr)
-		items_label: tr.t('match.items', {})
-		items:       [me.item0, me.item1, me.item2, me.item3, me.item4, me.item5].map(if it == 0 {
+		remake:         remake
+		champion:       look.champion_name(me.champion_id, me.champion_name)
+		role:           role.join(' · ')
+		lp:             lp
+		lp_up:          up
+		kda_label:      'K / D / A'
+		kda:            '${me.kills} / ${me.deaths} / ${me.assists}'
+		ratio:          '${tr.decimal(kda, 2)} KDA'
+		stats:          summary_stats(me, score, minutes, arena, taken_share(m, me), tr)
+		items_label:    tr.t('match.items', {})
+		items:          [me.item0, me.item1, me.item2, me.item3, me.item4, me.item5].map(if it == 0 {
 			''
 		} else {
 			look.item(it)
 		})
-		spells:      [look.spell(me.summoner1_id), look.spell(me.summoner2_id)]
-		score:       if remake {
+		spells:         [look.spell(me.summoner1_id), look.spell(me.summoner2_id)]
+		augments_label: tr.t('match.tab.augments', {})
+		// An augment without a name would be an empty line.
+		augments:       if arena {
+			me.augments().map(look.augment(it)).filter(it.name != '')
+		} else {
+			[]render.AugmentTile{}
+		}
+		score:          if remake {
 			''
 		} else {
 			tr.t(if is_mvp { 'match.mvp' } else { 'match.score' }, {
 				'score': score.value.str()
 			})
 		}
-		mvp:         is_mvp
-		highlight:   highlight_text(score, me, minutes, tr)
+		mvp:            is_mvp
+		highlight:      highlight_text(score, me, minutes, tr)
 	}
 }
 
@@ -352,23 +365,24 @@ struct ScoreRows {
 fn (r ScoreRows) row(p riot.Participant) render.ScoreRow {
 	mine := p.puuid == r.me.puuid
 	return render.ScoreRow{
-		square: r.look.square(p.champion_id)
-		name:   if p.riot_id_game_name != '' {
+		square:   r.look.square(p.champion_id)
+		name:     if p.riot_id_game_name != '' {
 			p.riot_id_game_name
 		} else {
 			r.look.champion_name(p.champion_id, p.champion_name)
 		}
-		kda:    '${p.kills} / ${p.deaths} / ${p.assists}'
-		cs:     '${p.cs()} CS'
-		damage: f64(p.total_damage_dealt_to_champions) / f64(r.top)
-		dmg:    compact(p.total_damage_dealt_to_champions, r.tr)
-		items:  [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].map(if it == 0 {
+		kda:      '${p.kills} / ${p.deaths} / ${p.assists}'
+		cs:       '${p.cs()} CS'
+		damage:   f64(p.total_damage_dealt_to_champions) / f64(r.top)
+		dmg:      compact(p.total_damage_dealt_to_champions, r.tr)
+		items:    [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].map(if it == 0 {
 			''
 		} else {
 			r.look.item(it)
 		})
-		me:     mine
-		note:   if !mine {
+		me:       mine
+		augments: p.augments().map(r.look.augment(it))
+		note:     if !mine {
 			''
 		} else if p.puuid == r.best {
 			r.tr.t('match.you_mvp', {
@@ -436,6 +450,14 @@ fn (a &App) match_scoreboard(m riot.Match, me riot.Participant, tabs render.Matc
 		damage_label: damage_label
 		items_label:  tr.t('match.items', {})
 		teams:        teams
+	}
+}
+
+// match_augments is the scoreboard of Arena with every player's augments.
+fn (a &App) match_augments(m riot.Match, me riot.Participant, tabs render.MatchTabs, look StaticLook, tr i18n.Translator) render.MatchScoreboard {
+	return render.MatchScoreboard{
+		...a.match_scoreboard(m, me, tabs, look, tr)
+		augments: true
 	}
 }
 

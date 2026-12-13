@@ -1015,3 +1015,62 @@ fn test_arena_scoreboard() ! {
 		save('match-arena-${shape[0]}.png', img)
 	}
 }
+
+// Arena's augments: named on the summary, from one to six of them, and as tiles for everyone.
+fn test_arena_augments() ! {
+	r := renderer()
+	grades := [AugmentGrade.silver, .gold, .prismatic, .other]
+	all := []AugmentTile{len: 6, init: AugmentTile{
+		name:  'Revolución del Invocador número ${index}'
+		grade: grades[index % 4]
+	}}
+	tabs := MatchTabs{
+		labels: ['Resumen', 'Marcador', 'Aumentos']
+		meta:   'Arena · 25:41'
+		short:  'Arena · 25:41'
+	}
+	for n in [0, 1, 4, 6] {
+		sum := MatchSummary{
+			tabs:           tabs
+			result:         '4.º lugar'
+			outcome:        .arena
+			champion:       'Lee Sin'
+			kda_label:      'K / D / A'
+			kda:            '18 / 16 / 25'
+			ratio:          '2,17 KDA'
+			stats:          []MatchStat{len: 4, init: MatchStat{'Daño', '20k', '34 % equipo'}}
+			items_label:    'Objetos'
+			items:          []string{len: 6}
+			spells:         ['', '']
+			score:          'Puntuación · 67/100'
+			highlight:      'En 13 de 14 kills'
+			augments_label: 'Aumentos'
+			augments:       all[..n]
+		}
+		svg := sum.svg(r)
+		assert svg.str().count('Revolución') == n
+		assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+		at := sum.layout()
+		// The last row ends above the score panel, at 535.
+		assert n == 0 || at.augments + f64((n + 1) / 2) * 35 <= 535, '${n}'
+		save('match-arena-summary-${n}.png', sum.render(r)!)
+	}
+	board := MatchScoreboard{
+		tabs:     tabs
+		grid:     true
+		augments: true
+		teams:    []TeamBlock{len: 6, init: TeamBlock{
+			title: '${index + 1}.º lugar'
+			color: win
+			rows:  []ScoreRow{len: 3, init: ScoreRow{
+				name:     'Un nombre muy largo'
+				kda:      '15 / 10 / 24'
+				augments: all
+			}}
+		}}
+	}
+	svg := board.svg(r)
+	assert !svg.str().contains('15 / 10 / 24'), 'augments in place of the numbers'
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	save('match-arena-augments.png', board.render(r)!)
+}

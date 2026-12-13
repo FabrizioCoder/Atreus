@@ -12,6 +12,7 @@ import sync
 //   <dir>/splash/<Champion>_<skin>.jpg  splash art as downloaded (not versioned by Riot)
 //   <dir>/emblems/<tier>.png           rank emblems, cropped to the emblem, 600 px square
 //   <dir>/profileicon/<id>.png
+//   <dir>/augments/<locale>.json       Arena augments, and their icons next to it
 //
 // Readers only touch disk: nothing here goes to the network.
 @[heap]
@@ -19,9 +20,10 @@ pub struct Store {
 pub:
 	dir string
 mut:
-	mu            &sync.RwMutex = sync.new_rwmutex()
-	cache         map[string]&Data    // '<patch>/<locale>'
-	details_cache map[string]&Details // '<patch>/<locale>', read on first use
+	mu             &sync.RwMutex = sync.new_rwmutex()
+	cache          map[string]&Data     // '<patch>/<locale>'
+	details_cache  map[string]&Details  // '<patch>/<locale>', read on first use
+	augments_cache map[string]&Augments // by locale
 }
 
 pub fn new_store(dir string) &Store {

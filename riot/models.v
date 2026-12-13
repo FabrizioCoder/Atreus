@@ -178,7 +178,13 @@ pub:
 	summoner2_id                    int @[json: 'summoner2Id']
 	perks                           Perks
 	placement                       int // Arena
-	player_subteam_id               int  @[json: 'playerSubteamId'] // Arena duo
+	player_subteam_id               int  @[json: 'playerSubteamId'] // Arena team
+	player_augment1                 int  @[json: 'playerAugment1']  // Arena, in the order they were picked
+	player_augment2                 int  @[json: 'playerAugment2']
+	player_augment3                 int  @[json: 'playerAugment3']
+	player_augment4                 int  @[json: 'playerAugment4']
+	player_augment5                 int  @[json: 'playerAugment5']
+	player_augment6                 int  @[json: 'playerAugment6']
 	game_ended_in_early_surrender   bool @[json: 'gameEndedInEarlySurrender']
 	game_ended_in_surrender         bool @[json: 'gameEndedInSurrender']
 	team_early_surrendered          bool @[json: 'teamEarlySurrendered']
@@ -190,6 +196,12 @@ pub fn (p Participant) riot_id() string {
 
 pub fn (p Participant) items() []int {
 	return [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6]
+}
+
+// augments are the augment IDs picked in Arena, without the empty slots.
+pub fn (p Participant) augments() []int {
+	return [p.player_augment1, p.player_augment2, p.player_augment3, p.player_augment4,
+		p.player_augment5, p.player_augment6].filter(it != 0)
 }
 
 // cs is minions and monsters killed.

@@ -2,6 +2,7 @@ module staticdata
 
 import os
 import sync
+import time
 
 const testdata = os.join_path(os.dir(@FILE), 'testdata')
 
@@ -30,6 +31,10 @@ fn (mut c Cdn) fetch(url string) ![]u8 {
 	}
 	if url.contains('/docs/lol/queues.json') {
 		return os.read_bytes(os.join_path(testdata, 'queues.json'))
+	}
+	if url.ends_with('/cherry-augments.json') {
+		locale := if url.contains('/es_mx/') { 'es_MX' } else { 'en_US' }
+		return os.read_bytes(os.join_path(testdata, locale, 'cherry-augments.json'))
 	}
 	if url.contains('/data/') {
 		locale := url.all_after('/data/').all_before('/')
@@ -368,4 +373,74 @@ fn test_the_sync_writes_patch_notes() ! {
 	calls := cdn.calls.len
 	assert s.sync()!.notes == 0
 	assert cdn.calls.len == calls + 1
+}
+
+// Arena's augments (#32): names in both languages, rarities and icons, from the client's list.
+fn test_augments() ! {
+	mut cdn := &Cdn{}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	s.sync()!
+	mut store := new_store(dir)
+	es := store.augments('es_MX')!
+	en := store.augments('en_US')!
+	forma := es.get(1344) or { return error('no 1344') }
+	assert forma.name == 'Forma Final' && forma.rarity() == .prismatic
+	assert en.get(1344)?.name == 'Final Form'
+	assert en.get(93)?.rarity() == .silver && en.get(390)?.rarity() == .gold
+	assert en.get(340)?.rarity() == .other, 'a stat anvil'
+	assert en.get(999999) == none
+	for _, a in en.by_id {
+		assert os.exists(store.augment_icon(a)), a.name
+	}
+	// Two icons of the same name in different directories are two files.
+	a, b := en.get(108)?, en.get(1108)?
+	assert store.augment_icon(a) != store.augment_icon(b)
+	assert cdn.count('/default/assets/ux/cherry/augments/icons/selfdestruct_small.png') == 1
+	assert cdn.count('/default/assets/maps/particles/kiwi/selfdestruct_small.png') == 1
+}
+
+// The lists are refreshed after a day, and a running bot reads the new file. When CommunityDragon
+// fails or answers something else, the list on disk stays.
+fn test_augments_are_refreshed_daily() ! {
+	mut cdn := &Cdn{}
+	mut s, dir := new_test_syncer(mut cdn, SyncOptions{})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	s.sync()!
+	mut store := new_store(dir)
+	assert store.augments('en_US')!.by_id.len > 1
+	old := time.now().unix() - 2 * augments_age
+	for locale in locales {
+		os.utime(store.augments_file(locale), int(old), int(old))!
+	}
+	list := 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/cherry-augments.json'
+	cdn.missing = [list]
+	res := s.sync()!
+	assert res.failed.len == 1 && res.failed[0].starts_with('augments en_US'), res.failed.str()
+	assert store.augments('en_US')!.by_id.len > 1, 'the old list stays'
+	assert cdn.count('/es_mx/v1/cherry-augments.json') == 2, 'the other language was refreshed'
+	cdn.missing = []
+	s.sync()!
+	assert cdn.count('/default/v1/cherry-augments.json') == 3
+	os.write_file(store.augments_file('en_US'), '[{"id":7,"nameTRA":"New one","rarity":"kGold"}]')!
+	os.utime(store.augments_file('en_US'), int(old) + 1, int(old) + 1)!
+	assert store.augments('en_US')!.get(7)?.name == 'New one', 'a newer file is read again'
+	for bad in ['[]', '<html>'] {
+		if _ := parse_augments(bad, 0) {
+			assert false, bad
+		}
+	}
+}
+
+// A path in the list cannot write outside the directory of the augments.
+fn test_augment_icons_stay_in_their_directory() {
+	store := new_store('/data')
+	a := Augment{
+		icon_path: '/lol-game-data/assets/../../../etc/passwd'
+	}
+	assert os.dir(store.augment_icon(a)) == '/data/augments'
 }

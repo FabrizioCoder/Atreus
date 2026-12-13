@@ -39,6 +39,10 @@ fn st_setup() StaticSetup {
 		if url.contains('/docs/lol/queues.json') {
 			return os.read_bytes(os.join_path(st_testdata, 'queues.json'))
 		}
+		if url.ends_with('/cherry-augments.json') {
+			locale := if url.contains('/es_mx/') { 'es_MX' } else { 'en_US' }
+			return os.read_bytes(os.join_path(st_testdata, locale, 'cherry-augments.json'))
+		}
 		if url.contains('/data/') {
 			locale := url.all_after('/data/').all_before('/')
 			return os.read_bytes(os.join_path(st_testdata, locale, url.all_after_last('/')))
@@ -504,4 +508,21 @@ fn test_stat_commands_answer() {
 		edit := s.api.wait(before + 1, 20 * time.second) or { panic('${name}: no edit') }.body
 		assert edit.contains('attachment://card.png') && edit.contains('pg:${name}:'), '${name}: ${edit}'
 	}
+}
+
+// The augments of an Arena card come from the synced list, in the user's language.
+fn test_arena_look() {
+	s := st_setup()
+	defer {
+		s.close()
+	}
+	es := s.app.arena_look(i18n.new(i18n.spanish))
+	a := es.augment(1344)
+	assert a.name == 'Forma Final' && a.grade == .prismatic && os.exists(a.icon)
+	assert s.app.arena_look(i18n.new(i18n.english)).augment(1344).name == 'Final Form'
+	assert es.augment(999999) == render.AugmentTile{}, 'newer than the list'
+	assert s.app.static_look(i18n.new(i18n.spanish)).augment(1344).name == '', 'only Arena reads them'
+	// Without the list the cards still work.
+	os.rmdir_all(os.join_path(s.dir, 'augments')) or { panic(err) }
+	assert s.app.arena_look(i18n.new(i18n.spanish)).champion_name(103, '') == 'Ahri'
 }

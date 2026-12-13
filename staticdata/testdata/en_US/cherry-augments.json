@@ -1,0 +1,122 @@
+[
+	{
+		"id": 93,
+		"augmentNameId": "WarmupRoutine",
+		"nameTRA": "Warmup Routine",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/WarmupRoutine_small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/WarmupRoutine_large.png",
+		"rarity": "kSilver",
+		"augmentDisplayTags": [
+			"kDamage"
+		]
+	},
+	{
+		"id": 1344,
+		"augmentNameId": "FinalForm",
+		"nameTRA": "Final Form",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/UX/Kiwi/Augments/Icons/FinalForm_small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/UX/Kiwi/Augments/Icons/FinalForm_large.png",
+		"rarity": "kPrismatic",
+		"augmentDisplayTags": [
+			"kResilience",
+			"kDamage"
+		]
+	},
+	{
+		"id": 1328,
+		"augmentNameId": "CriticalRhythm",
+		"nameTRA": "Critical Rhythm",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/UX/Kiwi/Augments/Icons/CriticalRhythm_small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/UX/Kiwi/Augments/Icons/CriticalRhythm_large.png",
+		"rarity": "kGold",
+		"augmentDisplayTags": [
+			"kDamage"
+		]
+	},
+	{
+		"id": 2009,
+		"augmentNameId": "ARAM_Zealot",
+		"nameTRA": "Zealot",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/UX/Kiwi/Augments/Icons/Zealot_small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/UX/Kiwi/Augments/Icons/Zealot_large.png",
+		"rarity": "kSilver",
+		"augmentDisplayTags": [
+			"kGeneral"
+		]
+	},
+	{
+		"id": 390,
+		"augmentNameId": "UnstableTransmutation",
+		"nameTRA": "Unstable Transmutation",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/UnstableTransmutation_small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/UnstableTransmutation_large.png",
+		"rarity": "kGold",
+		"augmentDisplayTags": [
+			"kUtility"
+		]
+	},
+	{
+		"id": 379,
+		"augmentNameId": "WildFire",
+		"nameTRA": "Wild Fire",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/Wild_Fire_Small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/Wild_Fire.png",
+		"rarity": "kPrismatic",
+		"augmentDisplayTags": [
+			"kDamage"
+		]
+	},
+	{
+		"id": 340,
+		"augmentNameId": "CraftingPrisStatAnvil",
+		"nameTRA": "Gain a Prismatic Stat Anvil",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/Crafting_PrisStatAnvil_small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/Crafting_PrisStatAnvil.png",
+		"rarity": "kEventChoice",
+		"augmentDisplayTags": [
+			"kStatAnvil"
+		]
+	},
+	{
+		"id": 1108,
+		"augmentNameId": "ARAM_SelfDestruct",
+		"nameTRA": "Self Destruct",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/Maps/Particles/Kiwi/SelfDestruct_small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/Maps/Particles/Kiwi/SelfDestruct_large.png",
+		"rarity": "kSilver",
+		"augmentDisplayTags": [
+			"kDamage",
+			"kGeneral"
+		]
+	},
+	{
+		"id": 108,
+		"augmentNameId": "SelfDestruct",
+		"nameTRA": "Self Destruct",
+		"simpleNameTRA": "",
+		"summaryDescription": "",
+		"augmentSmallIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/SelfDestruct_small.png",
+		"augmentLargeIconPath": "/lol-game-data/assets/ASSETS/UX/Cherry/Augments/Icons/SelfDestruct_large.png",
+		"rarity": "kSilver",
+		"augmentDisplayTags": [
+			"kDamage",
+			"kUtility"
+		]
+	}
+]

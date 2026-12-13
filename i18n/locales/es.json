@@ -309,6 +309,7 @@
 	"match.tab.summary": "Resumen",
 	"match.tab.scoreboard": "Marcador",
 	"match.tab.timeline": "Línea de tiempo",
+	"match.tab.augments": "Aumentos",
 	"match.trace": "{riot_id} · {match_id} · /partida número:{next} para la anterior",
 	"match.alt": "Partida de {riot_id}: {page}",
 	"match.summary": "**{riot_id}** · {champion} · {result} · {kda} · {queue} {length}",
