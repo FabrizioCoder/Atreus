@@ -114,12 +114,43 @@ overview** dashboard ([`deploy/grafana/dashboards/atreus-overview.json`](../depl
 
 In production, point any Prometheus at the two health addresses. The dashboard JSON imports as is.
 
-**Alerts** worth setting (thresholds come from [performance.md](performance.md)):
+## Alerts
 
-- `sum(shard_up) < count(shard_up)` for 5 minutes
+[`tools/watchdog.sh`](../tools/watchdog.sh) runs on the host every minute and posts to a Discord
+webhook when something breaks, once, and again when it is over:
+
+| Alert | After |
+|---|---|
+| A container is stopped, missing or unhealthy; the bot or the worker does not answer, or its `/readyz` fails (a shard, PostgreSQL or Redis) | 3 minutes in a row, so a deploy or a reconnecting shard is silent |
+| Docker had to restart a container | at once, at most one message an hour per container |
+| Riot refuses the API key (401 or 403 in `riot_requests_total`) | 3 minutes in a row |
+| Less than 20 GB free on the disk of the backups | 2 minutes |
+| No database backup in 26 hours | at once |
+
+It runs outside the containers, so it also speaks when the bot cannot. It needs `docker`, `curl`,
+`jq` and `flock` on the host, opens no port and reads only the `atreus-*` containers. It cannot
+report that the whole host is down, or that the host has no internet.
+
+Set it up once:
+
+1. In Discord: the channel's settings, Integrations, Webhooks, New Webhook, Copy Webhook URL.
+2. On the host, put that URL alone in `~/atreus/watchdog.webhook`, mode 600. It is a secret:
+   whoever has it can post in the channel. If it leaks, delete the webhook in Discord and make
+   another.
+3. `tools/watchdog.sh --test` posts a test message.
+4. Add it to cron:
+
+```sh
+# * * * * * cd $HOME/atreus && tools/watchdog.sh >>$HOME/watchdog/watchdog.log 2>&1
+```
+
+`MIN_FREE_GB`, `MAX_BACKUP_HOURS`, `PATIENCE` (minutes), `SERVICES`, `BACKUP_DIR`, `STATE_DIR` and
+`WEBHOOK_FILE` change the defaults. Before stopping the stack on purpose, comment out the cron line.
+
+With a Prometheus, these are worth adding (thresholds come from [performance.md](performance.md)):
+
 - command p95 over 3 s for 10 minutes
 - `riot_budget_used_ratio > 0.9` for 10 minutes
-- any rise in `riot_requests_total{status=~"401|403"}`, which means a wrong or expired key
 - `jobs_pending` growing for 30 minutes
 
 ## Backups
@@ -154,9 +185,10 @@ next to the live one (`atreus_restore_drill`), then compares:
 It drops the scratch database at the end and never touches the live one. The `Nightly`
 workflow runs a backup and the drill against a database with the current schema.
 
-**Last drill on production** (2026-12-10, schema version 8): the dump was 36 KB. It restored
-in 1 s, the whole drill took 4.3 s, and every table's row count matched the live one. Production
-takes a backup every day at 04:10 UTC and keeps 14 days. Run it after setting
+**Last drill on production** (2026-12-14, schema version 9): the dump was 102 MB, 19 hours old. It
+restored in 57 s into 1.5 GB, and the whole drill took 65 s. The tables that do not grow matched the
+live ones; the statistics tables were behind by what the crawler had stored since. Production
+takes a backup every day at 04:10 UTC and keeps 14 days. Run the drill after setting
 up backups, and then once a month:
 
 ```sh

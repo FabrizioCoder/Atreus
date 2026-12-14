@@ -5,6 +5,7 @@
 *.key
 *.pem
 secrets/
+*.webhook
 
 # V build output
 *.exe
