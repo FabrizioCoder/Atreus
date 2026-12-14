@@ -32,6 +32,8 @@ mut:
 	mu       &sync.Mutex = sync.new_mutex()
 	faults   []Fault
 	calls    map[string]int
+	waiting  int               // requests being answered now
+	peak     int               // the most there were at the same time
 	headers  map[string]string // added to every answer, such as X-Method-Rate-Limit
 	delay    time.Duration
 	closed   bool
@@ -98,6 +100,15 @@ pub fn (mut s Server) calls(prefix string) int {
 		}
 	}
 	return n
+}
+
+// at_once is the most requests that were being answered at the same time.
+pub fn (mut s Server) at_once() int {
+	s.mu.lock()
+	defer {
+		s.mu.unlock()
+	}
+	return s.peak
 }
 
 // close stops the server. Only the accept loop closes the listener: closed from here while
@@ -170,6 +181,10 @@ fn (mut s Server) handle(mut conn net.TcpConn) {
 	path := target.all_before('?')
 	s.mu.lock()
 	s.calls[path]++
+	s.waiting++
+	if s.waiting > s.peak {
+		s.peak = s.waiting
+	}
 	mut fault := ?Fault(none)
 	for i, f in s.faults {
 		if path.starts_with(f.prefix) && f.times != 0 {
@@ -193,6 +208,12 @@ fn (mut s Server) handle(mut conn net.TcpConn) {
 		if f.delay > 0 {
 			time.sleep(f.delay)
 		}
+	}
+	// Before the answer goes out: the client may send its next request as soon as it has it.
+	s.mu.lock()
+	s.waiting--
+	s.mu.unlock()
+	if f := fault {
 		if f.status == 0 {
 			return // the connection drops
 		}
