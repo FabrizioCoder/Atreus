@@ -78,6 +78,7 @@ fn run() ! {
 		log:        log
 		metrics:    metrics
 		kv:         store.Kv(redis)
+		accounts:   store.new_pg_accounts(db) // who is linked: rank roles, the live panel, recaps
 		guilds:     store.new_pg_guilds(db)
 		feeds:      store.new_pg_feeds(db)
 		snapshots:  store.new_pg_snapshots(db) // the LP change on match alerts
@@ -93,6 +94,7 @@ fn run() ! {
 		rank_roles: store.new_pg_rank_roles(db)
 		role_api:   commands.RoleApi(names)
 	}
+	app.check_stores()!
 	mut poster := commands.new_feed_poster(app, commands.new_discord_outbox(token.reveal()))
 	stop_feeds := chan bool{}
 	spawn poster.keep_posting(time.second * config.int_or('FEEDS_EVERY_SECONDS', 120)!,
