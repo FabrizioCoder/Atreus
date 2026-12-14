@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the pinned toolchain from toolchain.env into .toolchain/ (or $ATREUS_TOOLCHAIN):
-#   .toolchain/v                V, built at V_COMMIT
+#   .toolchain/v                V at V_COMMIT, bootstrapped from vc at VC_COMMIT
 #   .toolchain/vlibs/veyfert    veyfert at VEYFERT_COMMIT
 #   .toolchain/resvg            libresvg.a and resvg.h, built with cargo at RESVG_COMMIT
 # Re-running it is cheap: it only fetches and rebuilds what does not match the pins.
@@ -24,7 +24,11 @@ checkout() { # repo commit dir
 }
 
 if checkout "$V_REPO" "$V_COMMIT" "$dest/v" || [ ! -x "$dest/v/v" ]; then
-	make -C "$dest/v" --quiet >/dev/null
+	# Plain `make` pulls the newest vc, so the pinned V would stop building one day. local=1
+	# keeps the vc checked out here, but also skips TCC, which is fetched first.
+	checkout "$VC_REPO" "$VC_COMMIT" "$dest/v/vc" || true
+	make -C "$dest/v" --quiet fresh_tcc >/dev/null
+	make -C "$dest/v" --quiet local=1 >/dev/null
 fi
 checkout "$VEYFERT_REPO" "$VEYFERT_COMMIT" "$dest/vlibs/veyfert" || true
 if checkout "$RESVG_REPO" "$RESVG_COMMIT" "$dest/resvg-src" || [ ! -f "$dest/resvg/lib/libresvg.a" ]; then

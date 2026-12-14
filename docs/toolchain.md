@@ -30,7 +30,9 @@ changed.
    `vlang/setup-v` prints it); for veyfert, a commit on `main` with green CI; for resvg, a
    release tag.
 2. Change `V_COMMIT`, `VEYFERT_COMMIT` and/or `RESVG_COMMIT` in `toolchain.env`, and the comment
-   next to them. A resvg release that raises its minimum Rust also needs `RUST_VERSION`.
+   next to them. `VC_COMMIT` moves with `V_COMMIT`: take the last commit of
+   [vlang/vc](https://github.com/vlang/vc/commits/master) before it (each message names the V
+   commit it was made from). A resvg release that raises its minimum Rust also needs `RUST_VERSION`.
 3. Run `tools/bootstrap.sh && make ci`. Read veyfert's `CHANGELOG.md` between the two commits
    and fix what changed.
 4. Open a pull request titled `chore: upgrade V to <short> and veyfert to <short>`. CI builds
