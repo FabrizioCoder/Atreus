@@ -28,6 +28,17 @@ pub:
 	square string
 }
 
+// RecapPair is the pair of the week (#77), in a strip under the race.
+pub struct RecapPair {
+pub:
+	label    string // 'Rivalidad de la semana'
+	left     string
+	right    string
+	square_l string
+	square_r string
+	score    string // '4 – 3', '8V · 3D'
+}
+
 pub struct RecapCard {
 pub:
 	command    string // the server
@@ -37,6 +48,7 @@ pub:
 	race_label string // 'Carrera de LP · ganados esta semana'
 	race       []RaceBar
 	empty      string // when the race has no rows
+	pair       ?RecapPair
 	trace      string
 }
 
@@ -55,6 +67,12 @@ pub fn recap_height(rows int) int {
 	return int(race_center + (n - 1) * race_pitch + 28 + 124)
 }
 
+const recap_pair_room = 88 // what the strip adds to the card
+
+fn (c RecapCard) height() int {
+	return recap_height(c.race.len) + if c.pair == none { 0 } else { recap_pair_room }
+}
+
 fn tone_color(t AwardTone) string {
 	return match t {
 		.climb { win }
@@ -68,7 +86,7 @@ pub fn (c RecapCard) svg(r &Renderer) Svg {
 		command: c.command
 		meta:    c.meta
 		trace:   c.trace
-		height:  recap_height(c.race.len)
+		height:  c.height()
 	}.draw(r)
 	title := TextStyle{
 		size:   48
@@ -77,6 +95,9 @@ pub fn (c RecapCard) svg(r &Renderer) Svg {
 	s.text(margin, 136, r.fonts.fit(c.title, title, width - 2 * margin), title)
 	for i, t in c.tiles {
 		recap_tile(mut s, r, margin + i * 272.5, t)
+	}
+	if p := c.pair {
+		recap_pair(mut s, r, f64(c.height()) - 156, p)
 	}
 	s.text(margin, 357, c.race_label, TextStyle{
 		family:   mono
@@ -139,6 +160,39 @@ fn recap_tile(mut s Svg, r &Renderer, x f64, t RecapTile) {
 		color: muted
 	}
 	s.text(x + 16, top + 128, r.fonts.fit(t.name, name, w - 32), name)
+}
+
+fn recap_pair(mut s Svg, r &Renderer, top f64, p RecapPair) {
+	mid := 800.0
+	s.rect(margin, top, width - 2 * margin, 72,
+		fill:         surface
+		stroke:       line_color
+		stroke_width: 2
+		rx:           16
+	)
+	label := TextStyle{
+		family:   mono
+		size:     min_mono
+		weight:   700
+		color:    violet
+		tracking: tracking
+		upper:    true
+	}
+	s.text(margin + 24, top + 42, r.fonts.fit(p.label, label, 330), label)
+	score := TextStyle{
+		size:   30
+		weight: 700
+		anchor: .middle
+	}
+	s.text(mid, top + 46, r.fonts.fit(p.score, score, 130), score)
+	rounded_image(mut s, mid - 122, top + 14, 44, 8, p.square_l)
+	rounded_image(mut s, mid + 78, top + 14, 44, 8, p.square_r)
+	name := TextStyle{
+		size:   20
+		weight: 700
+	}
+	s.text(mid - 136, top + 43, r.fonts.fit(p.left, name, 220), TextStyle{ ...name, anchor: .end })
+	s.text(mid + 136, top + 43, r.fonts.fit(p.right, name, 196), name)
 }
 
 fn race_row(mut s Svg, r &Renderer, mid f64, b RaceBar, scale f64, leader bool) {

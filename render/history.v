@@ -96,17 +96,25 @@ pub fn (c HistoryCard) svg(r &Renderer) Svg {
 	return s
 }
 
+const pill_text = TextStyle{
+	family:   mono
+	size:     min_mono
+	weight:   700
+	tracking: tracking
+	upper:    true
+}
+
+fn pill_width(r &Renderer, p Pill) f64 {
+	return r.fonts.width(p.text, pill_text) + 36
+}
+
 // pill draws a rounded label at (x, y) and returns its right edge.
 fn pill(mut s Svg, r &Renderer, x f64, y f64, p Pill) f64 {
 	st := TextStyle{
-		family:   mono
-		size:     min_mono
-		weight:   700
-		tracking: tracking
-		upper:    true
-		color:    if p.kind == .win { ink } else { text_color }
+		...pill_text
+		color: if p.kind == .win { ink } else { text_color }
 	}
-	w := r.fonts.width(p.text, st) + 36
+	w := pill_width(r, p)
 	match p.kind {
 		.win { s.rect(x, y, w, 35, fill: win, rx: 17.5) }
 		.neutral {

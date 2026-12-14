@@ -75,6 +75,10 @@ tracked player in the match, it:
    match and player, so each guild hears about each game once. Its payload is a
    `tracking.Notice`.
 
+When a guild follows two or more of the match's players, it also queues one `notify.moment` job
+for that guild, keyed by guild and match, for the server's moments
+([commands.md](commands.md#server-moments)). Remakes have none.
+
 Posting notices is the alerts channel's job
 ([#43](https://github.com/FabrizioCoder/Atreus/issues/43), [commands.md](commands.md#tracking-and-match-alerts)).
 

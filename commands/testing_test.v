@@ -17,6 +17,15 @@ fn new_test_app() &App {
 	}
 }
 
+// A process that forgets a store must not start: each one is named.
+fn test_stores_left_in_memory_are_named() {
+	new_test_app().check_stores() or {
+		assert err.msg() == 'stores not configured: kv, accounts, guilds, snapshots, feeds, tracking, matches, statistics, rank_roles'
+		return
+	}
+	assert false, 'every store is in memory'
+}
+
 fn in_locale(payload string, locale string) string {
 	return payload.replace('"locale":"en-US"', '"locale":"${locale}"')
 }

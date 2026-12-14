@@ -520,3 +520,108 @@ fn test_arena_score_is_out_of_100() {
 	}
 	assert score_of(m, m.info.participants[0]).value == 100
 }
+
+fn rv(key string, g Game) Rival {
+	return Rival{
+		key:  key
+		name: key
+		game: g
+	}
+}
+
+fn test_moments() {
+	mid := cmp_game('m1', 100, true, 'MIDDLE')
+	top := cmp_game('m1', 200, false, 'TOP')
+	// Alone, or with nobody else who met: nothing.
+	assert moment([]Rival{}) == none
+	assert moment([rv('a', mid)]) == none
+	// Opposing teams: the winner first; the same position makes it a lane, whoever did more.
+	b := moment([rv('b', top), rv('a', mid)])?
+	assert b.kind == .beat && b.versus()
+	assert b.left.map(it.key) == ['a'] && b.right.map(it.key) == ['b']
+	l := moment([rv('t', Game{ ...top, damage: 90000 }), rv('b', Game{
+		...top
+		position: 'MIDDLE'
+	}), rv('a', mid)])?
+	assert l.kind == .lane && l.left[0].key == 'a'
+	assert l.right.map(it.key) == ['b', 't'], 'the one who was in the lane leads'
+	// One team.
+	adc := Game{
+		...mid
+		position: 'BOTTOM'
+		damage:   31000
+	}
+	assert moment([rv('a', mid), rv('b', adc)])?.kind == .won
+	lost := Game{
+		...mid
+		win: false
+	}
+	assert moment([rv('a', lost), rv('b', lost)])?.kind == .lost
+	// Carried: twice the damage and a hard game for the other; never with a support in it.
+	hard := Game{
+		...mid
+		kills:   1
+		deaths:  9
+		assists: 4
+		damage:  9000
+	}
+	c := moment([rv('b', hard), rv('a', adc)])?
+	assert c.kind == .carried && c.left.map(it.key) == ['a', 'b']
+	assert moment([rv('b', Game{ ...hard, position: 'UTILITY' }), rv('a', adc)])?.kind == .won
+	assert moment([rv('b', hard), rv('a', adc), rv('c', mid)])?.kind == .won, 'only a duo'
+	// Bots beat nobody. Arena counts one subteam, and not games stored without it.
+	assert moment([rv('a', Game{ ...mid, queue: 850 }), rv('b', Game{ ...adc, queue: 850 })]) == none
+	arena := Game{
+		...mid
+		queue: 1750
+		team:  3
+	}
+	ar := moment([rv('a', arena), rv('b', arena), rv('c', Game{ ...arena, team: 5, win: false })])?
+	assert ar.kind == .won && ar.left.len == 2
+	old := Game{
+		...arena
+		team: 100
+	}
+	assert moment([rv('a', old), rv('b', old)]) == none
+	assert meetings([arena], [Game{ ...arena, team: 5 }]).len == 0
+	assert meetings([arena], [arena]).len == 1 && meetings([old], [old]).len == 0
+}
+
+fn test_squad_and_pair_of_the_week() {
+	game := fn (id string, team int, win bool, at int) Game {
+		return Game{
+			...cmp_game(id, team, win, 'MIDDLE')
+			ended: time.unix(1_800_000_000 + at)
+		}
+	}
+	a := [game('1', 100, true, 1), game('2', 100, false, 2), game('3', 100, true, 3),
+		game('4', 200, true, 4)]
+	b := [game('1', 100, true, 1), game('2', 100, false, 2), game('3', 200, false, 3),
+		game('4', 100, false, 4)]
+	c := [game('1', 100, true, 1), game('9', 100, true, 9)]
+	assert squad([a, b]).map(it.match_id) == ['2', '1'], 'newest first, one team only'
+	assert squad([a, b, c]).map(it.match_id) == ['1']
+	assert squad([][]Game{}).len == 0
+
+	of := fn (name string, games []Game) RivalGames {
+		return RivalGames{
+			key:   name
+			name:  name
+			games: games
+		}
+	}
+	// `a` beat `b` twice: the winner goes first, whatever the order.
+	p := pair_of_the_week([of('b', b), of('a', a), of('c', c)])?
+	assert p.versus && p.a.name == 'a' && p.b.name == 'b'
+	assert p.against == Record{2, 0}
+	// Nobody faced anybody twice: the duo with most games, three or more.
+	duo := [game('5', 100, true, 5), game('6', 100, true, 6), game('7', 100, false, 7)]
+	d := pair_of_the_week([of('x', duo), of('y', duo), of('c', c)])?
+	assert !d.versus && d.as_duo == Record{2, 1}
+	assert pair_of_the_week([of('x', duo[..2]), of('y', duo[..2])]) == none
+	// With as many games, the closer rivalry is the hotter one.
+	even_x := [game('8', 100, true, 8), game('9', 100, false, 9)]
+	even_y := [game('8', 200, false, 8), game('9', 200, true, 9)]
+	e := pair_of_the_week([of('a', a), of('b', b), of('x', even_x), of('y', even_y)])?
+	assert e.a.name == 'x' && e.b.name == 'y' && e.against == Record{1, 1}
+}

@@ -78,6 +78,7 @@ fn run() ! {
 		log:        log
 		metrics:    metrics
 		kv:         store.Kv(redis)
+		accounts:   store.new_pg_accounts(db) // who is linked: rank roles, the panel, moments
 		guilds:     store.new_pg_guilds(db)
 		feeds:      store.new_pg_feeds(db)
 		snapshots:  store.new_pg_snapshots(db) // the LP change on match alerts
@@ -93,6 +94,7 @@ fn run() ! {
 		rank_roles: store.new_pg_rank_roles(db)
 		role_api:   commands.RoleApi(names)
 	}
+	app.check_stores()!
 	mut poster := commands.new_feed_poster(app, commands.new_discord_outbox(token.reveal()))
 	stop_feeds := chan bool{}
 	spawn poster.keep_posting(time.second * config.int_or('FEEDS_EVERY_SECONDS', 120)!,
@@ -126,6 +128,11 @@ fn run() ! {
 	mut alerts := commands.new_match_alerts(app, commands.new_discord_outbox(token.reveal()))
 	runner.handle(tracking.notice_match, fn [mut alerts] (j store.Job) ! {
 		alerts.handle(j)!
+	})
+	// Server moments (#77): one job per match and guild whose members shared it.
+	mut moments := commands.new_feed_poster(app, commands.new_discord_outbox(token.reveal()))
+	runner.handle(tracking.notice_moment, fn [mut moments] (j store.Job) ! {
+		moments.handle_moment(j)!
 	})
 	stop_tracking := chan bool{}
 	spawn guard.keep_watching(tracking.all_routings(), 10 * time.second, stop_tracking)

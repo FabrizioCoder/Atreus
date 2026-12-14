@@ -525,6 +525,76 @@ fn test_recap_card() ! {
 		race: []
 	}.svg(r).str()
 	assert empty.contains('Nadie jugó')
+	// The pair of the week adds a strip.
+	sq := c.tiles.map(it.square)
+	paired := RecapCard{
+		...c
+		pair: RecapPair{'Rivalidad de la semana', 'Sombra Arcana', 'WWWWWWWWWWWWWWWW', sq[0], sq[3], '4 – 3'}
+	}
+	ps := paired.svg(r)
+	assert ps.str().contains('4 – 3') && ps.str().contains('Sombra Arcana</text>')
+	assert !ps.str().contains('WWWWWWWWWWWWWWWW'), 'a long name is cut'
+	assert ps.smallest_mono >= min_mono && ps.smallest_sans >= min_text
+	pimg := paired.render(r)!
+	assert pimg.height == 800 + recap_pair_room
+	save('recap-week-pair.png', pimg)
+}
+
+fn moment_card() MomentCard {
+	st := os.getenv('ATREUS_STATIC')
+	sq := fn [st] (c string) string {
+		return if st == '' { '' } else { os.join_path(st, '16.24.1/img/champion/${c}.png') }
+	}
+	return MomentCard{
+		server: 'La Grieta de los Panas'
+		meta:   'Solo/Dúo · 32:10'
+		tone:   .versus
+		label:  'Duelo en mid'
+		left:   MomentSide{
+			result: 'Victoria'
+			won:    true
+			rows:   [MomentRow{'Sombra Arcana', '9/2/7 · Ahri', sq('Ahri')}]
+		}
+		right:  MomentSide{
+			result: 'Derrota'
+			rows:   [MomentRow{'Cadenas Rotas', '3/8/4 · Yasuo', sq('Yasuo')}]
+		}
+		score:  '5 – 3'
+		under:  'Cara a cara'
+		note:   '3.ª victoria esta semana'
+		trace:  'Partidas seguidas del último año · cara a cara en /privacidad'
+	}
+}
+
+fn test_moment_card() ! {
+	r := renderer()
+	c := moment_card()
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.contains('DUELO EN MID') && text.contains('5 – 3') && text.contains('9/2/7 · AHRI')
+	assert text.contains('3.ª victoria') && text.contains('VICTORIA') && text.contains('DERROTA')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == height_moment
+	save('moment-versus.png', img)
+	// Five a side, long names and a long record still fit; a sixth row is not drawn.
+	long := MomentRow{'WWWWWWWWWWWWWWWW', '99/99/99 · Aurelion Sol', ''}
+	full := MomentCard{
+		...c
+		left:  MomentSide{
+			...c.left
+			rows: []MomentRow{len: 6, init: long}
+		}
+		right: MomentSide{
+			...c.right
+			rows: []MomentRow{len: 5, init: long}
+		}
+		score: '1,234V 1,234D'
+		note:  ''
+	}
+	fs := full.svg(r).str()
+	assert !fs.contains('WWWWWWWWWWWWWWWW') && fs.count('99/99/99') == 10
+	save('moment-full.png', full.render(r)!)
 }
 
 fn graph_card() LpGraphCard {

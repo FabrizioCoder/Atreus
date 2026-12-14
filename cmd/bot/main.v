@@ -104,6 +104,8 @@ fn run() ! {
 		role_api:       commands.RoleApi(names)
 	}
 
+	app.check_stores()!
+
 	// Intents: only `guilds` (channels, roles and guild join/leave for feed channels and rank
 	// roles). No privileged intent is needed; see docs/configuration.md#intents.
 	mut bot := veyfert.new_client(

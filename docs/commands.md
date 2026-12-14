@@ -105,7 +105,7 @@ page again from them.
 | `/history` | 3 pages of 7 | last 21 match IDs and the matches, filtered by queue (the Arena filter asks for each Arena queue) |
 | `/match` | Summary, Scoreboard, Timeline (Arena: Augments instead of Timeline, and the scoreboard has a block per team; remake: summary only) | match IDs, the match, its timeline |
 | `/mastery` | one: top 10 champions, the bar is progress to the next level (#34) | all champion masteries, mastery score |
-| `/compare` | Stats, Champions (#39) | for each player: the last 20 ranked match IDs and the matches, league entries; head-to-head only between two linked players who both turned it on in `/privacy` |
+| `/compare` | Stats, Champions (#39) | for each player: the last 20 ranked match IDs and the matches, league entries; head-to-head only between two linked players who both turned it on in `/privacy`, adding the games both were in that tracking stored in the last 365 days (#77) |
 | `/live` | Teams, Runes and bans (#33); Arena: one list of players | the live game, then each player's league entries (at most 10, Summoner's Rift only); win rates, form and the insight line only from matches already cached |
 | `/lastplayed` | one: when a champion was last played, and the last game with it (#34) | the champion's mastery (404 is "never played"), last 20 match IDs and the matches |
 
@@ -155,7 +155,8 @@ then in English, so suggestions never wait on the network.
 `/alerts` (Manage Server) picks one channel per kind of automatic post: `status` (incidents
 and maintenance of a region), `patchnotes` (patch day), `rotation` (every Tuesday) and
 `leaderboard` (posted at once, then the same message edited every Monday at 09:00 UTC) and
-`live` (the live panel, below) and `recap` (daily and weekly recaps, below). The channel is
+`live` (the live panel, below), `recap` (daily and weekly recaps, below) and `moments` (members
+who share a game, below). The channel is
 proven with a short notice, as `/settings` does. The worker posts them
 ([architecture.md](architecture.md)); the bot only stores the choice in `channel_feeds`.
 
@@ -186,11 +187,36 @@ its day at 23:00 UTC ([#48](https://github.com/FabrizioCoder/Atreus/issues/48)):
   more) and the worst losing streak (2 losses in a row or more). An award nobody earned says so.
 - **LP race:** the Solo/Duo LP each person moved, gains right and losses left. A week shows six
   people, a day four; when there are more, the top ones and the two biggest losses.
+- **Pair of the week** (weekly only): the two members who faced each other most, twice or more,
+  with their record. When nobody did, the two who played most together, three games or more.
+  Only members who allow head-to-head appear ([#77](https://github.com/FabrizioCoder/Atreus/issues/77)).
 - A member's linked accounts count as one person, their LP and games added up.
 - Everything comes from what tracking stored, the games it handled and the LP snapshots; no
   Riot call is made. A period without games or LP changes posts nothing. The week is posted
   only on Monday and the day only until 01:00 UTC, so turning the feed on mid-week posts
   nothing old.
+
+### Server moments
+
+The `moments` feed posts the games that members of the server shared
+([#77](https://github.com/FabrizioCoder/Atreus/issues/77)), after their match alerts:
+
+- **Who appears:** members the server follows with `/track`, with a linked account, who turned
+  head-to-head on in `/privacy`. A game needs two of them. Anyone else in it is left out, not
+  named.
+- **On opposing teams:** who beat whom, in which position when they shared it, how many times
+  this week (since Monday, UTC) and their head-to-head record.
+- **On one team:** whether they won or lost, their record as a team and, from three in a row,
+  the streak. *Carried* needs a won duo game without a support in it, at least twice the damage
+  and a better KDA, and a KDA under 2 for the other.
+- **Three or more members** share one post. With members on both sides, the record is the one of
+  the first of each side, and the post says whose.
+- **What counts:** games in any queue but those against bots. In Arena, only members of one team.
+  Records cover the games tracking stored in the last 365 days, so they start when the server
+  follows both players.
+- **Once per guild:** `feed_posts` claims the match first, so a match handled twice is posted
+  once. Turning the feed on posts nothing old.
+- **Cost:** no Riot call is made. The rows come from `matches` and `match_participants`.
 
 ## Tracking and match alerts
 

@@ -3,17 +3,20 @@ module commands
 import i18n
 import json2
 import math
+import obs
 import render
 import riot
 import stats
+import store
 import time
 import veyfert
 import veyfert.discord
 
 // /compare (#39): two players side by side over their latest ranked games. Page 1 has five
 // mirrored bars and the head-to-head panel; page 2 their top champions, roles and last games
-// together. Head-to-head shows only when both accounts are linked and both owners turned it on
-// in /privacy; otherwise the panel says it is unavailable.
+// together. Head-to-head also counts the games tracking stored (#77). It shows only when both
+// accounts are linked and both owners turned it on in /privacy; otherwise the panel says it is
+// unavailable.
 
 @[veyfert.Contexts('guild, bot_dm, private_channel')]
 @[veyfert.Declare(name: 'compare', description: 'Compare two players')]
@@ -103,6 +106,32 @@ fn (a &App) h2h_allowed(x string, y string) bool {
 		}
 	}
 	return true
+}
+
+// compare_meetings are the games both accounts were in: the ones tracking stored over the last
+// year, in any queue (#77), and any of their latest ranked games it did not see.
+fn (a &App) compare_meetings(args CompareArgs, x []stats.Game, y []stats.Game) []stats.Meeting {
+	mut ms := a.matches
+	rows := ms.shared([args.a.puuid, args.b.puuid], time.now().add(-rivalry_for), rivalry_rows) or {
+		a.log.warn('shared games unavailable', obs.err_fields(err))
+		[]store.PlayedGame{}
+	}
+	return stats.meetings(with_stored(args.a.puuid, x, rows), with_stored(args.b.puuid, y, rows))
+}
+
+// with_stored adds a player's stored games to their latest ones, each once.
+fn with_stored(puuid string, latest []stats.Game, rows []store.PlayedGame) []stats.Game {
+	mut seen := map[string]bool{}
+	for g in latest {
+		seen[g.match_id] = true
+	}
+	mut out := latest.clone()
+	for r in rows {
+		if r.player.puuid == puuid && !seen[r.game.match_id] {
+			out << game_of(r)
+		}
+	}
+	return out
 }
 
 // compare_stat makes one bar row. Win rate fills by its value; the others relative to the
@@ -236,7 +265,11 @@ fn (a &App) compare_page(raw string, page int, fresh bool, tr i18n.Translator) !
 		}
 	}
 	allowed := a.h2h_allowed(args.a.puuid, args.b.puuid)
-	met := stats.meetings(x.games, y.games)
+	met := if allowed {
+		a.compare_meetings(args, x.games, y.games)
+	} else {
+		[]stats.Meeting{}
+	}
 	h := stats.head_to_head(met)
 	together := met.filter(it.together)
 	mut record := ''

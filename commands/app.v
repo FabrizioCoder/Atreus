@@ -48,6 +48,43 @@ pub mut:
 	role_api   ?RoleApi // Discord's role endpoints, for rank roles
 }
 
+// check_stores fails when a store was left in memory, the default for tests: the bot and the
+// worker share their data, and an empty store of its own would only look like a server where
+// nobody linked an account.
+pub fn (a &App) check_stores() ! {
+	mut left := []string{}
+	if a.kv is store.MemoryKv {
+		left << 'kv'
+	}
+	if a.accounts is store.MemoryAccounts {
+		left << 'accounts'
+	}
+	if a.guilds is store.MemoryGuilds {
+		left << 'guilds'
+	}
+	if a.snapshots is store.MemorySnapshots {
+		left << 'snapshots'
+	}
+	if a.feeds is store.MemoryFeeds {
+		left << 'feeds'
+	}
+	if a.tracking is store.MemoryTracking {
+		left << 'tracking'
+	}
+	if a.matches is store.MemoryMatches {
+		left << 'matches'
+	}
+	if a.statistics is store.MemoryStats {
+		left << 'statistics'
+	}
+	if a.rank_roles is store.MemoryRankRoles {
+		left << 'rank_roles'
+	}
+	if left.len > 0 {
+		return error('stores not configured: ${left.join(', ')}')
+	}
+}
+
 pub type GuildName = fn (guild_id u64) string
 
 // NotConfigured: a dependency the command needs was not set up in this process.

@@ -3,7 +3,7 @@
 M8 ([milestone](https://github.com/FabrizioCoder/Atreus/milestone/9)) collects ideas that are not
 planned yet. For each one, this page records what would change in the code, the data it needs,
 the Riot policy outcome ([riot-policy.md](riot-policy.md)) and the open questions. Each note is
-small enough to turn into a plan when the idea is picked up. Only #74 is built.
+small enough to turn into a plan when the idea is picked up. Only #74 and #77 are built.
 
 ## #69 HTTP interactions as a fallback
 
@@ -55,7 +55,7 @@ default and the challenge stays as a fallback while RSO is down. A field
 ## #71 Web pages per server
 
 **Data.** Read-only views of what is stored: the leaderboard (`lp_snapshots`), recent tracked
-matches (`matches`) and head-to-head records (#77).
+matches (`matches`) and head-to-head records (`store.Matches.shared`, #77).
 
 **Privacy.** Off by default. `/settings` gains `web: off | members | public`:
 
@@ -108,23 +108,19 @@ designs are new. Plan it as its own milestone after a TFT policy review.
 
 ## #77 Server rivalries and moments
 
-**No new Riot calls.** Tracking already stores every match of tracked accounts once
-(`matches`, `match_participants`).
+**Built.** [commands.md](commands.md#server-moments) describes what members see.
 
-**What would change**
+**No tables of its own.** The first plan kept a `moments` table and running totals per pair in
+`rivalries`. Both would repeat what `match_participants` already says, so records are added up
+from the stored games when they are needed:
 
-- After a match job is stored (`tracking.Engine`), find the other tracked participants who
-  are linked members of the same guild with h2h consent.
-- For each guild with two or more of them, insert one row in `moments(guild_id, match_id, kind,
-  ...)` with a primary key on `(guild_id, match_id)`. A re-ingested match is then a no-op, and
-  the moment posts once per guild.
-- `rivalries(guild_id, a, b, games_together, wins_together, games_against, a_wins_against)`,
-  with `a < b`, is updated in the same transaction, guarded by the moment insert. `/compare`
-  reads it instead of recomputing.
-- Moments post through the feeds (#43) as a new item kind. The weekly recap (#48) picks the
-  pair with the most games that week.
+- a match stored twice adds nothing, because its rows are keyed by match and player;
+- the retention period and a deleted user take their games out of every record, with no totals
+  to correct;
+- consent is read at that moment, so turning it off removes the person at once.
 
-**Retention.** Same as matches, 365 days. Deleting a user removes their rows.
+Two people share at most a few thousand games in a year. The query reads them through the index
+on `match_participants (puuid)`.
 
 ## #78 `/duo` partner finder
 
