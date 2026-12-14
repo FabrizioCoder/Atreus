@@ -93,7 +93,9 @@ answers() {
 rejected=0 # answers of Riot that refuse the key
 for service in $services; do
 	name=atreus-$service
-	found=$(timeout 20 docker inspect -f '{{.Id}} {{.RestartCount}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$name" 2>/dev/null) || found=''
+	# jq and not --format: a template fails on containers that have no health check.
+	found=$(timeout 20 docker inspect "$name" 2>/dev/null \
+		| jq -r '.[0] // empty | "\(.Id) \(.RestartCount) \(.State.Status) \(.State.Health.Status // "none")"') || found=''
 	problem=''
 	if [[ -z "$found" ]]; then
 		problem="**$name** does not exist, or Docker does not answer."

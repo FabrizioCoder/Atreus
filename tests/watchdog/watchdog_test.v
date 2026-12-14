@@ -8,10 +8,10 @@ import os
 const script = os.join_path(os.dir(os.dir(os.dir(@FILE))), 'tools', 'watchdog.sh')
 const webhook = 'https://discord.example/api/webhooks/1/not-a-real-token'
 
-// docker answers from files: `<container>.state` for inspect, `<container>.out` for exec.
+// docker answers from files: `<container>.state` (JSON) for inspect, `<container>.out` for exec.
 const fake_docker = r'#!/usr/bin/env bash
 case $1 in
-	inspect) cat "$FAKE/${*: -1}.state" ;;
+	inspect) cat "$FAKE/$2.state" || { echo "[]"; exit 1; } ;;
 	exec) cat "$FAKE/$2.out" ;;
 esac
 '
@@ -53,7 +53,10 @@ fn new_host(name string) !Host {
 }
 
 fn (h Host) container(service string, state string) ! {
-	os.write_file(os.join_path(h.dir, 'fake', 'atreus-${service}.state'), state + '\n')!
+	p := state.split(' ')
+	// Like Docker, State has no Health at all when the container has no health check.
+	health := if p[3] == 'none' { '' } else { ',"Health":{"Status":"${p[3]}"}' }
+	os.write_file(os.join_path(h.dir, 'fake', 'atreus-${service}.state'), '[{"Id":"${p[0]}","RestartCount":${p[1]},"State":{"Status":"${p[2]}"${health}}}]')!
 }
 
 fn (h Host) answers(service string, ready string, metrics string) ! {
