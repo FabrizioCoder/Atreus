@@ -806,6 +806,19 @@ fn matches_contract(mut m Matches) ! {
 	assert m.recent(['ana'], t0.add(26 * time.minute), 10)!.map(it.game.match_id) == ['LA1_1']
 	assert m.recent(['cy'], t0, 10)!.len == 1
 	assert m.recent([], t0, 10)! == []
+
+	// Only the games at least two of the players were in.
+	assert m.shared(['ana', 'bo'], t0, 10)!.map('${it.game.match_id}/${it.player.puuid}') == [
+		'LA1_1/ana',
+		'LA1_1/bo',
+	]
+	assert m.shared(['ana', 'nobody'], t0, 10)! == []
+	assert m.shared(['ana', 'ana'], t0, 10)! == [], 'the same player twice is one'
+	assert m.shared(['ana'], t0, 10)! == [] && m.shared([], t0, 10)! == []
+	assert m.shared(['ana', 'bo'], t0.add(31 * time.minute), 10)! == []
+	assert m.of_match('LA1_1')!.map(it.player.puuid) == ['ana', 'bo', 'cy']
+	assert m.of_match('LA1_1')![0] == first
+	assert m.of_match('LA1_404')! == []
 }
 
 fn test_memory_matches() ! {

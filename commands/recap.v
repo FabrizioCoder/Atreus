@@ -1,6 +1,7 @@
 module commands
 
 import i18n
+import input
 import obs
 import render
 import riot
@@ -149,6 +150,44 @@ fn award_value(award ?stats.RecapAward) f64 {
 	return w.value
 }
 
+// recap_pair is the pair of the week (#77); false for a day, or when no two members who allow
+// head-to-head met enough.
+fn (a &App) recap_pair(guild_id u64, period RecapPeriod) !(stats.Pairing, bool) {
+	if !period.week {
+		return stats.Pairing{}, false
+	}
+	people := a.rivals(guild_id)!
+	if people.len < 2 {
+		return stats.Pairing{}, false
+	}
+	mut week := []stats.RivalGames{}
+	for p in a.shared_games(people, period.start)! {
+		week << stats.RivalGames{
+			...p
+			games: p.games.filter(it.ended < period.end)
+		}
+	}
+	pair := stats.pair_of_the_week(week) or { return stats.Pairing{}, false }
+	return pair, true
+}
+
+// top_champion is the champion someone played most in the games they shared.
+fn top_champion(games []stats.Game) int {
+	lines := stats.champion_lines(games)
+	return if lines.len > 0 { lines[0].champion } else { 0 }
+}
+
+fn pair_score(p stats.Pairing, tr i18n.Translator) string {
+	return if p.versus {
+		'${p.against.wins} – ${p.against.losses}'
+	} else {
+		tr.t('profile.record', {
+			'wins':   tr.int(p.as_duo.wins)
+			'losses': tr.int(p.as_duo.losses)
+		})
+	}
+}
+
 fn (a &App) recap_post(guild_id u64, period RecapPeriod, tr i18n.Translator) !RecapPost {
 	r := stats.recap(a.recap_players(guild_id, period)!)
 	look := a.static_look(tr)
@@ -169,6 +208,7 @@ fn (a &App) recap_post(guild_id u64, period RecapPeriod, tr i18n.Translator) !Re
 	})
 	_, week := iso_week(period.start)
 	server := a.server_name(guild_id, tr)
+	pair, met := a.recap_pair(guild_id, period)!
 	span := if period.week { 'week' } else { 'day' }
 	card := render.RecapCard{
 		command:    server
@@ -192,6 +232,18 @@ fn (a &App) recap_post(guild_id u64, period RecapPeriod, tr i18n.Translator) !Re
 			square: look.square(it.champion)
 		})
 		empty:      tr.t('recap.race.empty', {})
+		pair:       if met {
+			?render.RecapPair(render.RecapPair{
+				label:    tr.t(if pair.versus { 'recap.rivalry' } else { 'recap.duo' }, {})
+				left:     pair.a.name
+				right:    pair.b.name
+				square_l: look.square(top_champion(pair.a.games))
+				square_r: look.square(top_champion(pair.b.games))
+				score:    pair_score(pair, tr)
+			})
+		} else {
+			none
+		}
 		trace:      tr.t('recap.trace', {})
 	}
 	mut summary := tr.p('recap.summary.${span}', r.games, {
@@ -201,6 +253,17 @@ fn (a &App) recap_post(guild_id u64, period RecapPeriod, tr i18n.Translator) !Re
 		summary += ' ' + tr.t('recap.summary.climber', {
 			'name': c.name
 			'lp':   int(c.value).str()
+		})
+	}
+	if met {
+		summary += ' ' + tr.t(if pair.versus {
+			'recap.summary.rivalry'
+		} else {
+			'recap.summary.duo'
+		}, {
+			'a':     input.escape_markdown(pair.a.name)
+			'b':     input.escape_markdown(pair.b.name)
+			'score': pair_score(pair, tr)
 		})
 	}
 	return RecapPost{

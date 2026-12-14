@@ -9,7 +9,9 @@ import veyfert.discord
 
 // /alerts: a server's automatic posts (#38, #41, #37). Each kind goes to one channel: Riot
 // status alerts (once per incident, edited as it changes), the patch notes on patch day, the
-// free rotation every Tuesday, and the weekly leaderboard (#45), edited every Monday. Only members with Manage Server change them.
+// free rotation every Tuesday, the weekly leaderboard (#45), edited every Monday, the live panel
+// (#47), the recaps (#48) and the moments of members who play together (#77). Only members with
+// Manage Server change them.
 
 pub enum FeedChoice {
 	status       @[veyfert.Label: 'Riot status']
@@ -18,6 +20,7 @@ pub enum FeedChoice {
 	leaderboard  @[veyfert.Label: 'Weekly leaderboard']
 	live         @[veyfert.Label: 'Live panel']
 	recap        @[veyfert.Label: 'Daily and weekly recaps']
+	moments      @[veyfert.Label: 'Server moments']
 }
 
 fn (f FeedChoice) kind() string {
@@ -28,11 +31,12 @@ fn (f FeedChoice) kind() string {
 		.leaderboard { store.feed_leaderboard }
 		.live { store.feed_live }
 		.recap { store.feed_recap }
+		.moments { store.feed_moment }
 	}
 }
 
 @[veyfert.Contexts('guild')]
-@[veyfert.Declare(name: 'alerts', description: 'Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel, recaps')]
+@[veyfert.Declare(name: 'alerts', description: 'Automatic posts: Riot status, patch notes, free rotation, leaderboard, live panel, recaps, moments')]
 @[veyfert.Integrations('guild_install')]
 @[veyfert.Locale('alerts')]
 @[veyfert.Perms('manage_guild')]

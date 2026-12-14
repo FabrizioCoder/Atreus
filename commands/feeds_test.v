@@ -1327,3 +1327,191 @@ fn test_teams() ! {
 	assert other.alt != page.alt, 'the menu shows another split'
 	assert s.server.calls('/') <= 2 * 10 * (4 + teams_games), '${s.server.calls('/')} calls'
 }
+
+// moment_server tracks four accounts in guild 1: Ana (two accounts), Beto and Caro agree to
+// head-to-head, Dani is linked but did not, and Eva is not linked.
+fn moment_server(mut s FeedSetup) ! {
+	mut t := s.app.tracking
+	mut acc := s.app.accounts
+	s.app.guild_name = fn (id u64) string {
+		return 'La Grieta'
+	}
+	for p in ['ana', 'smurf', 'beto', 'caro', 'dani', 'eva'] {
+		t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: p, created_by: 1 },
+			store.TrackedAccount{ puuid: p, platform: 'kr', game_name: p.capitalize(), tag_line: 'KR1' })!
+	}
+	for puuid, user in {
+		'ana':   u64(5)
+		'smurf': 5
+		'beto':  6
+		'caro':  7
+		'dani':  8
+	} {
+		acc.link(store.LinkedAccount{ discord_id: user, puuid: puuid, platform: 'kr', game_name: puuid.capitalize(), tag_line: 'KR1' })!
+	}
+	for user in [u64(5), 6, 7] {
+		acc.set_head_to_head(user, true)!
+	}
+}
+
+// played stores a Solo/Duo game: each player is 'name side position', the blue side wins.
+fn played(mut ms store.Matches, id string, at time.Time, blue_wins bool, players ...string) ! {
+	mut rows := []store.PlayerGame{}
+	for i, p in players {
+		f := p.split(' ')
+		blue := f[1] == 'blue'
+		rows << store.PlayerGame{
+			match_id:    id
+			puuid:       f[0]
+			team_id:     if blue { 100 } else { 200 }
+			position:    f[2]
+			champion_id: 103 + i
+			win:         blue == blue_wins
+			kills:       5
+			deaths:      4
+			assists:     6
+			damage:      20000 - i * 100
+		}
+	}
+	ms.save(store.StoredMatch{
+		match_id:   id
+		platform:   'kr'
+		queue_id:   420
+		game_start: at
+		duration_s: 1930
+	}, rows)!
+}
+
+fn test_moment_texts() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	moment_server(mut s)!
+	mut ms := s.app.matches
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.latam_spanish)
+	monday := time.parse('2026-12-07 00:00:00')!
+	summary := fn [s] (id string, tr i18n.Translator) !string {
+		p, ok := s.app.moment_post(1, id, tr)!
+		return if ok { p.summary } else { '' }
+	}
+	// Last week does not count for "this week", but it does for the record.
+	played(mut ms, 'M0', monday.add(-5 * time.hour), true, 'ana blue MIDDLE', 'beto red MIDDLE')!
+	played(mut ms, 'M1', monday.add(5 * time.hour), true, 'ana blue MIDDLE', 'beto red MIDDLE')!
+	assert summary('M1', en)! == '**Ana** beat **Beto** in mid. Head to head: 2 – 0'
+	// Ana's second account is Ana.
+	played(mut ms, 'M2', monday.add(8 * time.hour), false, 'beto blue TOP', 'smurf red MIDDLE')!
+	assert summary('M2', en)! == '**Ana** beat **Beto** for the 2nd time this week. Head to head: 3 – 0'
+	assert summary('M2', es)! == '**Ana** venció a **Beto** por 2.ª vez esta semana. Cara a cara: 3 – 0'
+	// A job that runs late counts what had happened by then.
+	assert summary('M1', en)! == '**Ana** beat **Beto** in mid. Head to head: 2 – 0'
+	p, _ := s.app.moment_post(1, 'M1', es)!
+	assert p.card.label == 'Duelo en mid' && p.card.score == '2 – 0' && p.card.note == ''
+	assert p.card.meta == 'Solo/Dúo · 32:10', p.card.meta
+	assert p.card.left.rows[0].detail == '5/4/6 · #103' && p.card.right.result == 'Derrota'
+	// Together, with a streak from the third.
+	for i in 0 .. 3 {
+		played(mut ms, 'T${i}', monday.add((10 + i) * time.hour), true, 'beto blue BOTTOM',
+			'caro blue UTILITY')!
+	}
+	assert summary('T1', en)! == '**Beto** and **Caro** won together. As a team: 2W · 0L'
+	assert summary('T2', en)! == '**Beto** and **Caro** won together. As a team: 3W · 0L, 3 wins in a row'
+	// Three members: the record is the one of the pair it is about.
+	played(mut ms, 'G1', monday.add(20 * time.hour), true, 'ana blue TOP', 'beto blue JUNGLE',
+		'caro red JUNGLE')!
+	assert summary('G1', es)! == '**Beto** y **Ana** vencieron a **Caro**. Cara a cara entre **Beto** y **Caro**: 1 – 0'
+	// Dani did not agree and Eva is not linked: nobody else met, so there is no moment, and
+	// their names never show next to others.
+	played(mut ms, 'D1', monday.add(22 * time.hour), true, 'ana blue TOP', 'dani red TOP',
+		'eva red MIDDLE')!
+	assert summary('D1', en)! == ''
+	played(mut ms, 'D2', monday.add(23 * time.hour), true, 'ana blue TOP', 'dani red TOP',
+		'beto red MIDDLE')!
+	d := summary('D2', en)!
+	assert d.contains('**Ana** beat **Beto**') && !d.contains('Dani'), d
+	// A game that was not stored (a remake) has none.
+	assert summary('X', en)! == ''
+	// Turning it off takes the person out at once.
+	mut acc := s.app.accounts
+	acc.set_head_to_head(6, false)!
+	assert summary('M1', en)! == ''
+}
+
+fn test_moments_post_once_per_guild() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	moment_server(mut s)!
+	mut ms := s.app.matches
+	at := time.parse('2026-12-08 10:00:00')!
+	played(mut ms, 'M1', at, true, 'ana blue MIDDLE', 'beto red MIDDLE')!
+	mut out := &FakeOutbox{}
+	mut p := new_feed_poster(s.app, out)
+	n := tracking.MomentNotice{
+		guild_id: 1
+		match_id: 'M1'
+	}
+	p.moment(n)!
+	assert out.sent.len == 0, 'off until the server picks a channel'
+	mut feeds := s.app.feeds
+	feeds.set_feed(store.ChannelFeed{
+		guild_id:   1
+		kind:       store.feed_moment
+		channel_id: 77
+		platform:   'kr'
+		locale:     'es-419'
+	})!
+	// A failed post fails the job, and the retry posts it; running it again posts nothing.
+	out.fail = 1
+	if _ := p.moment(n) {
+		assert false, 'the send failed'
+	}
+	p.handle_moment(store.Job{ payload: '{"guild_id":1,"match_id":"M1"}' })!
+	p.moment(n)!
+	assert out.sent.len == 1 && out.sent[0].channel == 77
+	assert out.sent[0].content == '**Ana** venció a **Beto** en mid. Cara a cara: 1 – 0', out.sent[0].content
+	// A channel that is gone skips the moment instead of retrying for ever.
+	played(mut ms, 'M2', at.add(time.hour), true, 'ana blue MIDDLE', 'beto red MIDDLE')!
+	out.gone = true
+	p.moment(tracking.MomentNotice{ ...n, match_id: 'M2' })!
+	p.moment(tracking.MomentNotice{ ...n, match_id: 'M2' })!
+	assert out.sent.len == 1
+}
+
+fn test_recap_pair_of_the_week() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	moment_server(mut s)!
+	mut ms := s.app.matches
+	week := time.parse('2026-11-30 00:00:00')!
+	period := recaps_due(time.parse('2026-12-07 10:00:00')!)[0]
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.latam_spanish)
+	for i in 0 .. 3 {
+		played(mut ms, 'T${i}', week.add((10 + i) * time.hour), i > 0, 'beto blue BOTTOM',
+			'caro blue UTILITY')!
+	}
+	// Dani meets Ana every day, but did not agree.
+	for i in 0 .. 5 {
+		played(mut ms, 'D${i}', week.add((30 + i) * time.hour), true, 'ana blue TOP', 'dani red TOP')!
+	}
+	duo := s.app.recap_post(1, period, en)!
+	pair := duo.card.pair?
+	assert pair.label == 'Duo of the week' && pair.score == '2W · 1L', pair.str()
+	assert duo.summary.ends_with('Duo of the week: **Beto** and **Caro**, 2W · 1L.'), duo.summary
+	assert !duo.summary.contains('Dani')
+	// Two games against each other make a rivalry; the winner goes first. Next week's is out.
+	played(mut ms, 'R1', week.add(50 * time.hour), true, 'ana blue TOP', 'beto red TOP')!
+	played(mut ms, 'R2', week.add(51 * time.hour), false, 'ana blue TOP', 'beto red TOP')!
+	played(mut ms, 'R3', week.add(52 * time.hour), false, 'smurf blue TOP', 'beto red TOP')!
+	played(mut ms, 'R4', week.add(8 * 24 * time.hour), true, 'ana blue TOP', 'beto red TOP')!
+	r := s.app.recap_post(1, period, es)!
+	assert r.summary.ends_with('Rivalidad de la semana: **Beto** 2 – 1 **Ana**.'), r.summary
+	// A day has no pair.
+	day := recaps_due(time.parse('2026-12-02 23:30:00')!)[0]
+	assert s.app.recap_post(1, day, en)!.card.pair == none
+}

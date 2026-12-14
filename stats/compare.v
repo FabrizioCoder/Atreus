@@ -55,7 +55,8 @@ pub:
 	together bool
 }
 
-// meetings finds the games in both lists, newest first.
+// meetings finds the games in both lists, newest first. Games against bots are left out, and so
+// are Arena games in different teams: those finish against everyone, not against each other.
 pub fn meetings(a []Game, b []Game) []Meeting {
 	mut by := map[string]Game{}
 	for g in b {
@@ -64,10 +65,14 @@ pub fn meetings(a []Game, b []Game) []Meeting {
 	mut out := []Meeting{}
 	for g in a {
 		other := by[g.match_id] or { continue }
+		together := same_team(g, other)
+		if !g.counts() || (g.is_arena() && !together) {
+			continue
+		}
 		out << Meeting{
 			a:        g
 			b:        other
-			together: g.team == other.team
+			together: together
 		}
 	}
 	out.sort(a.a.ended > b.a.ended)

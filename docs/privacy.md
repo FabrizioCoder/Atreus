@@ -8,7 +8,7 @@ users the same summary.
 
 | Data | Where | Kept |
 |---|---|---|
-| Discord user ID, chosen language (`/language`), head-to-head consent for `/compare` (`/privacy`, off by default), Lane Check (`/lanecheck`, off by default) and the last game it was sent for | `users` | Until the user deletes it |
+| Discord user ID, chosen language (`/language`), head-to-head consent (`/privacy`, off by default), Lane Check (`/lanecheck`, off by default) and the last game it was sent for | `users` | Until the user deletes it |
 | Linked Riot accounts: PUUID, region, Riot ID, primary flag | `riot_accounts` | Until `/unlink` or deletion |
 | Open `/link` challenge | `link_challenges` | 20 minutes; the retention job removes expired ones |
 | Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |
@@ -24,6 +24,12 @@ users the same summary.
 | Riot API answers (public game data) | Redis | Their cache time ([riot.md](riot.md#endpoints-and-cache-times)), 1 day at most |
 | A user's language, a guild's settings | Redis | 10 minutes and 60 seconds |
 | A server's name, for `/leaderboard` | Redis | 6 hours |
+
+**Head-to-head consent** covers everything that puts two people side by side: the record in
+`/compare`, server moments and the pair of the week in the weekly recap. Both people must have
+turned it on, and the server must follow both for the last two. It is read each time, so turning
+it off takes the person out of every later answer and post. Messages already posted stay in their
+channel.
 
 Atreus never asks for passwords: `/link` proves ownership with a profile icon. It does not read
 messages or store Discord profile data.

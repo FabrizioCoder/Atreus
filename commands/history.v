@@ -367,25 +367,28 @@ fn game_result(g stats.Game, tr i18n.Translator) string {
 	return tr.t(if g.win { 'lastplayed.win' } else { 'lastplayed.loss' }, {})
 }
 
-// place is an Arena placement: 3rd place, 3.º lugar. The ordinal is written per language.
+// place is an Arena placement: 3rd place, 3.º lugar.
 fn place(n int, tr i18n.Translator) string {
-	ordinal := if tr.locale.lang == .en {
-		n.str() + if n % 100 in [11, 12, 13] {
-			'th'
-		} else {
-			match n % 10 {
-				1 { 'st' }
-				2 { 'nd' }
-				3 { 'rd' }
-				else { 'th' }
-			}
-		}
-	} else {
-		'${n}.º'
-	}
 	return tr.t('history.place', {
-		'ordinal': ordinal
+		'ordinal': ordinal(n, 'º', tr)
 	})
+}
+
+// ordinal is written per language: 3rd in English; 3.º or 3.ª in Spanish, by what it counts.
+fn ordinal(n int, es string, tr i18n.Translator) string {
+	if tr.locale.lang == .es {
+		return '${n}.${es}'
+	}
+	return n.str() + if n % 100 in [11, 12, 13] {
+		'th'
+	} else {
+		match n % 10 {
+			1 { 'st' }
+			2 { 'nd' }
+			3 { 'rd' }
+			else { 'th' }
+		}
+	}
 }
 
 // history_ago: minutes and hours today, "yesterday", then days.

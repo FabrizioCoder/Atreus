@@ -218,6 +218,44 @@ fn test_match_job_is_idempotent_and_keeps_the_lp_before() {
 	assert n.before.lp == 0 && n.after.lp == 20, 'one win: +20 LP'
 }
 
+// Two followed players of a guild in one match are one moment for it, however many times the
+// match is handled; a guild that follows one of them gets none (#77).
+fn test_a_shared_match_is_one_moment_per_guild() {
+	mut r := rig()
+	r.world.add_game(SimGame{
+		id:      5
+		start:   t0.add(-40 * time.minute)
+		end:     t0.add(-10 * time.minute)
+		players: ['a', 'b', 'c']
+	})
+	r.follow('a', 1, 2, 3)
+	r.follow('b', 1, 3)
+	r.follow('c', 1)
+	// A second channel of guild 2 following the same player is still one player.
+	r.registry.track(store.Subscription{ guild_id: 2, channel_id: 21, puuid: 'a', created_by: 1 },
+		store.TrackedAccount{ platform: 'la1' })!
+	job := store.Job{
+		kind:    job_match
+		payload: '{"match_id":"LA1_5"}'
+	}
+	calls := r.world.calls['match']
+	r.engine.handle_match(job)!
+	r.engine.handle_match(job)!
+	assert r.world.calls['match'] == calls + 2, 'the match is all it reads'
+	assert r.queue.pending(notice_moment)! == 2
+	mut guilds := []u64{}
+	for _ in 0 .. 2 {
+		j, ok := r.queue.claim('t', [notice_moment], time.minute)!
+		assert ok
+		n := decode_moment(j.payload)!
+		assert n.match_id == 'LA1_5'
+		guilds << n.guild_id
+	}
+	guilds.sort()
+	assert guilds == [u64(1), 3]
+	assert r.matches.of_match('LA1_5')!.len == 3, 'stored once'
+}
+
 fn test_unranked_games_read_no_rank() {
 	mut r := rig()
 	r.world.add_game(SimGame{

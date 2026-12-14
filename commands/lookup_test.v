@@ -951,6 +951,35 @@ fn test_compare_pages_and_head_to_head_consent() ! {
 	h := stats.head_to_head(stats.meetings(x.games, y.games))
 	assert h.a_wins == 0 && h.b_wins == 1
 	assert h.together.wins == 1 && h.together.losses == 0
+	// The games tracking stored are added, each once: one of those two, and an older one.
+	mut ms := s.app.matches
+	known := stats.meetings(x.games, y.games)[0].a.match_id
+	for id in [known, 'KR_OLD'] {
+		ms.save(store.StoredMatch{
+			match_id:   id
+			platform:   'kr'
+			queue_id:   450
+			game_start: time.now().add(-90 * 24 * time.hour)
+			duration_s: 1200
+		}, [
+			store.PlayerGame{
+				match_id: id
+				puuid:    s.puuid
+				team_id:  100
+				win:      true
+			},
+			store.PlayerGame{
+				match_id: id
+				puuid:    nine
+				team_id:  200
+			},
+		])!
+	}
+	all := stats.head_to_head(s.app.compare_meetings(json2.decode[CompareArgs](args)!, x.games,
+		y.games))
+	assert all.a_wins == 1 && all.b_wins == 1
+	assert all.together == h.together
+	assert f(args, 0, false, en)!.image.png != on.image.png, 'the panel shows the stored game'
 }
 
 fn test_compare_bars() {

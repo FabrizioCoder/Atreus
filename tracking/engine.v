@@ -22,6 +22,7 @@ import time
 
 pub const job_match = 'track.match'
 pub const notice_match = 'notify.match'
+pub const notice_moment = 'notify.moment'
 
 // Policy is how often each tier is checked.
 pub struct Policy {
@@ -158,6 +159,18 @@ pub:
 
 pub fn decode_notice(payload string) !Notice {
 	return json2.decode[Notice](payload)!
+}
+
+// MomentNotice is the payload of a moment job (#77): a match that players followed by one
+// guild shared.
+pub struct MomentNotice {
+pub:
+	guild_id u64
+	match_id string
+}
+
+pub fn decode_moment(payload string) !MomentNotice {
+	return json2.decode[MomentNotice](payload)!
 }
 
 struct MatchPayload {
@@ -362,8 +375,8 @@ fn (mut e Engine) new_matches(mut a store.TrackedAccount) !int {
 }
 
 // handle_match fetches a match once, records the rank of each tracked player in it, and queues
-// one notice per subscribed guild channel. Running it twice queues nothing new: every notice
-// job is keyed by guild, channel, match and player.
+// one notice per subscribed guild channel, and one moment per guild that follows two or more of
+// them (#77). Running it twice queues nothing new: every job is keyed by what it announces.
 pub fn (mut e Engine) handle_match(job store.Job) ! {
 	payload := json2.decode[MatchPayload](job.payload)!
 	m := e.source.match_by_id(payload.match_id)!
@@ -377,6 +390,7 @@ pub fn (mut e Engine) handle_match(job store.Job) ! {
 	mut reg := e.registry
 	tracked := reg.tracked_among(m.metadata.participants)!
 	e.store_match(m, platform_id, tracked)!
+	mut together := map[u64]map[string]bool{} // guild → the players it follows
 	for puuid in tracked {
 		mut before := Standing{}
 		mut after := Standing{}
@@ -388,6 +402,7 @@ pub fn (mut e Engine) handle_match(job store.Job) ! {
 			after = e.record_ranks(platform_id, puuid, queue)!
 		}
 		for s in reg.subscriptions(puuid)! {
+			together[s.guild_id][puuid] = true
 			e.queue.enqueue(store.NewJob{
 				kind:    notice_match
 				key:     '${notice_match}:${s.guild_id}:${s.channel_id}:${m.metadata.match_id}:${puuid}'
@@ -405,6 +420,23 @@ pub fn (mut e Engine) handle_match(job store.Job) ! {
 			})!
 		}
 	}
+	if m.info.remake() {
+		return
+	}
+	// A match shared by players of one guild is one moment for it, after their own alerts.
+	for guild_id, players in together {
+		if players.len < 2 {
+			continue
+		}
+		e.queue.enqueue(store.NewJob{
+			kind:    notice_moment
+			key:     '${notice_moment}:${guild_id}:${m.metadata.match_id}'
+			payload: json2.encode(MomentNotice{
+				guild_id: guild_id
+				match_id: m.metadata.match_id
+			})
+		})!
+	}
 }
 
 // store_match keeps the match and its tracked players' rows for the live panel and the recaps.
@@ -419,7 +451,8 @@ fn (mut e Engine) store_match(m riot.Match, platform_id string, tracked []string
 			rows << store.PlayerGame{
 				match_id:    m.metadata.match_id
 				puuid:       p.puuid
-				team_id:     p.team_id
+				// Arena's teams are the subteams (stats.side_of).
+				team_id:     if p.player_subteam_id != 0 { p.player_subteam_id } else { p.team_id }
 				champion_id: p.champion_id
 				position:    p.team_position
 				win:         p.win
