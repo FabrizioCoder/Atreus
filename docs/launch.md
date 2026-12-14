@@ -61,6 +61,6 @@ each key to one product, so that product has to describe Atreus.
 
 ## After launch
 
-- Watch the dashboard and the alerts in [operations.md](operations.md#observability) for the first week.
+- Watch the dashboard and the alerts in [operations.md](operations.md#alerts) for the first week.
 - Answer Riot's audit questions quickly. Any new feature goes through the product page first.
 - Rotate the Riot key if it is ever exposed ([security.md](security.md#rotating-the-riot-api-key)).

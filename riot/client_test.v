@@ -215,11 +215,15 @@ fn test_429_pauses_only_its_region() ! {
 	start := time.now()
 	c.summoner(.kr, acc.puuid)!
 	assert time.since(start) >= 900 * time.millisecond, 'waited for Retry-After'
-	// Meanwhile another region is free: pause kr again and call asia.
-	s.limiter.pause('kr', '', 2 * time.second)!
-	t := time.now()
+	// Meanwhile another region is free. The pause is longer than max_wait, so a call that has to
+	// wait for it fails: no need to time them.
+	s.limiter.pause('kr', '', time.minute)!
 	c.account_by_puuid(.kr, acc.puuid)! // asia
-	assert time.since(t) < 500 * time.millisecond
+	if _ := c.league_entries(.kr, acc.puuid) {
+		assert false, 'kr is paused'
+	} else {
+		assert err is RiotError && err.kind == .rate_limited
+	}
 }
 
 fn test_method_limits_are_learned_from_headers() ! {
@@ -348,13 +352,13 @@ fn test_matches_by_id_in_parallel() ! {
 	mut c := s.client
 	acc := recorded(mut c)!
 	ids := c.match_ids(.kr, acc.puuid, count: 2)!
+	assert s.server.at_once() == 1, 'nothing ran side by side so far'
 	s.server.slow(300 * time.millisecond)
-	start := time.now()
 	got, failed := c.matches_by_id([ids[1], 'KR_404', ids[0]], 3)
-	took := time.since(start)
 	assert failed == 1
 	assert got.map(it.metadata.match_id) == [ids[1], ids[0]]
-	assert took < 800 * time.millisecond, 'three calls one after another take 900 ms; took ${took}'
+	// How many overlap, not how long they take: a busy machine makes any time limit fail.
+	assert s.server.at_once() in [2, 3]
 	none_read, none_failed := c.matches_by_id([], 4)
 	assert none_read.len == 0 && none_failed == 0
 }
