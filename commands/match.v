@@ -115,10 +115,11 @@ fn (a &App) match_page(raw string, page int, _ bool, tr i18n.Translator) !Page {
 		m.info.game_creation + m.info.game_duration * 1000
 	})
 	tabs := render.MatchTabs{
-		labels: labels
-		meta:   '${queue} · ${length} · ${ago(time.now() - ended, tr)}'
-		short:  '${queue} · ${length}'
-		trace:  tr.t('match.trace', {
+		command: card_command('match', tr)
+		labels:  labels
+		meta:    '${queue} · ${length} · ${ago(time.now() - ended, tr)}'
+		short:   '${queue} · ${length}'
+		trace:   tr.t('match.trace', {
 			'riot_id':  riot_id
 			'match_id': m.metadata.match_id
 			'next':     (args.number + 1).str()

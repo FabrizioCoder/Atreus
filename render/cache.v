@@ -16,10 +16,14 @@ pub:
 	locale  string
 }
 
+// card_layout is part of every key: raise it when a cached card is drawn differently, so the
+// images of the old drawing are not served.
+const card_layout = 2
+
 fn (k Key) redis_key() string {
 	// The arguments are hashed: keys stay short and hold no user text.
 	h := sha256.hexhash(k.args)[..16]
-	return 'atreus:render:${k.command}:${h}:${k.page}:${k.version}:${k.locale}'
+	return 'atreus:render:${card_layout}:${k.command}:${h}:${k.page}:${k.version}:${k.locale}'
 }
 
 // Cache keeps rendered pages in the shared store, so paging back and forth, the refresh button

@@ -5,6 +5,7 @@ module render
 
 pub struct BraveryCard {
 pub:
+	command        string = '/ultimatebravery' // in the reader's language
 	trace          string
 	splash         string
 	mode           string // 'MODO VALIENTE'
@@ -28,7 +29,7 @@ const bravery_x = 580.0
 
 pub fn (c BraveryCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/ultimatebravery'
+		command: c.command
 		trace:   c.trace
 		splash:  c.splash
 		cut_x:   196

@@ -7,14 +7,15 @@ import math
 
 pub struct LiveTabs {
 pub:
-	labels []string // 'Equipos', 'Runas y bans'
-	meta   string   // 'GRIETA · SOLO/DÚO'
-	trace  string
+	command string = '/live' // in the reader's language
+	labels  []string // 'Equipos', 'Runas y bans'
+	meta    string   // 'GRIETA · SOLO/DÚO'
+	trace   string
 }
 
 fn (t LiveTabs) frame(active int) Frame {
 	return Frame{
-		command: '/live'
+		command: t.command
 		tabs:    t.labels
 		active:  active
 		meta:    t.meta

@@ -264,7 +264,7 @@ fn (a &App) scout_page(raw string, page int, fresh bool, tr i18n.Translator) !Pa
 		trace += ' · ' + tr.p('scout.incomplete', incomplete, {})
 	}
 	card := render.ScoutCard{
-		command:   '/scout'
+		command:   card_command('scout', tr)
 		meta:      tr.p('scout.meta', players.len, {
 			'region': p.short()
 		})

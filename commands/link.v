@@ -168,6 +168,7 @@ fn (a &App) link_card(s LinkStart, tr i18n.Translator) !render.Image {
 	c := s.challenge
 	left := c.expires_at - time.now()
 	return render.LinkCard{
+		command:      card_command('link', tr)
 		riot_id:      '${c.game_name}#${c.tag_line}'
 		meta:         tr.t('link.meta', {
 			'minutes': (link_lifetime / time.minute).str()

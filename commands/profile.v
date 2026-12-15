@@ -204,16 +204,17 @@ fn (a &App) profile_page(raw string, page int, fresh bool, tr i18n.Translator) !
 	riot_id := '${args.game_name}#${args.tag_line}'
 	lines := stats.champion_lines(d.games)
 	tabs := render.ProfileTabs{
-		labels: labels
-		meta:   tr.t('profile.meta', {
+		command: card_command('profile', tr)
+		labels:  labels
+		meta:    tr.t('profile.meta', {
 			'region': d.platform.short()
 			'patch':  look.patch_label()
 		})
-		trace:  tr.t('profile.trace', {
+		trace:   tr.t('profile.trace', {
 			'riot_id': riot_id
 			'time':    '${time.utc().custom_format('HH:mm')} UTC'
 		})
-		splash: look.splash(profile_splash(d, lines))
+		splash:  look.splash(profile_splash(d, lines))
 	}
 	img := match page {
 		1 { a.profile_ranked(d, tabs, look, tr).render(r)! }

@@ -6,6 +6,7 @@ import time
 // Data Dragon store.
 pub struct LinkCard {
 pub:
+	command      string = '/link' // in the reader's language
 	riot_id      string   // 'Sombra Arcana#LAN'
 	meta         string   // 'PASO 1 DE 2 · EXPIRA EN 5 MIN'
 	title        string   // 'Verifica tu cuenta'
@@ -29,7 +30,7 @@ const panel_h = 438.0
 
 pub fn (c LinkCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/link'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 	}.draw(r)

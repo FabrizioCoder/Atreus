@@ -303,7 +303,7 @@ fn (a &App) teams_page(raw string, page int, fresh bool, tr i18n.Translator) !Pa
 		'pct': tr.percent(sp.diff, 1)
 	})
 	card := render.TeamsCard{
-		command: '/teams'
+		command: card_command('teams', tr)
 		meta:    tr.p('teams.meta', found.len, {})
 		title:   title
 		pill:    pill

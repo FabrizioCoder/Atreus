@@ -40,6 +40,7 @@ pub:
 
 pub struct HistoryCard {
 pub:
+	command string = '/history' // in the reader's language
 	meta    string
 	trace   string
 	splash  string
@@ -58,7 +59,7 @@ const history_row_h = 68.0
 
 pub fn (c HistoryCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/history'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 		height:  height_history

@@ -6,15 +6,16 @@ import math
 
 pub struct MatchTabs {
 pub:
-	labels []string
-	meta   string // page 1: 'FLEX · 31:24 · HACE 4 MIN'
-	short  string // pages 2 and 3: 'FLEX · 31:24'
-	trace  string
+	command string = '/match' // in the reader's language
+	labels  []string
+	meta    string // page 1: 'FLEX · 31:24 · HACE 4 MIN'
+	short   string // pages 2 and 3: 'FLEX · 31:24'
+	trace   string
 }
 
 fn (t MatchTabs) frame(active int) Frame {
 	return Frame{
-		command: '/match'
+		command: t.command
 		tabs:    t.labels
 		active:  active
 		meta:    if active == 0 { t.meta } else { t.short }

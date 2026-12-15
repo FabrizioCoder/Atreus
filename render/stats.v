@@ -69,13 +69,14 @@ pub:
 
 pub struct TierListCard {
 pub:
-	tabs   []string // the roles
-	active int
-	meta   string // 'ESMERALDA+ · 16.23'
-	rows   []TierRow
-	more   string // '+{n}' on the last square of a full row
-	empty  string // shown when no champion has enough games
-	trace  string // the sample
+	command string = '/tierlist' // in the reader's language
+	tabs    []string // the roles
+	active  int
+	meta    string // 'ESMERALDA+ · 16.23'
+	rows    []TierRow
+	more    string // '+{n}' on the last square of a full row
+	empty   string // shown when no champion has enough games
+	trace   string // the sample
 }
 
 const tier_row_top = 100.0
@@ -85,7 +86,7 @@ const tier_per_row = 6
 
 pub fn (c TierListCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/tierlist'
+		command: c.command
 		tabs:    c.tabs
 		active:  c.active
 		meta:    c.meta
@@ -142,11 +143,12 @@ pub:
 
 pub struct BansCard {
 pub:
-	meta  string
-	title string // 'Most banned'
-	tiles []BanTile
-	empty string
-	trace string
+	command string = '/bans' // in the reader's language
+	meta    string
+	title   string // 'Most banned'
+	tiles   []BanTile
+	empty   string
+	trace   string
 }
 
 const stat_tile_gap = 12.0
@@ -154,7 +156,7 @@ const stat_tile_w = (width - 2 * margin - 4 * stat_tile_gap) / 5
 
 pub fn (c BansCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/bans'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 		height:  height_bans
@@ -206,16 +208,17 @@ pub:
 
 pub struct BestCard {
 pub:
-	meta  string
-	title string // 'Strongest mid laners'
-	tiles []BestTile
-	empty string
-	trace string
+	command string = '/best' // in the reader's language
+	meta    string
+	title   string // 'Strongest mid laners'
+	tiles   []BestTile
+	empty   string
+	trace   string
 }
 
 pub fn (c BestCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/best'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 		height:  height_bans

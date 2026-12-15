@@ -37,10 +37,11 @@ pub:
 
 pub struct ProfileTabs {
 pub:
-	labels []string // the three page names
-	meta   string   // drawn on page 1 only: 'LAN · PARCHE 16.23'
-	trace  string
-	splash string
+	command string = '/profile' // in the reader's language
+	labels  []string // the three page names
+	meta    string   // drawn on page 1 only: 'LAN · PARCHE 16.23'
+	trace   string
+	splash  string
 }
 
 // ProfileSummary is page 1.
@@ -117,7 +118,7 @@ const profile_label = TextStyle{
 
 fn profile_frame(r &Renderer, t ProfileTabs, active int, cut_x f64) Svg {
 	return Frame{
-		command: '/profile'
+		command: t.command
 		tabs:    t.labels
 		active:  active
 		meta:    if active == 0 { t.meta } else { '' }

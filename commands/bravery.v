@@ -182,6 +182,7 @@ fn (a &App) bravery_page(raw string, _ int, fresh bool, tr i18n.Translator) !Pag
 		tree = existing_file(st.rune_icon(look.patch, t.icon))
 	}
 	img := render.BraveryCard{
+		command:        card_command('ultimatebravery', tr)
 		trace:          tr.t('bravery.trace', {})
 		splash:         look.splash(r.champion)
 		mode:           tr.t('bravery.mode', {})

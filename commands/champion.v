@@ -192,15 +192,16 @@ fn (a &App) champion_page(raw string, page int, _ bool, tr i18n.Translator) !Pag
 	at := if page < 0 || page >= labels.len { 0 } else { page }
 	patch := cl.look.patch_label()
 	tabs := render.ChampionTabs{
-		labels: [tr.t('champion.tab.summary', {}), tr.t('champion.tab.skins', {}),
+		command: card_command('champion', tr)
+		labels:  [tr.t('champion.tab.summary', {}), tr.t('champion.tab.skins', {}),
 			tr.t('champion.tab.lore', {})]
-		meta:   tr.t('champion.patch', {
+		meta:    tr.t('champion.patch', {
 			'patch': patch
 		})
-		trace:  tr.t('champion.trace', {
+		trace:   tr.t('champion.trace', {
 			'patch': patch
 		})
-		splash: cl.splash
+		splash:  cl.splash
 	}
 	skins := champion_skins(d)
 	mut summary := tr.t('champion.summary', {
@@ -321,6 +322,7 @@ fn (a &App) abilities_page(raw string, _ int, _ bool, tr i18n.Translator) !Page 
 		summary += '\n' + rows.map('**${it.key} · ${it.name}**: ${it.desc}').join('\n')
 	}
 	img := render.AbilitiesCard{
+		command:     card_command('abilities', tr)
 		meta:        tr.t('abilities.meta', {
 			'name':  d.name
 			'patch': cl.look.patch_label()

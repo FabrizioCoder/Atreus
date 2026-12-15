@@ -251,6 +251,7 @@ fn (a &App) patchnotes_page(raw string, _ int, _ bool, tr i18n.Translator) !Page
 	}
 	build := fn [a, tr, v, row, pills, empty, meta, short] () !render.Image {
 		return render.PatchCard{
+			command:  card_command('patchnotes', tr)
 			meta:     meta
 			trace:    tr.t('patch.trace', {})
 			label:    tr.t('patch.label', {})

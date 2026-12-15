@@ -123,6 +123,11 @@ fn (a &App) profile_icon(id int) string {
 	}
 }
 
+// card_command is how a card names its command, as the reader's Discord shows it: '/perfil'.
+fn card_command(name string, tr i18n.Translator) string {
+	return '/' + tr.t('cmd.${name}.name', {})
+}
+
 const locale_ttl = 10 * time.minute
 
 fn locale_key(user_id string) string {

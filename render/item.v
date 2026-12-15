@@ -16,6 +16,7 @@ pub:
 
 pub struct ItemCard {
 pub:
+	command      string = '/item' // in the reader's language
 	meta         string // 'PARCHE 16.24'
 	trace        string
 	icon         string
@@ -40,7 +41,7 @@ pub:
 
 pub fn (c ItemCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/item'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 	}.draw(r)
@@ -186,6 +187,7 @@ pub const height_rune = 480
 
 pub struct RuneCard {
 pub:
+	command   string = '/rune' // in the reader's language
 	meta      string // 'DOMINACIÓN · RUNA CLAVE'
 	trace     string
 	icon      string
@@ -197,7 +199,7 @@ pub:
 
 pub fn (c RuneCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/rune'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 		height:  height_rune
