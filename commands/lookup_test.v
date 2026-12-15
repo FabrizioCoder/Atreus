@@ -241,7 +241,7 @@ fn test_profile_unranked() ! {
 	look := StaticLook{}
 	ranked := s.app.profile_ranked(d, render.ProfileTabs{}, look, tr)
 	assert ranked.solo.unranked && ranked.solo.tier == 'Sin clasificar'
-	assert ranked.graph.values.len == 0 && ranked.graph.empty.contains('/vincular')
+	assert ranked.graph.values.len == 0 && ranked.graph.empty.contains('/seguir')
 	summary := s.app.profile_summary(d, render.ProfileTabs{}, look, tr)
 	assert summary.rank.unranked
 	assert summary.form.len <= profile_form
@@ -266,7 +266,7 @@ fn test_lp_graph() {
 		rank:          'II'
 		league_points: 67
 	}
-	g := lp_graph(history, now, tr)
+	g := lp_graph(history, now, true, tr)
 	assert g.values == [2120.0, 2240, 2334, 2290, 2267]
 	assert g.guides.map(it.label) == ['E3', 'E2', 'E1']
 	assert g.peak == 'Pico: Esmeralda I · 34 LP'
@@ -275,13 +275,15 @@ fn test_lp_graph() {
 		tier:          'EMERALD'
 		rank:          'II'
 		league_points: 90
-	}, tr).values.len == 4
-	assert lp_graph([], now, tr).empty != ''
+	}, true, tr).values.len == 4
+	// Too short to draw: whether a server must follow the account, or it only needs more games.
+	assert lp_graph([], now, false, tr).empty.contains('/seguir')
+	assert lp_graph([], now, true, tr).empty.contains('cada partida clasificatoria')
 	assert lp_graph([snap(0, 'MASTER', 'I', 10)], riot.LeagueEntry{
 		tier:          'GRANDMASTER'
 		rank:          'I'
 		league_points: 420
-	}, tr).peak == 'Pico: Gran Maestro · 420 LP'
+	}, true, tr).peak == 'Pico: Gran Maestro · 420 LP'
 }
 
 fn test_profile_formats() {

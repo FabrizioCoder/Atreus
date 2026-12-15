@@ -138,6 +138,13 @@ fn (a &App) rank_page(raw string, _ int, fresh bool, tr i18n.Translator) !Page {
 	}
 }
 
+// riot_rank is an account's standing in a queue, from Riot; its tier is '' when unranked.
+fn (a &App) riot_rank(platform string, puuid string, queue string) !riot.LeagueEntry {
+	p := riot.parse_platform(platform) or { return error('bad platform ${platform}') }
+	mut rc := a.riot_client()!
+	return rc.league_entries(p, puuid)!.filter(it.queue_type == queue)[0] or { riot.LeagueEntry{} }
+}
+
 // rank_text is one queue in the text line: 'Solo/Duo Emerald II 67 LP (54.6%)'.
 fn rank_text(e ?riot.LeagueEntry, key string, tr i18n.Translator) string {
 	queue := tr.t(key, {})

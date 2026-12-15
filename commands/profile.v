@@ -131,6 +131,7 @@ struct ProfileData {
 	games    []stats.Game   // newest first
 	in_game  bool
 	history  []store.LpSnapshot // Solo/Duo, oldest first
+	tracked  bool               // a server follows the account, so its history is being recorded
 }
 
 fn (a &App) profile_data(args ProfileArgs, fresh bool) !ProfileData {
@@ -177,6 +178,8 @@ fn (a &App) profile_data(args ProfileArgs, fresh bool) !ProfileData {
 		a.log.warn('profile: LP history unavailable', obs.err_fields(err))
 		[]store.LpSnapshot{}
 	}
+	mut reg := a.tracking
+	_, tracked := reg.account(args.puuid) or { store.TrackedAccount{}, false }
 	return ProfileData{
 		args:     args
 		platform: p
@@ -187,6 +190,7 @@ fn (a &App) profile_data(args ProfileArgs, fresh bool) !ProfileData {
 		games:    stats.games_of(args.puuid, matches)
 		in_game:  in_game
 		history:  history
+		tracked:  tracked
 	}
 }
 
@@ -392,7 +396,7 @@ fn (a &App) profile_ranked(d ProfileData, tabs render.ProfileTabs, look StaticLo
 			'queue': tr.t('queue.solo', {})
 			'days':  profile_graph_days.str()
 		})
-		graph:         lp_graph(d.history, d.solo, tr)
+		graph:         lp_graph(d.history, d.solo, d.tracked, tr)
 		seasons_label: tr.t('profile.seasons', {})
 		// Riot does not publish past splits and Atreus has recorded none yet: the row is hidden.
 		seasons:       []
@@ -400,8 +404,8 @@ fn (a &App) profile_ranked(d ProfileData, tabs render.ProfileTabs, look StaticLo
 }
 
 // lp_graph draws the recorded snapshots and the standing now. With fewer than two points it
-// says when the history starts instead.
-fn lp_graph(history []store.LpSnapshot, now ?riot.LeagueEntry, tr i18n.Translator) render.LpGraph {
+// says what the history needs instead.
+fn lp_graph(history []store.LpSnapshot, now ?riot.LeagueEntry, tracked bool, tr i18n.Translator) render.LpGraph {
 	mut points := []f64{}
 	mut standings := []store.LpSnapshot{}
 	for s in history {
@@ -423,7 +427,7 @@ fn lp_graph(history []store.LpSnapshot, now ?riot.LeagueEntry, tr i18n.Translato
 	}
 	if points.len < 2 {
 		return render.LpGraph{
-			empty: tr.t('profile.graph_empty', {})
+			empty: tr.t(if tracked { 'graph.empty_tracked' } else { 'profile.graph_empty' }, {})
 		}
 	}
 	mut lo := points[0]

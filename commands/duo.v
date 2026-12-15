@@ -12,8 +12,9 @@ import time
 import veyfert
 
 // /duo (#78): the members of this server to play ranked with. Only people the server follows
-// with /track, with a linked account, who agreed to it in /privacy are suggested. Everything
-// comes from what tracking stored, so Riot is asked nothing.
+// with /track, with a linked account, who agreed to it in /privacy are suggested, from what
+// tracking stored. Whoever asks needs only a linked account: Riot is asked for their rank when
+// tracking does not keep it.
 
 @[veyfert.Contexts('guild')]
 @[veyfert.Declare(name: 'duo', description: 'Who in this server to duo with')]
@@ -63,12 +64,25 @@ fn (a &App) duo_rank(puuid string, queue string, now time.Time) !stats.DuoRank {
 	}
 }
 
-// duo_account is the account to queue with: the primary one, or the first with a rank.
+// duo_account is the account to queue with: the primary one, or the first with a rank. The
+// recorded rank is current only while a server follows the account; otherwise Riot says it.
 fn (a &App) duo_account(accounts []store.LinkedAccount, queue string, now time.Time) !(store.LinkedAccount, stats.DuoRank) {
+	mut reg := a.tracking
+	tracked := reg.tracked_among(accounts.map(it.puuid))!
 	for acc in accounts {
-		rank := a.duo_rank(acc.puuid, queue, now)!
-		if rank.tier != '' {
-			return acc, rank
+		if acc.puuid in tracked {
+			rank := a.duo_rank(acc.puuid, queue, now)!
+			if rank.tier != '' {
+				return acc, rank
+			}
+		}
+		e := a.riot_rank(acc.platform, acc.puuid, queue)!
+		if e.tier != '' {
+			return acc, stats.DuoRank{
+				tier:     e.tier
+				division: e.rank
+				lp:       e.league_points
+			}
 		}
 	}
 	return accounts[0], stats.DuoRank{}

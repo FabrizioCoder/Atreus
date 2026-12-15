@@ -2,6 +2,7 @@ module commands
 
 import i18n
 import json2
+import obs
 import render
 import riot
 import store
@@ -303,7 +304,8 @@ fn (a &App) rank_roles_setup(guild_id u64, user u64, queue ?BoardQueue, from ?Ro
 }
 
 // sync_tracked_members gives every member who owns an account the server tracks the role of
-// its latest standing, and says how many now have a rank role.
+// its latest standing, and says how many now have a rank role. Riot says the rank of an account
+// followed so recently that tracking has not recorded it.
 fn (a &App) sync_tracked_members(cfg store.RankRoles) int {
 	mut tracked := a.tracking
 	mut accounts := a.accounts
@@ -324,7 +326,16 @@ fn (a &App) sync_tracked_members(cfg store.RankRoles) int {
 		snap, found := snapshots.latest_before(sub.puuid, cfg.queue, time.now().add(time.second)) or {
 			continue
 		}
-		role := a.set_rank_role(cfg, owner, if found { snap.tier } else { '' }) or {
+		tier := if found {
+			snap.tier
+		} else {
+			entry := a.riot_rank(primary[0].platform, sub.puuid, cfg.queue) or {
+				a.log.warn('rank role: rank unavailable', obs.err_fields(err))
+				continue
+			}
+			entry.tier
+		}
+		role := a.set_rank_role(cfg, owner, tier) or {
 			a.log.warn('rank role not set', {
 				'guild':  json2.Any(cfg.guild_id.str())
 				'reason': json2.Any(err.msg())
@@ -355,10 +366,7 @@ fn (a &App) rank_roles_mine(guild_id u64, user u64, tr i18n.Translator) !string 
 		return head + '\n' + tr.t('rankroles.link_first', {})
 	}
 	acc := primary[0]
-	p := riot.parse_platform(acc.platform) or { return error('bad platform ${acc.platform}') }
-	mut rc := a.riot_client()!
-	entries := rc.league_entries(p, acc.puuid)!
-	tier := entries.filter(it.queue_type == cfg.queue)[0] or { riot.LeagueEntry{} }.tier
+	tier := a.riot_rank(acc.platform, acc.puuid, cfg.queue)!.tier
 	role := a.set_rank_role(cfg, user, tier) or {
 		if err is Unreachable {
 			return head + '\n' + tr.t('rankroles.cannot', {})

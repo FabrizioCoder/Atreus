@@ -8,6 +8,7 @@ import render
 import riot
 import riot.fake
 import staticdata
+import stats
 import store
 import time
 import tracking
@@ -858,6 +859,24 @@ fn test_rank_roles() ! {
 	assert api.role_names(101) == [], 'Beto: Silver is below Gold'
 	assert api.role_names(102) == [], 'Caro: not her primary account'
 
+	// Eva was followed a moment ago, so nothing is recorded yet: Riot says her rank.
+	s.server.fail(fake.Fault{
+		prefix: '/kr/lol/league/v4/entries/by-puuid/eva'
+		status: 200
+		times:  -1
+		body:   '[{"queueType":"RANKED_SOLO_5x5","tier":"EMERALD","rank":"I","leaguePoints":1,"wins":9,"losses":8}]'
+	})
+	t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: 'eva', created_by: 1 }, store.TrackedAccount{
+		puuid:     'eva'
+		platform:  'kr'
+		game_name: 'eva'
+		tag_line:  'KR1'
+	})!
+	accounts.link(store.LinkedAccount{ discord_id: 103, puuid: 'eva', platform: 'kr', game_name: 'eva', tag_line: 'KR1' })!
+	with_eva := s.app.rank_roles_setup(1, 7, none, none, en)!
+	assert with_eva.contains('Members with a role: 2.'), with_eva
+	assert api.role_names(103) == ['Emerald']
+
 	// A game moves Ana to Platinum: the Gold role goes, the Platinum one comes.
 	n := tracking.Notice{
 		kind:       'match'
@@ -1540,7 +1559,20 @@ fn test_duo() ! {
 	ask := fn [s, en] (user u64, queue string) !string {
 		return s.app.duo_page(duo_args(user, queue), 0, false, en)!.summary
 	}
-	// Without an account, and without a known rank.
+	// What Riot says of the accounts tracking does not know: an unranked one answers no entries.
+	s.server.fail(fake.Fault{
+		prefix: '/kr/lol/league/v4/entries/by-puuid/solo'
+		status: 200
+		times:  -1
+		body:   '[{"queueType":"RANKED_SOLO_5x5","tier":"GOLD","rank":"III","leaguePoints":40,"wins":9,"losses":8}]'
+	})
+	s.server.fail(fake.Fault{
+		prefix: '/kr/lol/league'
+		status: 200
+		times:  -1
+		body:   '[]'
+	})
+	// Without an account, and without a rank in Solo/Duo.
 	for user, key in {
 		u64(99): 'duo.no_account'
 		5:       'duo.no_rank'
@@ -1551,6 +1583,20 @@ fn test_duo() ! {
 			assert err.msg() == key
 		}
 	}
+	// Linked, but no server follows the account: Riot says the rank, once. The one recorded when
+	// a server followed it, long ago, does not count.
+	acc.link(store.LinkedAccount{ discord_id: 10, puuid: 'solo', platform: 'kr', game_name: 'Solo', tag_line: 'KR1' })!
+	snaps.record(store.LpSnapshot{
+		puuid:    'solo'
+		queue:    riot.queue_solo
+		taken_at: now.add(-200 * 24 * time.hour)
+		tier:     'DIAMOND'
+		division: 'I'
+	})!
+	solo := s.app.duo_find(DuoArgs{ guild_id: 1, user_id: 10, queue: riot.queue_solo }, now)!
+	assert solo.rank == stats.DuoRank{'GOLD', 'III', 40}, solo.rank.str()
+	ask(10, riot.queue_solo)!
+	assert s.server.calls('/kr/lol/league/v4/entries/by-puuid/solo') == 1
 	for r in ['ana GOLD II', 'smurf IRON I', 'beto GOLD IV', 'caro PLATINUM IV', 'dani DIAMOND I'] {
 		f := r.split(' ')
 		snaps.record(store.LpSnapshot{
@@ -1574,7 +1620,11 @@ fn test_duo() ! {
 	for user in [u64(5), 7, 8] {
 		acc.set_duo_visible(user, true)!
 	}
+	calls := s.server.calls('/kr/lol/league')
 	one := ask(5, riot.queue_solo)!
+	assert s.server.calls('/kr/lol/league') == calls, 'the recorded rank is enough'
+	// Someone no server follows gets suggestions too.
+	assert ask(10, riot.queue_solo)!.contains('1. **Ana** (Gold II) · 2. **Caro** (Platinum IV)')
 	assert one == '**Duos for Ana** · Solo/Duo · 1. **Caro** (4 games together, 75%, Bot + Support, Platinum IV)', one
 	acc.set_duo_visible(6, true)!
 	two := s.app.duo_page(duo_args(5, riot.queue_solo), 0, false, es)!
