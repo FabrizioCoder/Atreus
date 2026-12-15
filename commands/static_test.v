@@ -5,6 +5,7 @@ import json2
 import obs
 import os
 import render
+import riot
 import staticdata
 import stats
 import store
@@ -525,4 +526,26 @@ fn test_arena_look() {
 	// Without the list the cards still work.
 	os.rmdir_all(os.join_path(s.dir, 'augments')) or { panic(err) }
 	assert s.app.arena_look(i18n.new(i18n.spanish)).champion_name(103, '') == 'Ahri'
+}
+
+// Cards name their command as the reader's Discord shows it.
+fn test_cards_name_the_command_in_their_language() {
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.latam_spanish)
+	for name, shown in {
+		'profile':    '/perfil'
+		'match':      '/partida'
+		'status':     '/estado'
+		'lastplayed': '/últimavez'
+		'build':      '/build'
+	} {
+		assert card_command(name, en) == '/${name}'
+		assert card_command(name, es) == shown
+	}
+	assert build_tabs(ChampionStats{}, 'synergies', StaticLook{}, es).command == '/sinergias'
+	app := &App{
+		log:     obs.memory_logger()
+		metrics: obs.new_metrics()
+	}
+	assert app.status_card(.kr, riot.PlatformStatus{}, time.now(), es).command == '/estado'
 }

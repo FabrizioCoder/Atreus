@@ -260,14 +260,15 @@ fn (a &App) live_page(raw string, page int, fresh bool, tr i18n.Translator) !Pag
 		queue_label
 	}
 	tabs := render.LiveTabs{
+		command: card_command('live', tr)
 		// Arena has no runes, and its spells are the same for everyone.
-		labels: if arena {
+		labels:  if arena {
 			[tr.t('live.tab.players', {})]
 		} else {
 			[tr.t('live.tab.teams', {}), tr.t('live.tab.runes', {})]
 		}
-		meta:   meta
-		trace:  tr.t(if ranked { 'live.trace' } else { 'live.trace_unranked' }, {
+		meta:    meta
+		trace:   tr.t(if ranked { 'live.trace' } else { 'live.trace_unranked' }, {
 			'riot_id': '${args.game_name}#${args.tag_line}'
 		})
 	}

@@ -7,15 +7,16 @@ import math
 
 pub struct ChampionTabs {
 pub:
-	labels []string // 'Resumen', 'Aspectos', 'Historia'
-	meta   string   // page 1: 'PARCHE 16.24'
-	trace  string
-	splash string // the default skin, for the summary and the lore
+	command string = '/champion' // in the reader's language
+	labels  []string // 'Resumen', 'Aspectos', 'Historia'
+	meta    string   // page 1: 'PARCHE 16.24'
+	trace   string
+	splash  string // the default skin, for the summary and the lore
 }
 
 fn (t ChampionTabs) frame(active int, splash string, cut_x f64) Frame {
 	return Frame{
-		command: '/champion'
+		command: t.command
 		tabs:    t.labels
 		active:  active
 		meta:    if active == 0 { t.meta } else { '' }
@@ -178,6 +179,7 @@ pub:
 
 pub struct AbilitiesCard {
 pub:
+	command     string = '/abilities' // in the reader's language
 	meta        string // 'AHRI · PARCHE 16.24'
 	trace       string
 	name        string
@@ -189,7 +191,7 @@ pub:
 
 pub fn (c AbilitiesCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/abilities'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 		height:  height_abilities

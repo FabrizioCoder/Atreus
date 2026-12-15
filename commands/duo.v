@@ -186,7 +186,7 @@ fn (a &App) duo_page(raw string, _ int, _ bool, tr i18n.Translator) !Page {
 	}
 	empty := if f.asked == 0 { tr.t('duo.nobody', {}) } else { tr.t('duo.none_fit', {}) }
 	card := render.DuoCard{
-		command: '/' + tr.t('cmd.duo.name', {})
+		command: card_command('duo', tr)
 		meta:    queue
 		title:   tr.t('duo.title', {
 			'name': f.name

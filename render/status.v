@@ -43,6 +43,7 @@ pub:
 
 pub struct StatusCard {
 pub:
+	command      string = '/status' // in the reader's language
 	meta         string // 'ACTUALIZADO 21:12 UTC'
 	trace        string
 	title        string       // 'LAN · estado de servicios'
@@ -59,7 +60,7 @@ const status_chips_x = 850.0
 
 pub fn (c StatusCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/status'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 		height:  height_status

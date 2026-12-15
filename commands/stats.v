@@ -388,13 +388,14 @@ fn (a &App) tierlist_page(raw string, page int, _ bool, tr i18n.Translator) !Pag
 	}
 	trace = note_first(v, trace, tr)
 	card := render.TierListCard{
-		tabs:   role_tabs(tr)
-		active: p
-		meta:   stat_meta(v, tr)
-		rows:   rows
-		more:   '+{n}'
-		empty:  tr.t('stats.empty', {})
-		trace:  trace
+		command: card_command('tierlist', tr)
+		tabs:    role_tabs(tr)
+		active:  p
+		meta:    stat_meta(v, tr)
+		rows:    rows
+		more:    '+{n}'
+		empty:   tr.t('stats.empty', {})
+		trace:   trace
 	}
 	summary := '**${tr.t('tierlist.title', {
 		'role': role_name
@@ -433,11 +434,12 @@ fn (a &App) best_page(raw string, _ int, _ bool, tr i18n.Translator) !Page {
 		'n': tr.int(stats.min_champion_games)
 	}), tr)
 	card := render.BestCard{
-		meta:  stat_meta(v, tr)
-		title: title
-		tiles: tiles
-		empty: tr.t('stats.empty', {})
-		trace: trace
+		command: card_command('best', tr)
+		meta:    stat_meta(v, tr)
+		title:   title
+		tiles:   tiles
+		empty:   tr.t('stats.empty', {})
+		trace:   trace
 	}
 	summary := '**${title}** · ${stat_meta(v, tr)} · ${trace}'
 	lines := tiles.map('${it.name} ${it.rate} (${it.pick}, ${it.games})')
@@ -457,14 +459,15 @@ fn (a &App) bans_page(raw string, _ int, _ bool, tr i18n.Translator) !Page {
 	title := tr.t('bans.title', {})
 	trace := stat_sample(v, tr) + ' · ' + tr.t('bans.hint', {})
 	card := render.BansCard{
-		meta:  stat_meta(v, tr)
-		title: title
-		tiles: top.map(render.BanTile{
+		command: card_command('bans', tr)
+		meta:    stat_meta(v, tr)
+		title:   title
+		tiles:   top.map(render.BanTile{
 			square: look.square(it.champion)
 			rate:   pct(it.ban_rate, 0, tr)
 		})
-		empty: tr.t('stats.empty', {})
-		trace: trace
+		empty:   tr.t('stats.empty', {})
+		trace:   trace
 	}
 	summary := '**${title}** · ${stat_meta(v, tr)} · ${stat_sample(v, tr)}'
 	lines := top.map('${look.champion_name(it.champion, '')} ${pct(it.ban_rate, 0, tr)}')
@@ -568,7 +571,7 @@ fn (a &App) champion_in(v StatView, args StatArgs, tr i18n.Translator) !Champion
 
 fn build_tabs(cs ChampionStats, command string, look StaticLook, tr i18n.Translator) render.BuildTabs {
 	return render.BuildTabs{
-		command: '/${command}'
+		command: card_command(command, tr)
 		labels:  if command == 'build' {
 			['summary', 'runes', 'matchups'].map(tr.t('build.tab.${it}', {}))
 		} else {

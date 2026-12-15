@@ -148,6 +148,7 @@ fn (a &App) mastery_page(raw string, _ int, fresh bool, tr i18n.Translator) !Pag
 	})
 	first := look.champion_name(top.champion_id, '')
 	card := render.MasteryCard{
+		command: card_command('mastery', tr)
 		trace:   tr.t('mastery.trace', {
 			'riot_id': '${args.game_name}#${args.tag_line}'
 		})
@@ -213,11 +214,12 @@ fn (a &App) lastplayed_page(raw string, _ int, fresh bool, tr i18n.Translator) !
 		'games':   lastplayed_games.str()
 	})
 	base := render.LastPlayedCard{
-		trace:  trace
-		splash: look.splash(args.champion)
-		square: look.square(args.champion)
-		name:   name
-		label:  tr.t('lastplayed.label', {})
+		command: card_command('lastplayed', tr)
+		trace:   trace
+		splash:  look.splash(args.champion)
+		square:  look.square(args.champion)
+		name:    name
+		label:   tr.t('lastplayed.label', {})
 	}
 	if m.last_play_time == 0 {
 		card := render.LastPlayedCard{

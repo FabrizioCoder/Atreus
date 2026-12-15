@@ -111,17 +111,18 @@ fn (a &App) rank_page(raw string, _ int, fresh bool, tr i18n.Translator) !Page {
 	}
 	hero := rank_view(entry_of(hero_q), hero_q.key(), look, tr)
 	card := render.RankCard{
-		meta:   tr.t('rank.meta', {
+		command: card_command('rank', tr)
+		meta:    tr.t('rank.meta', {
 			'queue':  if picked == none { tr.t('rank.all', {}) } else { tr.t(hero_q.key(), {}) }
 			'region': p.short()
 		})
-		trace:  tr.t(if picked == none { 'rank.trace_all' } else { 'rank.trace_one' }, {
+		trace:   tr.t(if picked == none { 'rank.trace_all' } else { 'rank.trace_one' }, {
 			'riot_id': riot_id
 		})
-		splash: look.splash(if mastery.len > 0 { mastery[0].champion_id } else { 0 })
-		hero:   hero
-		others: others
-		none:   '—'
+		splash:  look.splash(if mastery.len > 0 { mastery[0].champion_id } else { 0 })
+		hero:    hero
+		others:  others
+		none:    '—'
 	}
 	r := a.card_renderer()!
 	mut parts := []string{}

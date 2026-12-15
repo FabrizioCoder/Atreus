@@ -242,6 +242,7 @@ fn (a &App) history_page(raw string, page int, fresh bool, tr i18n.Translator) !
 		'n': (index + 1).str()
 	})}
 	card := render.HistoryCard{
+		command: card_command('history', tr)
 		meta:    tr.t('history.meta', {
 			'queue': if pq := picked {
 				tr.t('cmd.history.opt.queue.choice.${pq}', {})

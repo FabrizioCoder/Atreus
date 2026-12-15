@@ -171,6 +171,7 @@ fn (a &App) item_page(raw string, _ int, _ bool, tr i18n.Translator) !Page {
 	effect_label, effect := it.effect()
 	cost := tr.decimal(it.gold.total, 0)
 	img := render.ItemCard{
+		command:      card_command('item', tr)
 		meta:         tr.t('champion.patch', {
 			'patch': patch
 		})
@@ -234,6 +235,7 @@ fn (a &App) rune_page(raw string, _ int, _ bool, tr i18n.Translator) !Page {
 		})
 	}
 	img := render.RuneCard{
+		command:   card_command('rune', tr)
 		meta:      '${tree.name} · ${place}'
 		trace:     tr.t('champion.trace', {
 			'patch': look.patch_label()

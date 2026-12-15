@@ -269,17 +269,18 @@ fn (a &App) compare_page(raw string, page int, fresh bool, tr i18n.Translator) !
 	id_y := shown_id(args.b.game_name, args.b.tag_line)
 	region := if pa := region_of(args.a.platform) { pa.short() } else { args.a.platform }
 	tabs := render.CompareTabs{
-		labels: [tr.t('compare.tab.stats', {}), tr.t('compare.tab.champions', {})]
-		trace:  tr.t('compare.trace', {
+		command: card_command('compare', tr)
+		labels:  [tr.t('compare.tab.stats', {}), tr.t('compare.tab.champions', {})]
+		trace:   tr.t('compare.trace', {
 			'games':  compare_games.str()
 			'region': region
 		})
-		left:   render.CompareSide{
+		left:    render.CompareSide{
 			name:   args.a.game_name
 			rank:   compare_rank(x.entry, tr)
 			splash: splash(x.games)
 		}
-		right:  render.CompareSide{
+		right:   render.CompareSide{
 			name:   args.b.game_name
 			rank:   compare_rank(y.entry, tr)
 			splash: splash(y.games)

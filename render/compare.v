@@ -39,10 +39,11 @@ pub:
 
 pub struct CompareTabs {
 pub:
-	labels []string
-	trace  string
-	left   CompareSide
-	right  CompareSide
+	command string = '/compare' // in the reader's language
+	labels  []string
+	trace   string
+	left    CompareSide
+	right   CompareSide
 }
 
 pub struct CompareStats {
@@ -107,7 +108,7 @@ const compare_label = TextStyle{
 // own cut; page 2 keeps the splashes narrower to leave room for the lists.
 fn (t CompareTabs) frame(r &Renderer, active int, left_x f64, right_x f64) Svg {
 	f := Frame{
-		command: '/compare'
+		command: t.command
 		tabs:    t.labels
 		active:  active
 		trace:   t.trace

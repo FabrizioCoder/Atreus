@@ -9,12 +9,13 @@ pub const height_rank = 480
 
 pub struct RankCard {
 pub:
-	meta   string // 'TODAS LAS COLAS · LAN'
-	trace  string
-	splash string
-	hero   RankView
-	others []RankView // drawn as rows below the hero; at most two
-	none   string     // the win rate of an unranked queue: '—'
+	command string = '/rank' // in the reader's language
+	meta    string // 'TODAS LAS COLAS · LAN'
+	trace   string
+	splash  string
+	hero    RankView
+	others  []RankView // drawn as rows below the hero; at most two
+	none    string     // the win rate of an unranked queue: '—'
 }
 
 const rank_hero_x = 310.0
@@ -22,7 +23,7 @@ const rank_bar_w = 420.0
 
 pub fn (c RankCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/rank'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 		height:  height_rank

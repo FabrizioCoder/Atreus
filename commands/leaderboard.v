@@ -184,7 +184,7 @@ fn (a &App) leaderboard_page(raw string, page int, _ bool, tr i18n.Translator) !
 		sub += tr.p('leaderboard.left', left, {})
 	}
 	card := render.LeaderboardCard{
-		command: '/' + tr.t('cmd.leaderboard.name', {})
+		command: card_command('leaderboard', tr)
 		meta:    tr.t('leaderboard.meta', {
 			'queue': queue
 			'week':  week.str()

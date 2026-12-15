@@ -20,6 +20,7 @@ pub:
 
 pub struct PatchCard {
 pub:
+	command  string = '/patchnotes' // in the reader's language
 	meta     string // '2 DIC 2026'
 	trace    string
 	label    string // 'PARCHE'
@@ -39,7 +40,7 @@ const patch_row_pitch = 104.0
 
 pub fn (c PatchCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/patchnotes'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 		height:  height_build

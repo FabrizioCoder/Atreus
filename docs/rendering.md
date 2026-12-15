@@ -8,7 +8,7 @@ uses; the design reasons are in [ADR-0003](adr/0003-card-renderer.md) and the is
 | Code | What it does |
 |---|---|
 | `render/theme.v` | Color tokens, canvas width, margins, minimum text sizes, height per command |
-| `render.Frame` | Background, header (command, page tabs, metadata, Atreus mark), footer (trace, `ATREUS`), and the optional splash with the Atreus cut |
+| `render.Frame` | Background, header (command in the reader's language, page tabs, metadata, Atreus mark), footer (trace, `ATREUS`), and the optional splash with the Atreus cut |
 | `render.State` | The 1200 × 360 card for "not found", "no data" and "degraded" (#19) |
 | `render.Svg` | An SVG builder that escapes every text it gets |
 | `render.Fonts` | Measures text with the embedded fonts: `fit` cuts with an ellipsis, `Face.wrap` breaks lines |

@@ -17,6 +17,7 @@ pub:
 
 pub struct MasteryCard {
 pub:
+	command string = '/mastery' // in the reader's language
 	trace   string
 	splash  string       // the #1 champion's splash
 	name    string       // the #1 champion
@@ -35,7 +36,7 @@ const mastery_row_pitch = 48.0
 
 pub fn (c MasteryCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/mastery'
+		command: c.command
 		trace:   c.trace
 		splash:  c.splash
 		cut_x:   145
@@ -138,14 +139,15 @@ pub const height_lastplayed = 480
 
 pub struct LastPlayedCard {
 pub:
-	trace  string
-	splash string
-	square string
-	name   string
-	sub    string // 'MAESTRÍA 6 · 87,115 PTS'
-	label  string // 'JUGADO POR ÚLTIMA VEZ'
-	hero   string // 'hace 23 días' or 'Nunca jugado'
-	never  bool   // never played: the hero is muted and there is no game
+	command string = '/lastplayed' // in the reader's language
+	trace   string
+	splash  string
+	square  string
+	name    string
+	sub     string // 'MAESTRÍA 6 · 87,115 PTS'
+	label   string // 'JUGADO POR ÚLTIMA VEZ'
+	hero    string // 'hace 23 días' or 'Nunca jugado'
+	never   bool   // never played: the hero is muted and there is no game
 	// The last game with the champion, when it is among the games searched.
 	has_game bool
 	win      bool
@@ -157,7 +159,7 @@ pub:
 
 pub fn (c LastPlayedCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/lastplayed'
+		command: c.command
 		trace:   c.trace
 		splash:  c.splash
 		cut_x:   782

@@ -11,6 +11,7 @@ pub:
 
 pub struct RotationCard {
 pub:
+	command     string = '/rotation' // in the reader's language
 	meta        string // 'SEMANA 49 · HASTA EL MARTES 8 DIC'
 	trace       string
 	title       string // 'Rotación gratuita'
@@ -22,7 +23,7 @@ pub:
 
 pub fn (c RotationCard) svg(r &Renderer) Svg {
 	mut s := Frame{
-		command: '/rotation'
+		command: c.command
 		meta:    c.meta
 		trace:   c.trace
 	}.draw(r)

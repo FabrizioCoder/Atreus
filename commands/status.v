@@ -80,6 +80,7 @@ fn (a &App) status_card(platform riot.Platform, st riot.PlatformStatus, now time
 		}
 	}
 	return render.StatusCard{
+		command:      card_command('status', tr)
 		meta:         tr.t('status.meta', {
 			'time': now.hhmm()
 		})

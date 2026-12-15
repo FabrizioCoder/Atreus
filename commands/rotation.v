@@ -68,6 +68,7 @@ fn (a &App) rotation_page(raw string, _ int, _ bool, tr i18n.Translator) !Page {
 	names := free.map(look.champion_name(it, ''))
 	build := fn [a, tr, look, free, newbies, meta, rot] () !render.Image {
 		return render.RotationCard{
+			command:     card_command('rotation', tr)
 			meta:        meta
 			trace:       tr.t('rotation.trace', {})
 			title:       tr.t('rotation.title', {})
