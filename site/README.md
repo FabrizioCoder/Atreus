@@ -21,9 +21,8 @@ with the Riot legal notice in every footer.
    if needed, the governing law.
 2. Replace the "Invite: coming soon" button in `index.html` with the invite link once the
    launch checklist is done.
-3. Publish it: `cmd/web` serves this folder ([docs/operations.md](../docs/operations.md#the-website))
-   and needs an HTTPS proxy in front. Any static host works too, such as GitHub Pages. Then set
-   `ATREUS_WEBSITE` to its URL, so `/about` links it, and use the same URL in the Riot and
+3. Publish it with `tools/publish_site.sh` ([docs/operations.md](../docs/operations.md#the-website)).
+   Then set `ATREUS_WEBSITE` to its URL, so `/about` links it, and use the same URL in the Riot and
    Discord registrations.
 
 The pages load nothing from other sites, so no one else learns who visits; `web/site_test.v` checks
