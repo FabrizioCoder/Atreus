@@ -119,3 +119,44 @@ fn test_command_texts_fit_discord_limits() {
 		}
 	}
 }
+
+// Commands have a name in each language, and a text must use its own: '/seguir', not '/track'.
+fn test_texts_name_commands_in_their_language() {
+	for lang in [Lang.en, .es] {
+		mut names := []string{}
+		for key in keys(lang) {
+			if key.starts_with('cmd.') && key.ends_with('.name') && key.count('.') == 2 {
+				names << (catalogs[lang].messages[key] or { panic(key) }).text
+			}
+		}
+		for key in keys(lang) {
+			m := catalogs[lang].messages[key] or { panic(key) }
+			mut texts := m.plural.values()
+			texts << m.text
+			for text in texts {
+				for used in commands_in(text) {
+					assert used in names, '${lang} ${key}: there is no /${used}'
+				}
+			}
+		}
+	}
+}
+
+// commands_in finds the '/name' words of a text; 'Solo/Duo' and 'CS/min' are not commands.
+fn commands_in(text string) []string {
+	mut out := []string{}
+	runes := text.runes()
+	for i, r in runes {
+		if r != `/` || (i > 0 && runes[i - 1] !in [` `, `\``, `(`, `\n`, `*`]) {
+			continue
+		}
+		mut end := i + 1
+		for end < runes.len && runes[end].str().to_upper() != runes[end].str() {
+			end++
+		}
+		if end > i + 1 {
+			out << runes[i + 1..end].string()
+		}
+	}
+	return out
+}

@@ -360,12 +360,14 @@ square.
 
 `/duo` suggests up to five members to play ranked with
 ([#78](https://github.com/FabrizioCoder/Atreus/issues/78)), best first, with the reasons for each.
-It reads only what tracking stored and asks Riot nothing.
+Suggestions come only from what tracking stored. Riot is asked one thing, the rank of whoever runs
+the command, and only when tracking does not keep it.
 
 - **Who appears:** members the server follows with `/track`, with a linked account, who turned
-  *Appear in /duo* on in `/privacy` (off by default, apart from head-to-head). Whoever runs the
-  command needs a linked account and, in Solo/Duo, a recorded rank: tracking records it minutes
-  after a server starts following the account. The answer says which of the two is missing.
+  *Appear in /duo* on in `/privacy` (off by default, apart from head-to-head).
+- **Who can ask:** anyone in the server with a linked account, followed or not; in Solo/Duo it needs
+  a rank. Games together and roles still come from tracked games, so for an account no server
+  follows the role is unknown, and the order depends on rank and recent activity.
 - **Who is left out:** pairs that Riot does not let queue together, accounts on another region and
   people without a game in 30 days. The subtitle counts them without names.
 - **Score, out of 100:**
@@ -409,7 +411,8 @@ cannot either.
   and deletes the ones below a raised `from`. It needs **Manage Roles**. It refuses when the
   server lacks room under Discord's limit of 250 roles, and says how much room is left.
 - **Who gets one:** a member's primary linked account decides their role. Members get it when
-  rank roles are set up (every member who owns an account the server tracks), after any of their
+  rank roles are set up (every member who owns an account the server tracks; Riot says the rank
+  that tracking has not recorded yet), after any of their
   tracked ranked games (the rank-up card then says the role was given), and when they run
   `/rankroles` themselves, which reads their rank from Riot.
 - **Changes are minimal:** Atreus reads the member's roles and adds or removes only what
