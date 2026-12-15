@@ -8,7 +8,7 @@ users the same summary.
 
 | Data | Where | Kept |
 |---|---|---|
-| Discord user ID, chosen language (`/language`), head-to-head consent (`/privacy`, off by default), Lane Check (`/lanecheck`, off by default) and the last game it was sent for | `users` | Until the user deletes it |
+| Discord user ID, chosen language (`/language`), head-to-head consent and being suggested by `/duo` (`/privacy`, both off by default), Lane Check (`/lanecheck`, off by default) and the last game it was sent for | `users` | Until the user deletes it |
 | Linked Riot accounts: PUUID, region, Riot ID, primary flag | `riot_accounts` | Until `/unlink` or deletion |
 | Open `/link` challenge | `link_challenges` | 20 minutes; the retention job removes expired ones |
 | Server language, default region, feed channel | `guild_settings` | While the server uses Atreus |
@@ -33,6 +33,10 @@ channel.
 
 Atreus never asks for passwords: `/link` proves ownership with a profile icon. It does not read
 messages or store Discord profile data.
+
+**Appearing in `/duo`** is a separate choice. It lets `/duo` suggest the person to other members of
+a server that follows their account, with their rank, main role, most played champion, when they
+last played and the record of both together. It is read each time, as head-to-head is.
 
 The website has no cookies, analytics or scripts. Vercel hosts it and handles the IP address and
 the request of each visit ([operations.md](operations.md#the-website)).

@@ -16,17 +16,37 @@ pub struct Privacy {
 	app &App
 }
 
-fn privacy_components(user u64, accounts int, h2h bool, tr i18n.Translator) []discord.Component {
+// PrivacyChoices are what the user agreed to.
+struct PrivacyChoices {
+	accounts int
+	h2h      bool
+	duo      bool
+}
+
+fn (a &App) privacy_choices(user u64) !PrivacyChoices {
+	mut accounts := a.accounts
+	return PrivacyChoices{
+		accounts: accounts.accounts(user)!.len
+		h2h:      accounts.head_to_head(user)!
+		duo:      accounts.duo_visible(user)!
+	}
+}
+
+fn privacy_components(user u64, c PrivacyChoices, tr i18n.Translator) []discord.Component {
 	return [
 		discord.text_display(tr.t('privacy.body', {
-			'accounts':  tr.int(accounts)
+			'accounts':  tr.int(c.accounts)
 			'snapshots': tr.int(store.retention_snapshots_days)
 			'matches':   tr.int(store.retention_matches_days)
 		})),
-		discord.text_display(tr.t(if h2h { 'privacy.h2h_on' } else { 'privacy.h2h_off' }, {})),
+		discord.text_display(tr.t(if c.h2h { 'privacy.h2h_on' } else { 'privacy.h2h_off' }, {})),
+		discord.text_display(tr.t(if c.duo { 'privacy.duo_on' } else { 'privacy.duo_off' }, {})),
 		discord.action_row(discord.button(
-			label:     tr.t(if h2h { 'privacy.h2h_stop' } else { 'privacy.h2h_allow' }, {})
-			custom_id: 'pv:${if h2h { 'h0' } else { 'h1' }}:${user}'
+			label:     tr.t(if c.h2h { 'privacy.h2h_stop' } else { 'privacy.h2h_allow' }, {})
+			custom_id: 'pv:${if c.h2h { 'h0' } else { 'h1' }}:${user}'
+		), discord.button(
+			label:     tr.t(if c.duo { 'privacy.duo_stop' } else { 'privacy.duo_allow' }, {})
+			custom_id: 'pv:${if c.duo { 'u0' } else { 'u1' }}:${user}'
 		), discord.button(
 			style:     .danger
 			label:     tr.t('privacy.delete', {})
@@ -39,10 +59,10 @@ fn (p Privacy) run(mut ctx veyfert.CommandContext) ! {
 	info := info_of(ctx)
 	tr := p.app.translator(info)
 	user := info.user_id.u64()
-	mut accounts := p.app.accounts
-	n := accounts.accounts(user)!.len
-	h2h := accounts.head_to_head(user)!
-	reply(mut ctx, components: privacy_components(user, n, h2h, tr), ephemeral: true)!
+	reply(mut ctx,
+		components: privacy_components(user, p.app.privacy_choices(user)!, tr)
+		ephemeral:  true
+	)!
 }
 
 // PrivacyButtons asks once more, then deletes.
@@ -80,13 +100,17 @@ pub fn (h PrivacyButtons) run(mut ctx veyfert.ComponentContext) ! {
 				]
 			)!
 		}
-		// Head-to-head in /compare (#39): h1 turns it on, h0 off; the panel redraws.
-		'h1', 'h0' {
+		// Head-to-head (#39) and /duo suggestions (#78): 1 turns it on, 0 off; the panel redraws.
+		'h1', 'h0', 'u1', 'u0' {
 			mut accounts := app.accounts
-			accounts.set_head_to_head(user, parts[1] == 'h1')!
-			n := accounts.accounts(user)!.len
+			on := parts[1].ends_with('1')
+			if parts[1].starts_with('h') {
+				accounts.set_head_to_head(user, on)!
+			} else {
+				accounts.set_duo_visible(user, on)!
+			}
 			update(mut ctx.InteractionContext,
-				components: privacy_components(user, n, parts[1] == 'h1', tr)
+				components: privacy_components(user, app.privacy_choices(user)!, tr)
 			)!
 		}
 		'k' {

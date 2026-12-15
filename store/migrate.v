@@ -65,6 +65,12 @@ pub const migrations = [
 		up:      $embed_file('migrations/0009_seed_seen.up.sql').to_string()
 		down:    $embed_file('migrations/0009_seed_seen.down.sql').to_string()
 	},
+	Migration{
+		version: 10
+		name:    'duo_visible'
+		up:      $embed_file('migrations/0010_duo_visible.up.sql').to_string()
+		down:    $embed_file('migrations/0010_duo_visible.down.sql').to_string()
+	},
 ]
 
 // Every process may run migrations at start. Each migration takes a transaction-scoped advisory

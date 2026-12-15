@@ -34,6 +34,7 @@ pub:
 	compare         veyfert.CommandText
 	track           veyfert.CommandText
 	leaderboard     veyfert.CommandText
+	duo             veyfert.CommandText
 	rankroles       veyfert.CommandText
 	graph           veyfert.CommandText
 	scout           veyfert.CommandText
@@ -267,6 +268,10 @@ fn texts_for(tr i18n.Translator) CommandTexts {
 		}, OptionSpec{
 			name:    'board'
 			choices: ['rank', 'winrate', 'games']
+		}])
+		duo:             command_text(tr, 'duo', [OptionSpec{
+			name:    'queue'
+			choices: ['solo', 'flex']
 		}])
 		track:           command_text(tr, 'track', [OptionSpec{
 			name: 'riot_id'

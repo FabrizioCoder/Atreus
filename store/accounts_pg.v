@@ -171,6 +171,16 @@ pub fn (mut p PgAccounts) head_to_head(discord_id u64) !bool {
 	return rows.len > 0 && col(rows[0], 0) in ['t', 'true']
 }
 
+pub fn (mut p PgAccounts) set_duo_visible(discord_id u64, on bool) ! {
+	p.db.exec('INSERT INTO users (discord_id, duo_visible) VALUES ($1, $2) ON CONFLICT (discord_id) DO UPDATE SET duo_visible = EXCLUDED.duo_visible',
+		discord_id.str(), on.str())!
+}
+
+pub fn (mut p PgAccounts) duo_visible(discord_id u64) !bool {
+	rows := p.db.query('SELECT duo_visible FROM users WHERE discord_id = $1', discord_id.str())!
+	return rows.len > 0 && col(rows[0], 0) in ['t', 'true']
+}
+
 pub fn (mut p PgAccounts) set_lane_check(discord_id u64, on bool) ! {
 	p.db.exec('INSERT INTO users (discord_id, lane_check) VALUES ($1, $2) ON CONFLICT (discord_id) DO UPDATE SET lane_check = EXCLUDED.lane_check',
 		discord_id.str(), on.str())!

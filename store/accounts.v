@@ -82,6 +82,10 @@ mut:
 	// /compare (#39); off until they turn it on.
 	set_head_to_head(discord_id u64, on bool) !
 	head_to_head(discord_id u64) !bool
+	// set_duo_visible records whether /duo may suggest the user to others in the servers that
+	// follow them (#78); off until they turn it on.
+	set_duo_visible(discord_id u64, on bool) !
+	duo_visible(discord_id u64) !bool
 	// set_lane_check records whether the user wants a DM when their game starts (#58); off
 	// until they turn it on.
 	set_lane_check(discord_id u64, on bool) !
@@ -105,6 +109,7 @@ mut:
 	challenges map[u64]Challenge
 	locales    map[u64]string
 	h2h        map[u64]bool
+	duo        map[u64]bool
 	lane       map[u64]bool
 	lane_games map[u64]i64
 	now        fn () time.Time = time.now
@@ -287,6 +292,22 @@ pub fn (mut m MemoryAccounts) head_to_head(discord_id u64) !bool {
 	return m.h2h[discord_id] or { false }
 }
 
+pub fn (mut m MemoryAccounts) set_duo_visible(discord_id u64, on bool) ! {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	m.duo[discord_id] = on
+}
+
+pub fn (mut m MemoryAccounts) duo_visible(discord_id u64) !bool {
+	m.mu.lock()
+	defer {
+		m.mu.unlock()
+	}
+	return m.duo[discord_id] or { false }
+}
+
 pub fn (mut m MemoryAccounts) set_lane_check(discord_id u64, on bool) ! {
 	m.mu.lock()
 	defer {
@@ -340,6 +361,7 @@ pub fn (mut m MemoryAccounts) forget(discord_id u64) !int {
 	m.challenges.delete(discord_id)
 	m.locales.delete(discord_id)
 	m.h2h.delete(discord_id)
+	m.duo.delete(discord_id)
 	m.lane.delete(discord_id)
 	m.lane_games.delete(discord_id)
 	return before - m.accts.len

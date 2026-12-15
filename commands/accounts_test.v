@@ -300,6 +300,24 @@ fn test_privacy_head_to_head_toggle() ! {
 	assert !accounts.head_to_head(7)!
 }
 
+// /privacy turns being suggested by /duo on and off (#78), apart from head-to-head.
+fn test_privacy_duo_toggle() ! {
+	app := at_app()
+	at_link(app, 7, 'p-main', 'la1', 'Main')
+	mut accounts := app.accounts
+	mut api := testing.new_transport()
+	mut bot := at_bot(app, api)
+	shown := at_ask(mut bot, testing.command_interaction('privacy', '[]'))
+	assert shown.contains('pv:u1:7') && shown.contains('Appear in /duo'), shown
+	at_ask(mut bot, testing.component_interaction('pv:u1:7', [], user_id: '8'))
+	assert !accounts.duo_visible(7)!
+	on := at_ask(mut bot, testing.component_interaction('pv:u1:7', []))
+	assert on.contains('pv:u0:7') && on.contains('pv:h1:7'), on
+	assert accounts.duo_visible(7)! && !accounts.head_to_head(7)!
+	at_ask(mut bot, testing.component_interaction('pv:u0:7', []))
+	assert !accounts.duo_visible(7)!
+}
+
 // Deleting removes every account, the language and the cached locale (#28).
 fn test_privacy_deletes_everything_after_confirming() ! {
 	app := at_app()
