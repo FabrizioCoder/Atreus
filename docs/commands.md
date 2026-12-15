@@ -39,7 +39,7 @@ Every command declares both, and `test_commands_declare_where_they_work` fails w
 | Command | `veyfert.Contexts` | `veyfert.Integrations` |
 |---|---|---|
 | Most commands | `guild, bot_dm, private_channel`: servers, the DM with Atreus, and DMs and groups with other people | `guild_install, user_install` |
-| `/settings`, `/track`, `/alerts`, `/leaderboard`, `/rankroles` | `guild` | `guild_install`: they need Atreus in the server |
+| `/settings`, `/track`, `/alerts`, `/leaderboard`, `/duo`, `/rankroles` | `guild` | `guild_install`: they need Atreus in the server |
 
 A user who adds Atreus to their account can run the first kind in any server, also where Atreus
 is not a member, and in DMs. So those commands answer only through the interaction: they never
@@ -355,6 +355,48 @@ square.
 - **Pages:** the first has the top three on the podium and places 4 to 8; the next ones have 11
   rows each.
 - The **server name** is read from Discord and cached in Redis for 6 hours.
+
+## Duo finder
+
+`/duo` suggests up to five members to play ranked with
+([#78](https://github.com/FabrizioCoder/Atreus/issues/78)), best first, with the reasons for each.
+It reads only what tracking stored and asks Riot nothing.
+
+- **Who appears:** members the server follows with `/track`, with a linked account, who turned
+  *Appear in /duo* on in `/privacy` (off by default, apart from head-to-head). Whoever runs the
+  command needs a linked account and, in Solo/Duo, a recorded rank.
+- **Who is left out:** pairs that Riot does not let queue together, accounts on another region and
+  people without a game in 30 days. The subtitle counts them without names.
+- **Score, out of 100:**
+  - 40 for their win rate together on Summoner's Rift in the last 365 days, pulled towards 50%
+    with few games. No games together is worth 20;
+  - 30 for their main roles in their last 30 games: bot and support 30, jungle with top, mid or
+    support 24, other pairs 15, the same role 0;
+  - 20 for the LP between them, down to 0 at two tiers;
+  - 10 for how recently they played.
+- **Several accounts:** the caller's primary account counts, or the first with a rank in the
+  queue. Of the other person's accounts, the closest one that can queue.
+
+The pairs allowed come from Riot's support page [Ranked Tiers, Divisions, and
+Queues](https://support.riotgames.com/en-us/league-of-legends/gameplay/ranked-tiers-divisions-and-queues)
+(2026-05-07), in `stats.can_queue`:
+
+| Solo/Duo | Can queue with |
+|---|---|
+| Iron, Bronze | Iron to Silver |
+| Silver | Iron to Gold |
+| Gold | Silver to Platinum |
+| Platinum | Gold to Emerald |
+| Emerald | Platinum to Diamond III |
+| Diamond IV to II | Emerald II to Diamond II |
+| Diamond I | Diamond III to Master under 200 LP |
+| Master | Diamond I, when under 200 LP, and Master within 400 LP; nobody in Korea |
+| Grandmaster, Challenger | Nobody |
+
+Some rows disagree (Diamond I lists Diamond II, which does not list it back), so a pair needs both
+rows. In **Flex** everyone up to Diamond can play together, and Master and above from Emerald.
+Riot also limits players whose hidden MMR is Master; nobody outside Riot can see it, so `/duo`
+cannot either.
 
 ## Rank roles
 

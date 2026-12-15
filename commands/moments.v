@@ -24,8 +24,27 @@ mut:
 	puuids []string
 }
 
+// Consent is what someone turns on in /privacy to appear next to others.
+enum Consent {
+	head_to_head // games against and with others: /compare, moments, the pair of the week
+	duo          // suggested to others by /duo (#78)
+}
+
+fn (a &App) consents(user u64, c Consent) !bool {
+	mut acc := a.accounts
+	return match c {
+		.head_to_head { acc.head_to_head(user)! }
+		.duo { acc.duo_visible(user)! }
+	}
+}
+
 // rivals are a server's members who may appear with others, in the order it follows them.
 fn (a &App) rivals(guild_id u64) ![]Member {
+	return a.agreed(guild_id, .head_to_head)!
+}
+
+// agreed are the members with a linked account that a server follows and who gave a consent.
+fn (a &App) agreed(guild_id u64, c Consent) ![]Member {
 	mut reg := a.tracking
 	mut acc := a.accounts
 	accounts := reg.guild_tracked(guild_id)!
@@ -38,7 +57,7 @@ fn (a &App) rivals(guild_id u64) ![]Member {
 			continue
 		}
 		if p.key !in at {
-			if acc.head_to_head(acc.owner(t.puuid)!)! {
+			if a.consents(acc.owner(t.puuid)!, c)! {
 				at[p.key] = out.len
 				out << Member{
 					key:  p.key

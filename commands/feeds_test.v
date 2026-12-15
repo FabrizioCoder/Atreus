@@ -1515,3 +1515,92 @@ fn test_recap_pair_of_the_week() ! {
 	day := recaps_due(time.parse('2026-12-02 23:30:00')!)[0]
 	assert s.app.recap_post(1, day, en)!.card.pair == none
 }
+
+fn duo_args(user u64, queue string) string {
+	return json2.encode(DuoArgs{
+		guild_id: 1
+		user_id:  user
+		queue:    queue
+	})
+}
+
+// /duo (#78): only members who agreed, whose rank can queue with the caller's, from stored data.
+fn test_duo() ! {
+	mut s := fd_setup()
+	defer {
+		s.close()
+	}
+	moment_server(mut s)!
+	mut acc := s.app.accounts
+	mut snaps := s.app.snapshots
+	mut ms := s.app.matches
+	en := i18n.new(i18n.english)
+	es := i18n.new(i18n.latam_spanish)
+	now := time.now()
+	ask := fn [s, en] (user u64, queue string) !string {
+		return s.app.duo_page(duo_args(user, queue), 0, false, en)!.summary
+	}
+	// Without an account, and without a known rank.
+	for user, key in {
+		u64(99): 'duo.no_account'
+		5:       'duo.no_rank'
+	} {
+		if _ := ask(user, riot.queue_solo) {
+			assert false, key
+		} else {
+			assert err.msg() == key
+		}
+	}
+	for r in ['ana GOLD II', 'smurf IRON I', 'beto GOLD IV', 'caro PLATINUM IV', 'dani DIAMOND I'] {
+		f := r.split(' ')
+		snaps.record(store.LpSnapshot{
+			puuid:    f[0]
+			queue:    riot.queue_solo
+			taken_at: now.add(-time.hour)
+			tier:     f[1]
+			division: f[2]
+			lp:       20
+			wins:     10
+			losses:   10
+		})!
+	}
+	for i in 0 .. 4 {
+		played(mut ms, 'D${i}', now.add(-(i + 2) * time.hour), i > 0, 'ana blue BOTTOM',
+			'caro blue UTILITY', 'beto red BOTTOM', 'dani red UTILITY')!
+	}
+	// Head-to-head is another consent: nobody agreed to this one yet.
+	none_yet := ask(5, riot.queue_solo)!
+	assert none_yet.contains('Nobody in this server has agreed') && none_yet.contains('/privacy'), none_yet
+	for user in [u64(5), 7, 8] {
+		acc.set_duo_visible(user, true)!
+	}
+	one := ask(5, riot.queue_solo)!
+	assert one == '**Duos for Ana** · Solo/Duo · 1. **Caro** (4 games together, 75%, Bot + Support, Platinum IV)', one
+	acc.set_duo_visible(6, true)!
+	two := s.app.duo_page(duo_args(5, riot.queue_solo), 0, false, es)!
+	assert two.summary.contains('ADC + Soporte, Platino IV) · 2. **Beto** (Mismo rol, Oro IV)'), two.summary
+	assert !two.summary.contains('Dani'), 'Diamond cannot queue with Gold'
+	// In Flex anyone below Master can, also without a rank there.
+	flex := ask(5, riot.queue_flex)!
+	assert flex.contains('Dani') && flex.contains('Unranked'), flex
+	// Dani's only partner would be out of rank.
+	dani := ask(8, riot.queue_solo)!
+	assert dani.contains('Nobody available can queue with you'), dani
+	// An account on another region cannot queue with them.
+	mut t := s.app.tracking
+	acc.link(store.LinkedAccount{ discord_id: 9, puuid: 'far', platform: 'euw1', game_name: 'Far', tag_line: 'EUW' })!
+	acc.set_duo_visible(9, true)!
+	t.track(store.Subscription{ guild_id: 1, channel_id: 10, puuid: 'far', created_by: 1 }, store.TrackedAccount{
+		puuid:     'far'
+		platform:  'euw1'
+		game_name: 'Far'
+		tag_line:  'EUW'
+	})!
+	assert !ask(5, riot.queue_flex)!.contains('Far')
+	// Another server does not follow them.
+	assert s.app.duo_page(json2.encode(DuoArgs{ guild_id: 2, user_id: 5, queue: riot.queue_solo }),
+		0, false, en)!.summary.contains('Nobody in this server')
+	// Turning it off takes the person out at once.
+	acc.set_duo_visible(7, false)!
+	assert !ask(5, riot.queue_solo)!.contains('Caro')
+}

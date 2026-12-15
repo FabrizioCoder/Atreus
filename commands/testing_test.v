@@ -73,7 +73,7 @@ fn test_uploaded_commands_match_the_catalog() ! {
 
 // The commands that need the bot in the server: they post in its channels, manage its roles or
 // store its settings.
-const server_only = ['settings', 'track', 'alerts', 'leaderboard', 'rankroles']
+const server_only = ['settings', 'track', 'alerts', 'leaderboard', 'duo', 'rankroles']
 
 // Every command says where it works (#74): without Contexts, Discord does not offer it in DMs
 // with other people. A server-only command is not offered by a user install either, which runs

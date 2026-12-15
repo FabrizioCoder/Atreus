@@ -1280,5 +1280,47 @@
 	"lanecheck.tip_even": "Even matchup: {champion} wins {pct} of {games} games against {opponent}.",
 	"lanecheck.tip_none": "Not enough games of {champion} against {opponent} yet.",
 	"lanecheck.tip_unknown": "The lane opponent could not be told from the picks.",
-	"lanecheck.trace": "Only because you turned on Lane Check · data from before the game"
+	"lanecheck.trace": "Only because you turned on Lane Check · data from before the game",
+	"cmd.duo.name": "duo",
+	"cmd.duo.description": "Who in this server to duo with",
+	"cmd.duo.opt.queue.name": "queue",
+	"cmd.duo.opt.queue.description": "Which queue; Solo/Duo when left out",
+	"cmd.duo.opt.queue.choice.solo": "Solo/Duo",
+	"cmd.duo.opt.queue.choice.flex": "Flex",
+	"duo.title": "Duos for {name}",
+	"duo.alt": "Suggested duos for {name}, {queue}",
+	"duo.apart": {
+		"one": "{count} out of your rank or region",
+		"other": "{count} out of your rank or region"
+	},
+	"duo.away": {
+		"one": "{count} away for {days} days",
+		"other": "{count} away for {days} days"
+	},
+	"duo.head.together": "Together",
+	"duo.head.roles": "Roles",
+	"duo.head.rank": "Apart",
+	"duo.head.last": "Played",
+	"duo.first": "no games yet",
+	"duo.same_role": "Same role",
+	"duo.same_rank": "Same rank",
+	"duo.gap": {
+		"one": "{count} division",
+		"other": "{count} divisions"
+	},
+	"duo.gap_lp": "{n} LP",
+	"duo.together": {
+		"one": "{count} game together, {rate}",
+		"other": "{count} games together, {rate}"
+	},
+	"duo.nobody": "Nobody in this server has agreed to appear here yet.",
+	"duo.none_fit": "Nobody available can queue with you right now.",
+	"duo.hint": "Turn it on in /privacy; the server must also follow the account with /track.",
+	"duo.trace": "Games and ranks that tracking stored · /privacy to appear",
+	"duo.no_account": "Link your account with /link first, so I know your rank and role.",
+	"duo.no_rank": "I don't know the Solo/Duo rank of **{name}** yet. It is recorded after a ranked game, when a server follows the account with /track.",
+	"privacy.duo_off": "**Duos:** off. /duo does not suggest you to anyone.",
+	"privacy.duo_on": "**Duos:** on. In servers that follow your account, /duo may suggest you to other members, with your rank, role, when you last played and how you did together.",
+	"privacy.duo_allow": "Appear in /duo",
+	"privacy.duo_stop": "Leave /duo"
 }

@@ -3,7 +3,7 @@
 M8 ([milestone](https://github.com/FabrizioCoder/Atreus/milestone/9)) collects ideas that are not
 planned yet. For each one, this page records what would change in the code, the data it needs,
 the Riot policy outcome ([riot-policy.md](riot-policy.md)) and the open questions. Each note is
-small enough to turn into a plan when the idea is picked up. Only #74 and #77 are built.
+small enough to turn into a plan when the idea is picked up. Only #74, #77 and #78 are built.
 
 ## #69 HTTP interactions as a fallback
 
@@ -86,7 +86,7 @@ without stakes need their own review.
 
 ## #74 User installs and DMs
 
-**Built.** Every command but the five that need Atreus in the server works in DMs and for users
+**Built.** Every command but the six that need Atreus in the server works in DMs and for users
 who add Atreus to their account. [commands.md](commands.md#where-a-command-works) has the rules.
 
 ## #75 `/challenges` leaderboards
@@ -124,28 +124,7 @@ on `match_participants (puuid)`.
 
 ## #78 `/duo` partner finder
 
-**Data.** Stored only:
-
-- games together and their win rate, from `match_participants` of tracked accounts;
-- main roles, from the last 30 stored games;
-- rank, from the latest `lp_snapshots`;
-- activity, from the last game date.
-
-**Opt-in.** A new `users.duo_visible` setting, off by default, in `/privacy`. Only members who
-turned it on are suggested, and only to their own server.
-
-**Ranking.** Pairs that cannot queue together are filtered out first (Solo/Duo rank
-restrictions, applied to the requested queue). Then the score adds:
-
-- games and win rate together, weighted by sample size, like `stats.score`;
-- role complement, for example ADC with support or mid with jungle;
-- rank closeness;
-- recent activity.
-
-Each suggestion shows its reasons, for example "12 games together, 67% · you ADC, they support
-· both Emerald".
-
-**Policy.** Allowed: "Looking For Game (LFG) tools".
+**Built.** [commands.md](commands.md#duo-finder) has the rules and the score.
 
 ## #79 Voice channel match threads
 

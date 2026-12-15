@@ -36,11 +36,14 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_up(mut p)! == 0, 'nothing pending'
 	tables := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(tables[0], 0).int() == 21
-	// Down one step removes the last migration only (when a seed was seen, a column), then the
-	// Lane Check columns, then the statistics tables, then the live game
+	// Down one step removes the last migration only (the /duo consent, a column), then when a
+	// seed was seen, then the Lane Check columns, then the statistics tables, then the live game
 	// columns, then rank roles,
 	// then the tracking columns, then head-to-head (a column), then the feed tables, then the
 	// rest.
+	assert migrate_down(mut p, 1)! == 1
+	duo := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'duo_visible'")!
+	assert col(duo[0], 0) == '0'
 	assert migrate_down(mut p, 1)! == 1
 	seen := p.query("SELECT count(*) FROM information_schema.columns WHERE table_name = 'stat_seeds' AND column_name = 'seen_at'")!
 	assert col(seen[0], 0) == '0'
@@ -65,7 +68,7 @@ fn test_migrations_apply_and_roll_back() ! {
 	assert migrate_down(mut p, 1)! == 1
 	left := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(left[0], 0).int() == 10
-	assert migrate_down(mut p, migrations.len)! == migrations.len - 8
+	assert migrate_down(mut p, migrations.len)! == migrations.len - 9
 	gone := p.query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'schema_migrations'")!
 	assert col(gone[0], 0) == '0'
 	assert migrate_up(mut p)! == migrations.len
@@ -170,6 +173,11 @@ fn accounts_contract(mut a Accounts) ! {
 	a.set_head_to_head(7, true)!
 	a.set_head_to_head(7, false)!
 	assert !a.head_to_head(7)!
+	// Being suggested by /duo is its own choice.
+	assert !a.duo_visible(1)! && !a.duo_visible(42)!
+	a.set_duo_visible(1, true)!
+	a.set_duo_visible(7, true)!
+	assert a.duo_visible(1)! && a.head_to_head(1)! && a.duo_visible(7)! && !a.head_to_head(7)!
 	// Lane Check: off until turned on; only users with an account are polled; a game is sent once.
 	assert !a.lane_check(1)!
 	a.set_lane_check(1, true)!
@@ -195,7 +203,7 @@ fn accounts_contract(mut a Accounts) ! {
 	_, after := a.challenge(1)!
 	assert !after
 	assert a.locale(1)! == ''
-	assert !a.head_to_head(1)!, 'forgetting clears the consent'
+	assert !a.head_to_head(1)! && !a.duo_visible(1)!, 'forgetting clears the consents'
 	// The freed PUUID can be linked by someone else.
 	a.link(acct(2, 'p1'))!
 }

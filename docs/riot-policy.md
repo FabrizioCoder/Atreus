@@ -58,7 +58,7 @@ still goes through the audit of the product's page.
 | `/challenges` leaderboards ([#75](https://github.com/FabrizioCoder/Atreus/issues/75)) | Allowed | Official challenge data |
 | TFT ([#76](https://github.com/FabrizioCoder/Atreus/issues/76)) | Needs its own review | TFT has its own game policy, which was not part of this review |
 | Rivalries and moments ([#77](https://github.com/FabrizioCoder/Atreus/issues/77)) | Allowed | Finished games, only for members who allowed head-to-head |
-| `/duo` partner finder ([#78](https://github.com/FabrizioCoder/Atreus/issues/78)) | Allowed | "Looking For Game (LFG) tools" |
+| `/duo` partner finder ([#78](https://github.com/FabrizioCoder/Atreus/issues/78)) | Allowed | "Looking For Game (LFG) tools"; only members who agreed to be suggested |
 | Voice channel match threads ([#79](https://github.com/FabrizioCoder/Atreus/issues/79)) | Review with Lane Check | It is about a game in progress. Showing only who is playing together is likely fine, but anything about the opponents follows Lane Check's decision |
 | Monetization (none today) | Not planned | If it comes: register first, keep a free tier, and never charge for betting or for features that give an edge |
 

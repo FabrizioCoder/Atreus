@@ -1280,5 +1280,47 @@
 	"lanecheck.tip_even": "Matchup parejo: {champion} gana el {pct} de {games} partidas contra {opponent}.",
 	"lanecheck.tip_none": "Todavía no hay partidas suficientes de {champion} contra {opponent}.",
 	"lanecheck.tip_unknown": "No se pudo saber el rival de línea por los picks.",
-	"lanecheck.trace": "Solo porque activaste Lane Check · datos previos a la partida"
+	"lanecheck.trace": "Solo porque activaste Lane Check · datos previos a la partida",
+	"cmd.duo.name": "dúo",
+	"cmd.duo.description": "Con quién de este servidor hacer dúo",
+	"cmd.duo.opt.queue.name": "cola",
+	"cmd.duo.opt.queue.description": "Qué cola; si la omites, Solo/Dúo",
+	"cmd.duo.opt.queue.choice.solo": "Solo/Dúo",
+	"cmd.duo.opt.queue.choice.flex": "Flexible",
+	"duo.title": "Dúos para {name}",
+	"duo.alt": "Dúos sugeridos para {name}, {queue}",
+	"duo.apart": {
+		"one": "{count} fuera de tu rango o región",
+		"other": "{count} fuera de tu rango o región"
+	},
+	"duo.away": {
+		"one": "{count} sin jugar en {days} días",
+		"other": "{count} sin jugar en {days} días"
+	},
+	"duo.head.together": "Juntos",
+	"duo.head.roles": "Roles",
+	"duo.head.rank": "Distancia",
+	"duo.head.last": "Jugó",
+	"duo.first": "sin partidas",
+	"duo.same_role": "Mismo rol",
+	"duo.same_rank": "Igual rango",
+	"duo.gap": {
+		"one": "{count} división",
+		"other": "{count} divisiones"
+	},
+	"duo.gap_lp": "{n} LP",
+	"duo.together": {
+		"one": "{count} partida juntos, {rate}",
+		"other": "{count} partidas juntos, {rate}"
+	},
+	"duo.nobody": "Nadie de este servidor aceptó todavía aparecer aquí.",
+	"duo.none_fit": "Nadie disponible puede hacer cola contigo ahora mismo.",
+	"duo.hint": "Se activa en /privacidad, y el servidor debe seguir la cuenta con /seguir.",
+	"duo.trace": "Partidas y rangos que guardó el seguimiento · /privacidad para aparecer",
+	"duo.no_account": "Primero vincula tu cuenta con /vincular, para saber tu rango y tu rol.",
+	"duo.no_rank": "Todavía no conozco el rango de **{name}** en Solo/Dúo. Se guarda después de una clasificatoria, si algún servidor sigue la cuenta con /seguir.",
+	"privacy.duo_off": "**Dúos:** desactivado. /dúo no te sugiere a nadie.",
+	"privacy.duo_on": "**Dúos:** activado. En los servidores que siguen tu cuenta, /dúo puede sugerirte a otros miembros con tu rango, tu rol, cuándo jugaste y cómo les fue juntos.",
+	"privacy.duo_allow": "Aparecer en /dúo",
+	"privacy.duo_stop": "Salir de /dúo"
 }

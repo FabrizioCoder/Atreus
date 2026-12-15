@@ -597,6 +597,49 @@ fn test_moment_card() ! {
 	save('moment-full.png', full.render(r)!)
 }
 
+fn test_duo_card() ! {
+	r := renderer()
+	row := DuoRow{
+		name:     'Farol Verde'
+		sub:      'Soporte · Esmeralda II'
+		together: DuoReason{'8V · 4D', '67%', true}
+		roles:    DuoReason{'ADC + Soporte', '', true}
+		rank:     DuoReason{'2 divisiones', '', true}
+		last:     '3 h'
+	}
+	c := DuoCard{
+		command: '/dúo'
+		meta:    'Solo/Dúo'
+		title:   'Dúos para Pólvora'
+		sub:     'Esmeralda IV · ADC'
+		heads:   DuoHeads{'Juntos', 'Roles', 'Distancia', 'Jugó'}
+		rows:    []DuoRow{len: 6, init: row}
+		trace:   'Partidas y rangos que guardó el seguimiento'
+	}
+	svg := c.svg(r)
+	text := svg.str()
+	assert text.count('Farol Verde') == duo_rows, 'a sixth row is not drawn'
+	assert text.contains('ADC + Soporte') && text.contains('8V · 4D')
+	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	img := c.render(r)!
+	assert img.width == 1200 && img.height == duo_height(duo_rows)
+	save('duo.png', img)
+	long := DuoCard{
+		...c
+		rows: [DuoRow{ ...row, name: 'WWWWWWWWWWWWWWWW', sub: 'Soporte · Gran Maestro con rango largo' }]
+	}
+	assert !long.svg(r).str().contains('WWWWWWWWWWWWWWWW')
+	nobody := DuoCard{
+		...c
+		rows:  []
+		empty: 'Nadie de este servidor aceptó todavía aparecer aquí.'
+		hint:  'Se activa en /privacidad.'
+	}
+	empty := nobody.render(r)!
+	assert empty.height == duo_height(0)
+	save('duo-empty.png', empty)
+}
+
 fn graph_card() LpGraphCard {
 	from := i64(1_756_684_800) // 1 Sep 2025
 	day := i64(86400)
