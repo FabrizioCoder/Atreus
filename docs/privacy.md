@@ -34,6 +34,9 @@ channel.
 Atreus never asks for passwords: `/link` proves ownership with a profile icon. It does not read
 messages or store Discord profile data.
 
+The website has no cookies, analytics or scripts. Vercel hosts it and handles the IP address and
+the request of each visit ([operations.md](operations.md#the-website)).
+
 ## Deleting a user's data
 
 `/privacy` → **Delete my data** → confirm. `App.forget_user` then, in one transaction:

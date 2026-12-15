@@ -69,6 +69,18 @@ fn test_pages_fit_the_policy() ! {
 	}
 }
 
+// Vercel serves the same site with the headers of deploy/vercel.json, so both must agree.
+fn test_vercel_sends_the_same_headers() ! {
+	config := os.read_file(os.join_path(os.dir(site_dir), 'deploy', 'vercel.json'))!
+	assert config.contains('"${content_policy}"')
+	answer := get('/', '')!
+	for name in ['X-Content-Type-Options', 'Referrer-Policy'] {
+		value := answer.find_between('${name}: ', '\r\n')
+		assert value != '' && config.contains('"key": "${name}", "value": "${value}"'), name
+	}
+	assert config.contains('max-age=${cache_seconds}"')
+}
+
 fn test_what_is_not_served() ! {
 	for path in ['/nope', '/README.md', '/readme.MD', '/../toolchain.env', '/%2e%2e/toolchain.env',
 		'/..%2ftoolchain.env', '/.git/config', '/img'] {

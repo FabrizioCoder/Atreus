@@ -67,7 +67,21 @@ before this finishes.
 
 ## The website
 
-`web` serves [`site/`](../site/README.md) with [viltrum](https://github.com/Tuntii/viltrum), the web
+The public copy is on Vercel's free plan, at https://atreus-bot.vercel.app. It is the same files with
+the same headers ([`deploy/vercel.json`](../deploy/vercel.json)):
+
+```sh
+tools/publish_site.sh          # a build without the public address, to check it first
+tools/publish_site.sh --live   # publishes; only for a commit that is on main
+```
+
+- It needs `VERCEL_TOKEN`, from the environment or `.env`. Nothing publishes by itself: the token is
+  not in GitHub, where anyone who can push could use it.
+- The free plan is for personal or non-commercial use. Ads, payments or donations need another look
+  at [Vercel's terms](https://vercel.com/legal/terms).
+- Pages made from the bot's data (#71) cannot go there: the database is only reachable on the host.
+
+`web` is the other way to serve it, on the host itself. It serves [`site/`](../site/README.md) with [viltrum](https://github.com/Tuntii/viltrum), the web
 framework in V's standard library. It runs apart from the bot because a panic in V ends the
 process: a fault in the website cannot stop the bot.
 
