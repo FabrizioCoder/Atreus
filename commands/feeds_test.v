@@ -1551,6 +1551,13 @@ fn test_duo() ! {
 			assert err.msg() == key
 		}
 	}
+	// Linked, but no server follows the account.
+	acc.link(store.LinkedAccount{ discord_id: 10, puuid: 'solo', platform: 'kr', game_name: 'Solo', tag_line: 'KR1' })!
+	if _ := ask(10, riot.queue_solo) {
+		assert false
+	} else {
+		assert err.msg() == 'duo.not_tracked'
+	}
 	for r in ['ana GOLD II', 'smurf IRON I', 'beto GOLD IV', 'caro PLATINUM IV', 'dani DIAMOND I'] {
 		f := r.split(' ')
 		snaps.record(store.LpSnapshot{

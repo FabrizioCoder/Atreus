@@ -74,6 +74,13 @@ fn (a &App) duo_account(accounts []store.LinkedAccount, queue string, now time.T
 	return accounts[0], stats.DuoRank{}
 }
 
+// duo_tracked says whether any server follows one of these accounts: ranks are recorded from
+// then on.
+fn (a &App) duo_tracked(accounts []store.LinkedAccount) !bool {
+	mut reg := a.tracking
+	return reg.tracked_among(accounts.map(it.puuid))!.len > 0
+}
+
 struct DuoFound {
 	name  string // who asks
 	rank  stats.DuoRank
@@ -95,7 +102,7 @@ fn (a &App) duo_find(args DuoArgs, now time.Time) !DuoFound {
 	flex := args.queue == riot.queue_flex
 	if rank.tier == '' && !flex {
 		return UserError{
-			key:  'duo.no_rank'
+			key:  if a.duo_tracked(linked)! { 'duo.no_rank' } else { 'duo.not_tracked' }
 			args: {
 				'name': input.escape_markdown(mine.game_name)
 			}

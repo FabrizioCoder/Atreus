@@ -364,7 +364,8 @@ It reads only what tracking stored and asks Riot nothing.
 
 - **Who appears:** members the server follows with `/track`, with a linked account, who turned
   *Appear in /duo* on in `/privacy` (off by default, apart from head-to-head). Whoever runs the
-  command needs a linked account and, in Solo/Duo, a recorded rank.
+  command needs a linked account and, in Solo/Duo, a recorded rank: tracking records it minutes
+  after a server starts following the account. The answer says which of the two is missing.
 - **Who is left out:** pairs that Riot does not let queue together, accounts on another region and
   people without a game in 30 days. The subtitle counts them without names.
 - **Score, out of 100:**
