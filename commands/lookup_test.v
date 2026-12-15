@@ -908,6 +908,66 @@ fn test_compare_needs_another_player() ! {
 	assert first.contains('"flags":64'), first
 }
 
+// One player alone, in any option, is compared with the caller; two, with each other.
+fn test_compare_picks() ! {
+	ana := ?discord.User(discord.User{ username: 'ana' })
+	beto := ?discord.User(discord.User{ username: 'beto' })
+	no_user := ?discord.User(none)
+	no_id := ?string(none)
+	id := ?string('Caro#KR1')
+	assert compare_side(no_id, ana, no_id, no_user) == 'me ana'
+	assert compare_side(id, no_user, no_id, no_user) == 'me Caro#KR1'
+	assert compare_side(no_id, no_user, id, no_user) == 'me Caro#KR1'
+	assert compare_side(no_id, no_user, no_id, beto) == 'me beto'
+	assert compare_side(no_id, ana, no_id, beto) == 'ana beto'
+	assert compare_side(no_id, ana, id, no_user) == 'ana Caro#KR1'
+	assert compare_side(id, ana, no_id, no_user) == 'Caro#KR1 ana'
+	assert compare_side(no_id, no_user, id, beto) == 'Caro#KR1 beto'
+	assert compare_side(no_id, no_user, no_id, no_user) == 'nobody'
+}
+
+fn compare_side(riot_id ?string, user ?discord.User, other ?string, other_user ?discord.User) string {
+	x, y := compare_picks(riot_id, user, other, other_user) or { return 'nobody' }
+	name := fn (p ComparePick) string {
+		if u := p.user {
+			return u.username
+		}
+		return p.riot_id or { 'me' }
+	}
+	return '${name(x)} ${name(y)}'
+}
+
+// '/compare user:@someone' draws the card of the caller and that person.
+fn test_compare_with_a_user() ! {
+	mut s := lk_setup()
+	defer {
+		s.close()
+	}
+	mut accounts := s.app.accounts
+	for user, puuid in {
+		u64(7): s.puuid
+		9:      'fake-puuid-009-' + 'x'.repeat(60)
+	} {
+		accounts.link(store.LinkedAccount{
+			discord_id: user
+			puuid:      puuid
+			platform:   'kr'
+			game_name:  'P${user}'
+			tag_line:   'FAKE'
+		})!
+	}
+	options := '"options":[{"name":"user","type":6,"value":"9"}]'
+	payload := testing.command_interaction('compare', '[{"name":"user","type":6,"value":"9"}]',
+		user_id: '7'
+	).replace(options, options +
+		',"resolved":{"users":{"9":{"id":"9","username":"nine","discriminator":"0"}}}')
+	first := s.bot.handle_http(payload, 2 * time.second).body
+	assert first.contains('"type":5'), first
+	card := s.api.wait(1, 15 * time.second) or { return error('no card') }.body
+	assert card.contains('attachment://card.png'), card
+	assert card.contains('**P7') && card.contains(' vs **P9'), card
+}
+
 // Both pages render from the two players' ranked games. The fixtures' Player 1 and Player 9
 // were in two games: together once (a win), against each other once (Player 9 won).
 fn test_compare_pages_and_head_to_head_consent() ! {

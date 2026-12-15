@@ -27,8 +27,8 @@ pub struct CompareCommand {
 mut:
 	other      ?string       @[veyfert.Desc: 'The Riot ID to compare with, like Name#TAG'; veyfert.MaxLength: 64]
 	other_user ?discord.User @[veyfert.Desc: 'Someone with a linked account to compare with']
-	riot_id    ?string       @[veyfert.Desc: 'The first player; your linked account when left out'; veyfert.MaxLength: 64]
-	user       ?discord.User @[veyfert.Desc: 'The first player, by their linked account']
+	riot_id    ?string       @[veyfert.Desc: 'A Riot ID to compare with you, or with the other player'; veyfert.MaxLength: 64]
+	user       ?discord.User @[veyfert.Desc: 'Someone with a linked account to compare with you, or with the other player']
 	region     ?Region       @[veyfert.Desc: 'The server of the Riot IDs typed; the server default when left out']
 	cd         Cooldown
 }
@@ -44,13 +44,13 @@ struct CompareArgs {
 fn (c CompareCommand) run(mut ctx veyfert.CommandContext) ! {
 	app := c.app
 	info := info_of(ctx)
-	if c.other == none && c.other_user == none {
+	x, y := compare_picks(c.riot_id, c.user, c.other, c.other_user) or {
 		return UserError{
 			key: 'compare.need_other'
 		}
 	}
-	ta := app.profile_target(c.riot_id, c.region, c.user, info)!
-	tb := app.profile_target(c.other, c.region, c.other_user, info)!
+	ta := app.profile_target(x.riot_id, c.region, x.user, info)!
+	tb := app.profile_target(y.riot_id, c.region, y.user, info)!
 	caller := info.user_id
 	app.deferred(mut ctx, 'compare', false, fn [app, ta, tb, caller] (tr i18n.Translator) !veyfert.MessageOptions {
 		a := app.resolve_target(ta)!
@@ -64,6 +64,27 @@ fn (c CompareCommand) run(mut ctx veyfert.CommandContext) ! {
 		return app.page_message('compare', args, caller, 0, app.compare_page(args, 0, false,
 			tr)!, tr)!
 	})!
+}
+
+// ComparePick is how one side was given; neither field is the caller's linked account.
+struct ComparePick {
+	riot_id ?string
+	user    ?discord.User
+}
+
+// compare_picks are the two sides. One player alone, in any option, is compared with the caller;
+// two are compared with each other. It is none when nobody was given.
+fn compare_picks(riot_id ?string, user ?discord.User, other ?string, other_user ?discord.User) ?(ComparePick, ComparePick) {
+	given := [ComparePick{ riot_id: riot_id }, ComparePick{ user: user },
+		ComparePick{ riot_id: other }, ComparePick{ user: other_user }].filter(it.riot_id != none
+		|| it.user != none)
+	if given.len == 0 {
+		return none
+	}
+	if given.len == 1 {
+		return ComparePick{}, given[0]
+	}
+	return given[0], given.last()
 }
 
 // ComparePlayer is one side: their recent ranked games and their rank.
