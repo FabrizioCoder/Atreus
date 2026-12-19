@@ -89,3 +89,12 @@ What Atreus needs in a server, beyond answering commands:
 |---|---|
 | View Channel, Send Messages, Attach Files | Posting the cards of `/alerts`, `/track` and the weekly leaderboard in their channels |
 | Manage Roles | Only for rank roles (`/rankroles`): creating one role per tier and giving members theirs. Atreus's own role must sit above the rank roles, which it creates at the bottom |
+
+The public invite is https://discord.com/oauth2/authorize?client_id=1580246138764792052. It names no
+permissions: Discord takes them from the application's default install settings, which must ask for
+exactly the ones above.
+
+| Installed on | Scopes | Permissions |
+|---|---|---|
+| A server | `bot`, `applications.commands` | `268471296` |
+| A personal account | `applications.commands` | none |

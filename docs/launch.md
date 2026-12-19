@@ -44,19 +44,19 @@ each key to one product, so that product has to describe Atreus.
 
 ## Before the public invite
 
-- [ ] Riot confirmed the registration under the name Atreus (steps above), and the key still works.
+- [x] Riot confirmed the registration under the name Atreus (steps above), and the key still works.
 - [ ] The policy review is done and the owner agrees with it ([riot-policy.md](riot-policy.md), #66).
-- [ ] The site is live with landing page, commands, privacy policy, terms and the legal
+- [x] The site is live with landing page, commands, privacy policy, terms and the legal
       boilerplate (#67). `ATREUS_WEBSITE` points to it, so `/about` links it.
 - [ ] Discord application: name, icon, description, and the privacy policy and terms URLs in
       the Developer Portal. The Message Content intent stays off ([configuration.md](configuration.md#intents)).
-- [ ] The invite asks only for the permissions in [configuration.md](configuration.md#permissions).
-- [ ] Production runs the release being launched: `/readyz` is 200 on both processes, and the
+- [x] The invite asks only for the permissions in [configuration.md](configuration.md#permissions).
+- [x] Production runs the release being launched: `/readyz` is 200 on both processes, and the
       dashboard shows shards ready ([operations.md](operations.md)).
-- [ ] Backups run every day and a restore drill has passed on production ([operations.md](operations.md#restore-drill)).
-- [ ] The SLOs are met in the nightly run ([performance.md](performance.md)).
-- [ ] The abuse controls are set: `GUILD_COMMANDS_PER_MINUTE`, and `COOLDOWN_SCALE` if needed ([security.md](security.md#threat-model)).
-- [ ] `LANE_CHECK` is off unless Riot approved it. `STATS_CRAWL` is on only if the disk budget fits ([stats.md](stats.md)).
+- [x] Backups run every day and a restore drill has passed on production ([operations.md](operations.md#restore-drill)).
+- [x] The SLOs are met in the nightly run ([performance.md](performance.md)).
+- [x] The abuse controls are set: `GUILD_COMMANDS_PER_MINUTE`, and `COOLDOWN_SCALE` if needed ([security.md](security.md#threat-model)).
+- [x] `LANE_CHECK` is off unless Riot approved it. `STATS_CRAWL` is on only if the disk budget fits ([stats.md](stats.md)).
 - [ ] [SECURITY.md](../SECURITY.md) has a reachable contact for vulnerability reports.
 
 ## After launch
