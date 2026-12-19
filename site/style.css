@@ -64,7 +64,7 @@ h3 { font-weight: 700; font-size: 20px; margin: 0 0 8px; }
 	display: inline-block; font: 700 15px var(--sans); padding: 12px 22px; border-radius: 999px;
 	background: var(--violet); color: #fff; text-decoration: none; border: 1px solid var(--violet);
 }
-.btn[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+.btn:hover { background: #6A4BF0; border-color: #6A4BF0; }
 .btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
 .btn.ghost:hover { border-color: var(--violet); }
 

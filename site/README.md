@@ -19,8 +19,9 @@ with the Riot legal notice in every footer.
 1. Have the privacy policy and the terms read by whoever answers for the product. They are a
    starting point written from what the code does, not legal advice. Add a contact email and,
    if needed, the governing law.
-2. Replace the "Invite: coming soon" button in `index.html` with the invite link once the
-   launch checklist is done.
+2. The "Add to Discord" button in `index.html` is the public invite: publish it only once the
+   launch checklist is done. What it asks for is set in Discord
+   ([docs/configuration.md](../docs/configuration.md#permissions)).
 3. Publish it with `tools/publish_site.sh` ([docs/operations.md](../docs/operations.md#the-website)).
    Then set `ATREUS_WEBSITE` to its URL, so `/about` links it, and use the same URL in the Riot and
    Discord registrations.
