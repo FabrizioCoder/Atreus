@@ -522,6 +522,7 @@ fn test_recap_card() ! {
 	svg := c.svg(r)
 	text := svg.str()
 	assert text.contains('+142') && text.contains('-64') && text.contains('7 D seguidas')
+	assert text.contains('<rect x="${width - margin - recap_tile_w:.0f}" y="166"'), 'the last tile ends at the margin'
 	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
 	img := c.render(r)!
 	assert img.width == 1200 && img.height == 800
@@ -638,6 +639,13 @@ fn test_duo_card() ! {
 	assert text.count('Farol Verde') == duo_rows, 'a sixth row is not drawn'
 	assert text.contains('ADC + Soporte') && text.contains('8V · 4D')
 	assert svg.smallest_mono >= min_mono && svg.smallest_sans >= min_text
+	// The emblem stays between the name and the next column.
+	crest := DuoCard{
+		...c
+		rows: [DuoRow{ ...row, emblem: 'crest.png' }]
+	}.svg(r).str().all_before('href="crest.png"').all_after_last('<image ')
+	left := crest.find_between('x="', '"').f64()
+	assert left > 400 && left + crest.find_between('width="', '"').f64() < duo_together_x
 	img := c.render(r)!
 	assert img.width == 1200 && img.height == duo_height(duo_rows)
 	save('duo.png', img)

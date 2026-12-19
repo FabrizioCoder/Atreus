@@ -55,6 +55,7 @@ pub:
 pub const recap_week_rows = 6
 pub const recap_day_rows = 4
 
+const recap_tile_w = 264.0 // four of them and their gaps reach both margins
 const race_center = 393.0 // the first row's middle
 const race_pitch = 51.0
 const race_axis = 608.0
@@ -94,7 +95,7 @@ pub fn (c RecapCard) svg(r &Renderer) Svg {
 	}
 	s.text(margin, 136, r.fonts.fit(c.title, title, width - 2 * margin), title)
 	for i, t in c.tiles {
-		recap_tile(mut s, r, margin + i * 272.5, t)
+		recap_tile(mut s, r, margin + i * (recap_tile_w + 16), t)
 	}
 	if p := c.pair {
 		recap_pair(mut s, r, f64(c.height()) - 156, p)
@@ -136,7 +137,7 @@ pub fn (c RecapCard) svg(r &Renderer) Svg {
 
 fn recap_tile(mut s Svg, r &Renderer, x f64, t RecapTile) {
 	top := 166.0
-	w := 259.0
+	w := recap_tile_w
 	s.rect(x, top, w, 145, fill: surface, stroke: line_color, stroke_width: 2, rx: 16)
 	rounded_image(mut s, x + 16, top + 16, 46, 8, t.square)
 	color := tone_color(t.tone)

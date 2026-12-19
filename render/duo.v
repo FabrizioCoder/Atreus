@@ -50,6 +50,8 @@ pub:
 const duo_top = 222.0
 const duo_row_h = 96.0
 const duo_row_pitch = 108.0
+const duo_emblem_x = 420.0
+const duo_emblem = 52.0
 const duo_together_x = 500.0
 const duo_roles_x = 690.0
 const duo_rank_x = 912.0
@@ -121,9 +123,9 @@ fn duo_row(mut s Svg, r &Renderer, top f64, row DuoRow, first bool) {
 	x := margin + 98.0
 	mut room := duo_together_x - x - 20
 	if row.emblem != '' {
-		// The files have wide transparent edges: the crest is under half of the picture.
-		s.image(duo_together_x - 119, top - 17, 130, 130, row.emblem, '')
-		room -= 74
+		s.image(duo_emblem_x, top + (duo_row_h - duo_emblem) / 2, duo_emblem, duo_emblem, row.emblem,
+			'')
+		room = duo_emblem_x - x - 14
 	}
 	name := TextStyle{
 		size:   28
