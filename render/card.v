@@ -46,6 +46,10 @@ const footer_style = TextStyle{
 	upper:    true
 }
 const mark_size = 38.0
+const tab_gap = 24.0 // between two tabs
+const tab_room = 260.0 // the widest a tab may be
+const meta_gap = 40.0 // between the last tab and the metadata
+const meta_room = 380.0 // what the metadata always gets next to tabs
 
 // draw starts a card: background, header and footer. Bodies go between y = 100 and
 // `height - 64`.
@@ -68,16 +72,31 @@ fn (f Frame) header(mut s Svg, r &Renderer) {
 	x += r.fonts.width(cmd, header_style) + 40
 	// The right side: metadata, then the mark.
 	mark_x := width - margin - mark_size
-	meta_style := TextStyle{
+	mut meta_style := TextStyle{
 		...tab_style
 		color: muted
 	}
 	mut right := mark_x - 24
 	if f.meta != '' {
-		// Single-page cards have no tabs, so the metadata may take the whole header.
-		meta := r.fonts.fit(f.meta, meta_style, if f.tabs.len == 0 { right - x } else { 380 })
+		// The metadata takes what the tabs leave free. Long tab names give way before it goes
+		// under meta_room.
+		mut room := right - x
+		if f.tabs.len > 0 {
+			for tab in f.tabs {
+				room -= math.min(r.fonts.width(tab, tab_style), tab_room) + tab_gap
+			}
+			room = math.max(room - (meta_gap - tab_gap), meta_room)
+		}
+		// A long queue name shrinks the metadata before anything is cut from it.
+		for meta_style.size > min_mono && r.fonts.width(f.meta, meta_style) > room {
+			meta_style = TextStyle{
+				...meta_style
+				size: meta_style.size - 1
+			}
+		}
+		meta := r.fonts.fit(f.meta, meta_style, room)
 		s.text(right, header_y, meta, TextStyle{ ...meta_style, anchor: .end })
-		right -= r.fonts.width(meta, meta_style) + 40
+		right -= r.fonts.width(meta, meta_style) + meta_gap
 	}
 	for i, tab in f.tabs {
 		room := right - x
@@ -92,13 +111,13 @@ fn (f Frame) header(mut s Svg, r &Renderer) {
 		} else {
 			tab_style
 		}
-		label := r.fonts.fit(tab, st, math.min(room, 260))
+		label := r.fonts.fit(tab, st, math.min(room, tab_room))
 		w := r.fonts.width(label, st)
 		s.text(x, header_y, label, st)
 		if i == f.active {
 			s.rect(x, header_y + 12, w - tracking * st.size, 3, fill: violet, rx: 1.5)
 		}
-		x += w + 24
+		x += w + tab_gap
 	}
 	mark(mut s, mark_x, 30, mark_size)
 }

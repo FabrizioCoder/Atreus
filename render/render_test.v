@@ -95,6 +95,23 @@ fn test_long_text_is_cut_not_overlapping() ! {
 	save('frame-tabs.png', r.png(frame.draw(r).str())!)
 }
 
+// Next to three tabs, a long queue name shrinks the metadata instead of losing the time.
+fn test_long_metadata_is_not_cut() {
+	r := renderer()
+	tabs := ['Resumen', 'Marcador', 'Línea de tiempo']
+	for queue in ['Solo/Dúo', 'Partida rápida', 'Uno para todos'] {
+		meta := '${queue} · 31:24 · 59 min'
+		out := Frame{
+			command: '/partida'
+			tabs:    tabs
+			meta:    meta
+		}.draw(r).str()
+		for text in [...tabs, meta] {
+			assert out.contains(text.to_upper()), text
+		}
+	}
+}
+
 fn test_widths_match_the_font() {
 	r := renderer()
 	// Mono: every character has the same advance.
